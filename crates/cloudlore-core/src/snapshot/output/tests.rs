@@ -1,7 +1,6 @@
 //! Which folders are refused, and what is left if a sync is killed or two run at once.
 
-use std::fs::Permissions;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::os::unix::fs::symlink;
 
 use super::*;
 use crate::folder::GITIGNORE;
@@ -214,6 +213,19 @@ fn replaces_a_copy_that_the_user_made_read_only() {
     write(1, &out).unwrap();
     fs::set_permissions(out.join("aws"), Permissions::from_mode(0o500)).unwrap();
     fs::set_permissions(&out, Permissions::from_mode(0o500)).unwrap();
+    // The new folder is missing, so the old one comes back as it was.
+    assert!(swap(&home.join("missing"), &home.join("old"), &out).is_err());
+    assert_eq!(fs::metadata(&out).unwrap().mode() & 0o777, 0o500);
+    write(1, &out).unwrap();
+    assert_eq!(names(&home), ["out"]);
+    assert_eq!(fs::metadata(&out).unwrap().mode() & 0o777, 0o700);
+
+    // The same after a sync that was killed between the two renames.
+    fs::set_permissions(&out, Permissions::from_mode(0o500)).unwrap();
+    let old = home.join(".out.old");
+    move_copy(&out, &old).unwrap();
+    drop(Output::open(&out).unwrap());
+    assert!(out.join(DATABASE).is_file());
     write(1, &out).unwrap();
     assert_eq!(names(&home), ["out"]);
     fs::remove_dir_all(&home).unwrap();
