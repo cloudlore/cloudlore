@@ -575,6 +575,33 @@ fn what_people_reach_by_an_address_is_not_called_unused() {
     assert!(used_by(&copy, "ann").contains(line));
 }
 
+/// AWS services give themselves a grant on a key, which names what they encrypt with it.
+#[test]
+fn a_key_that_names_what_it_encrypts_is_no_use_of_it() {
+    let mut key = resource("kms", "key", "main");
+    let mut cluster = resource("eks", "cluster", "tools");
+    let mut repository = resource("ecr", "repository", "old");
+    let role = resource("iam", "role", "app");
+    // The policy of a key also names who may use it. That does say something about the role.
+    for named in [&cluster, &repository, &role] {
+        link(&mut key, "mentions", named.arn.as_deref().unwrap());
+    }
+    for encrypted in [&mut cluster, &mut repository] {
+        link(encrypted, "encrypted_by", key.arn.as_deref().unwrap());
+    }
+    let copy = Copy::write(
+        "ask-key-names",
+        vec![key, cluster, repository, role],
+        Status::Ok,
+    );
+    let text = open(&copy).unused(None).unwrap();
+    let none = "Nothing in this copy uses these:";
+    assert_eq!(section(&text, none), ["- ecr/repository: old"], "{text}");
+    assert!(text.contains("- eks/cluster: tools"), "{text}");
+    assert!(!text.contains("iam/role"), "{text}");
+    assert!(!text.contains("kms/key"), "{text}");
+}
+
 /// No link leads to a rule, but its schedule or an event starts it.
 #[test]
 fn rules_that_are_on_are_not_called_unused() {

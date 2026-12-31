@@ -306,6 +306,7 @@ lines = [
 run = ["unused"]
 under = "Their own policy, grants or access list let others use these, so they may be in use. `cloudlore used-by NAME` shows whom:"
 lines = [
+  "- ecr/repository: tools/app",
   "- iam/role: partner-admin (no use recorded)",
   "- s3/bucket: partner-cloudlore",
   "- secretsmanager/secret: tools/login",
