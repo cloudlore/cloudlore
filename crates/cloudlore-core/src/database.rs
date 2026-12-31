@@ -139,10 +139,13 @@ AND NOT (r.service || '/' || r.type IN (WHOLES) AND EXISTS (
 )";
 
 /// Which links `l` from `f` are a use. A wildcard that covers something is not, and neither is a
-/// stack that made it.
+/// stack that made it, or a key that names what it encrypts in the grant for that.
 const IS_USE: &str = "NOT l.is_pattern AND l.kind NOT IN ('grants_access_to_all_except',
     'denies_access_to', 'denies_access_to_all_except')
-    AND NOT (l.kind = 'contains' AND f.type = 'stack')";
+    AND NOT (l.kind = 'contains' AND f.type = 'stack')
+    AND NOT (l.kind = 'mentions' AND f.service = 'kms' AND f.type = 'key' AND EXISTS (
+        SELECT 1 FROM links b
+        WHERE b.from_id = l.to_id AND b.to_id = l.from_id AND b.kind = 'encrypted_by'))";
 
 /// What is only a part of something, with the link that says so: the whole, the link and the part. A
 /// part goes away with the whole, or says nothing without it, so it is no use of the whole. What

@@ -4,9 +4,9 @@
 mod tests;
 
 use std::ffi::OsString;
-use std::fs::{self, DirBuilder, File, OpenOptions, TryLockError};
+use std::fs::{self, DirBuilder, File, OpenOptions, Permissions, TryLockError};
 use std::io::{self, Write as _};
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use super::error::{WriteError, at};
@@ -135,7 +135,7 @@ impl Output {
             // Killed after moving the old copy away, and before the new one was in place.
             let nothing = Contents::of(out, Look::Full).and_then(|rest| rest.delete());
             nothing.map_err(at(out))?;
-            fs::rename(&old, out).map_err(at(out))?;
+            move_copy(&old, out).map_err(at(out))?;
         }
         check_output_folder(out)?;
         for left in [&new, &old] {
@@ -212,14 +212,32 @@ fn lock_file(path: &Path, out: &Path) -> Result<File, WriteError> {
     }
 }
 
+/// Moves a copy, also if the user made it read-only. macOS 15 refuses to move such a folder.
+fn move_copy(from: &Path, to: &Path) -> io::Result<()> {
+    let refused = match fs::rename(from, to) {
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => error,
+        result => return result,
+    };
+    let info = fs::symlink_metadata(from)?;
+    // Never behind a link. If the folder is not read-only, something else is in the way.
+    if !info.is_dir() || info.mode() & 0o200 != 0 {
+        return Err(refused);
+    }
+    fs::set_permissions(from, Permissions::from_mode(info.mode() | 0o200))?;
+    let moved = fs::rename(from, to);
+    let place = if moved.is_ok() { to } else { from };
+    fs::set_permissions(place, info.permissions())?;
+    moved
+}
+
 pub(super) fn swap(new: &Path, old: &Path, out: &Path) -> Result<(), WriteError> {
     let replaces = fs::symlink_metadata(out).is_ok();
     if replaces {
-        fs::rename(out, old).map_err(at(out))?;
+        move_copy(out, old).map_err(at(out))?;
     }
-    if let Err(error) = fs::rename(new, out) {
+    if let Err(error) = move_copy(new, out) {
         if replaces {
-            fs::rename(old, out).map_err(at(old))?;
+            move_copy(old, out).map_err(at(old))?;
         }
         return Err(at(out)(error));
     }
@@ -230,8 +248,8 @@ pub(super) fn swap(new: &Path, old: &Path, out: &Path) -> Result<(), WriteError>
             source,
         }),
         Err(error) => {
-            fs::rename(out, new).map_err(at(out))?;
-            fs::rename(old, out).map_err(at(old))?;
+            move_copy(out, new).map_err(at(out))?;
+            move_copy(old, out).map_err(at(old))?;
             Err(error)
         }
     }

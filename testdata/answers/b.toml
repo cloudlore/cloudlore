@@ -42,6 +42,7 @@ link = [
   { from = "iam/role/tools-role", kind = "mentions", to = "iam/instance-profile/tools-profile" },
   # ECR gives itself a grant on the key, which names the repository.
   { from = "kms/key/tools", kind = "mentions", to = "ecr/repository/tools/app" },
+  { from = "kms/key/tools", kind = "mentions", to = "eks/cluster/tools" },
   { from = "lambda/function/tools", kind = "assumes_role", to = "iam/role/tools-role" },
   { from = "iam/instance-profile/tools-profile", kind = "assumes_role", to = "iam/role/tools-role" },
   { from = "secretsmanager/secret/tools/login", kind = "encrypted_by", to = "kms/key/tools" },

@@ -24,6 +24,8 @@ made = [
   { id = "ec2/launch-template/eks-*", count = 1 },
   { id = "autoscaling/group/eks-workers-*", count = 1 },
   { id = "eks/access-entry/arn:aws:iam::000000000000:user/emulator", count = 1 },
+  # Since the emulator of 2026-12-31, EKS lets in its own role too. The emulator does not list that role.
+  { id = "eks/access-entry/*role/aws-service-role/eks.amazonaws.com/AWSServiceRoleForAmazonEKS", count = 1 },
   # The login of the seed script.
   { id = "iam/user/emulator", count = 1 },
   { id = "iam/role/AWSServiceRoleFor*", count = 2 },
@@ -82,6 +84,8 @@ made_link = [
   { from = "autoscaling/group/eks-workers-*", kind = "runs", to = "ec2/launch-template/eks-*" },
   { from = "eks/access-entry/*user/emulator", kind = "attached_to", to = "iam/user/emulator" },
   { from = "eks/access-entry/*user/emulator", kind = "grants_access_to", to = "eks/cluster/tools" },
+  { from = "eks/access-entry/*AWSServiceRoleForAmazonEKS", kind = "attached_to", to = "-" },
+  { from = "eks/access-entry/*AWSServiceRoleForAmazonEKS", kind = "grants_access_to", to = "eks/cluster/tools" },
   # Policies that AWS owns and that no role of this account has, and roles that it hides.
   { from = "eks/access-entry/*", kind = "has_policy", to = "-" },
   { from = "autoscaling/group/*", kind = "assumes_role", to = "-" },
