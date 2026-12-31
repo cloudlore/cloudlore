@@ -1,0 +1,2 @@
+note = "Checked against the DynamoDB model on 2026-12-28. The calls we make return settings only, no items. Policies and tags are free text and are scanned."
+hide = []

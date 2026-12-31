@@ -1,0 +1,11 @@
+[[summary]]
+type = "topic"
+fields = [
+    "ListSubscriptionsByTopic.Subscriptions.Protocol",
+    "GetTopicAttributes.Attributes.Policy.Statement[Effect=Allow].Principal",
+    "GetTopicAttributes.Attributes.Policy.Statement[Effect=Allow].Condition",
+    "GetTopicAttributes.Attributes.SubscriptionsConfirmed",
+    "GetTopicAttributes.Attributes.SubscriptionsPending",
+    "GetTopicAttributes.Attributes.FifoTopic",
+    "GetTopicAttributes.Attributes.DisplayName",
+]

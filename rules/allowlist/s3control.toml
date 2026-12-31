@@ -1,0 +1,8 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "s3control:GetPublicAccessBlock"
+http = "GET /v20180820/configuration/publicAccessBlock"
+approved = true
+returns = "Whether the whole account blocks public access to its buckets. Four settings that are on or off."

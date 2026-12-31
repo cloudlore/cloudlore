@@ -1,0 +1,17 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "acm:DescribeCertificate"
+approved = true
+returns = "A certificate: its domains, when it ends, what uses it and how the domain was checked. Can hold e-mail addresses that AWS wrote to. Not the certificate itself and no private key."
+
+[[call]]
+name = "acm:ListTagsForCertificate"
+approved = true
+returns = "The tags of a certificate. Free text, scanned before saving."
+
+[[call]]
+name = "acm:ListCertificates"
+approved = true
+returns = "All certificates with their domains and end dates. No private keys."

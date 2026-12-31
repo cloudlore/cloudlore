@@ -1,0 +1,364 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "ssm"
+signing_name = "ssm"
+host = "ssm.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "AmazonSSM"
+
+# Returns no values.
+[[list]]
+call = "DescribeParameters"
+input = { MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+json = ["Parameters.Policies.PolicyText"]
+
+[[list.find]]
+type = "parameter"
+items = "Parameters"
+name = "Name"
+arn = "ARN"
+arn_like = "arn:aws:ssm:{region}:{account}:parameter/{path}"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "parameter"
+bind = { ResourceId = "Name" }
+input = { ResourceType = "Parameter" }
+tags = "TagList"
+bulk_tags = "ssm"
+
+[[limit]]
+call = "DescribeParameters"
+reason = "Parameters that other accounts share with this one are not shown. They need a second call, which returns nothing else."
+
+[[skip]]
+call = "DescribeActivations"
+reason = "Not collected yet. Servers outside AWS that were registered, and their role, are not shown."
+hides_use = ["iam/role"]
+
+[[skip]]
+call = "DescribeAssociation"
+reason = "Not collected yet. Which documents run on which servers is not shown, nor the bucket and the role for that. The answer can hold parameters with passwords, so they must be hidden first."
+hides_use = ["ec2/instance", "s3/bucket", "iam/role"]
+
+[[skip]]
+call = "DescribeAssociationExecutionTargets"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeAssociationExecutions"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeAutomationExecutions"
+reason = "Never collected. Shows finished jobs, whose inputs and results can hold secrets."
+
+[[skip]]
+call = "DescribeAutomationStepExecutions"
+reason = "Never collected. Shows finished jobs, whose inputs and results can hold secrets."
+
+[[skip]]
+call = "DescribeAvailablePatches"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeDocument"
+reason = "Not collected. Documents are not shown. The one with the settings for sessions can name a bucket, a log group, a KMS key and a role, and others can call functions."
+hides_use = ["s3/bucket", "logs/log-group", "kms/key", "iam/role", "lambda/function"]
+about = ["ssm/document"]
+often = true
+
+[[skip]]
+call = "DescribeDocumentPermission"
+reason = "Not collected. Documents are not shown."
+
+[[skip]]
+call = "DescribeEffectiveInstanceAssociations"
+reason = "Not collected yet. Which documents run on which servers is not shown."
+
+[[skip]]
+call = "DescribeEffectivePatchesForPatchBaseline"
+reason = "Not collected yet. Patch rules are not shown."
+
+[[skip]]
+call = "DescribeInstanceAssociationsStatus"
+reason = "Not collected yet. Which documents run on which servers is not shown."
+
+[[skip]]
+call = "DescribeInstanceInformation"
+reason = "Shows the state of servers right now, not configuration."
+
+[[skip]]
+call = "DescribeInstancePatchStates"
+reason = "Shows the state of servers right now, not configuration."
+
+[[skip]]
+call = "DescribeInstancePatchStatesForPatchGroup"
+reason = "Shows the state of servers right now, not configuration."
+
+[[skip]]
+call = "DescribeInstancePatches"
+reason = "Shows the state of servers right now, not configuration."
+
+[[skip]]
+call = "DescribeInstanceProperties"
+reason = "Shows the state of servers right now, not configuration."
+
+[[skip]]
+call = "DescribeInventoryDeletions"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeMaintenanceWindowExecutionTaskInvocations"
+reason = "Never collected. Shows finished jobs, whose inputs and results can hold secrets."
+
+[[skip]]
+call = "DescribeMaintenanceWindowExecutionTasks"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeMaintenanceWindowExecutions"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeMaintenanceWindowSchedule"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeMaintenanceWindowTargets"
+reason = "Not collected yet. The servers that maintenance windows are for are not shown."
+hides_use = ["ec2/instance"]
+
+[[skip]]
+call = "DescribeMaintenanceWindowTasks"
+reason = "Not collected yet. Maintenance windows are not shown. Their tasks have a role, can start functions and state machines, and can use a bucket, a log group and an SNS topic. The answer can hold parameters with passwords, so they must be hidden first."
+hides_use = ["iam/role", "lambda/function", "sfn/state-machine", "s3/bucket", "sns/topic", "logs/log-group", "ec2/instance"]
+
+[[skip]]
+call = "DescribeMaintenanceWindows"
+reason = "Not collected yet. Maintenance windows are not shown."
+
+[[skip]]
+call = "DescribeMaintenanceWindowsForTarget"
+reason = "Not collected yet. Maintenance windows are not shown."
+
+[[skip]]
+call = "DescribeOpsItems"
+reason = "Not collected. Tickets about incidents are not configuration."
+
+[[skip]]
+call = "DescribePatchBaselines"
+reason = "Not collected yet. Patch rules are not shown."
+
+[[skip]]
+call = "DescribePatchGroupState"
+reason = "Shows the state of servers right now, not configuration."
+
+[[skip]]
+call = "DescribePatchGroups"
+reason = "Not collected yet. Patch rules are not shown."
+
+[[skip]]
+call = "DescribePatchProperties"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeSessions"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "GetAccessToken"
+reason = "Blocked. It returns login keys."
+
+[[skip]]
+call = "GetAutomationExecution"
+reason = "Never collected. Shows finished jobs, whose inputs and results can hold secrets."
+
+[[skip]]
+call = "GetCalendarState"
+reason = "Shows whether a calendar is open right now, not configuration."
+
+[[skip]]
+call = "GetCloudConnector"
+reason = "Not collected yet. Connections to other clouds, and their role, are not shown."
+hides_use = ["iam/role"]
+
+[[skip]]
+call = "GetCommandInvocation"
+reason = "Blocked. It returns what a command printed."
+
+[[skip]]
+call = "GetConnectionStatus"
+reason = "Shows the state of servers right now, not configuration."
+
+[[skip]]
+call = "GetDefaultPatchBaseline"
+reason = "Not collected yet. Patch rules are not shown."
+
+[[skip]]
+call = "GetDeployablePatchSnapshotForInstance"
+reason = "Never collected. It returns a signed address of a file."
+
+[[skip]]
+call = "GetDocument"
+reason = "Never collected. It returns the text of a document, a script that can hold a secret."
+
+[[skip]]
+call = "GetExecutionPreview"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "GetInventory"
+reason = "Never collected. It returns what was found on servers, which can include files and registry values."
+
+[[skip]]
+call = "GetInventorySchema"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "GetMaintenanceWindow"
+reason = "Not collected yet. Maintenance windows are not shown."
+
+[[skip]]
+call = "GetMaintenanceWindowExecution"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "GetMaintenanceWindowExecutionTask"
+reason = "Never collected. Shows finished jobs, whose inputs and results can hold secrets."
+
+[[skip]]
+call = "GetMaintenanceWindowExecutionTaskInvocation"
+reason = "Never collected. Shows finished jobs, whose inputs and results can hold secrets."
+
+[[skip]]
+call = "GetMaintenanceWindowTask"
+reason = "Not collected yet. Maintenance windows are not shown. Their tasks have a role, can start functions and state machines, and can use a bucket, a log group and an SNS topic. The answer can hold parameters with passwords, so they must be hidden first."
+hides_use = ["iam/role", "lambda/function", "sfn/state-machine", "s3/bucket", "sns/topic", "logs/log-group", "ec2/instance"]
+
+[[skip]]
+call = "GetOpsItem"
+reason = "Not collected. Tickets about incidents are not configuration."
+
+[[skip]]
+call = "GetOpsMetadata"
+reason = "Not collected. Tickets about incidents are not configuration."
+
+[[skip]]
+call = "GetOpsSummary"
+reason = "Not collected. Tickets about incidents are not configuration."
+
+[[skip]]
+call = "GetParameter"
+reason = "Blocked. It returns the values of parameters."
+
+[[skip]]
+call = "GetParameterHistory"
+reason = "Blocked. It returns the values of parameters."
+
+[[skip]]
+call = "GetParameters"
+reason = "Blocked. It returns the values of parameters."
+
+[[skip]]
+call = "GetParametersByPath"
+reason = "Blocked. It returns the values of parameters."
+
+[[skip]]
+call = "GetPatchBaseline"
+reason = "Not collected yet. Patch rules are not shown."
+
+[[skip]]
+call = "GetPatchBaselineForPatchGroup"
+reason = "Not collected yet. Patch rules are not shown."
+
+[[skip]]
+call = "GetResourcePolicies"
+reason = "Not collected yet. Which other accounts may read a parameter is not shown."
+
+[[skip]]
+call = "GetServiceSetting"
+reason = "Not collected yet. The default settings of the account are not shown. One of them is the role for servers that have none."
+hides_use = ["iam/role"]
+
+[[skip]]
+call = "ListAssociationVersions"
+reason = "Not collected yet. Which documents run on which servers is not shown, nor the bucket and the role for that. The answer can hold parameters with passwords, so they must be hidden first."
+hides_use = ["ec2/instance", "s3/bucket", "iam/role"]
+
+[[skip]]
+call = "ListAssociations"
+reason = "Not collected yet. Which documents run on which servers is not shown."
+hides_use = ["ec2/instance"]
+
+[[skip]]
+call = "ListCloudConnectors"
+reason = "Not collected yet. Connections to other clouds, and their role, are not shown."
+hides_use = ["iam/role"]
+
+[[skip]]
+call = "ListCommandInvocations"
+reason = "Blocked. It returns what a command printed."
+
+[[skip]]
+call = "ListCommands"
+reason = "Blocked. It returns the inputs of commands."
+
+[[skip]]
+call = "ListComplianceItems"
+reason = "Shows the state of servers right now, not configuration."
+
+[[skip]]
+call = "ListComplianceSummaries"
+reason = "Shows the state of servers right now, not configuration."
+
+[[skip]]
+call = "ListDocumentMetadataHistory"
+reason = "Not collected. Documents are not shown."
+
+[[skip]]
+call = "ListDocumentVersions"
+reason = "Not collected. Documents are not shown."
+
+[[skip]]
+call = "ListDocuments"
+reason = "Not collected. Documents are not shown. The one with the settings for sessions can name a bucket, a log group, a KMS key and a role, and others can call functions."
+hides_use = ["s3/bucket", "logs/log-group", "kms/key", "iam/role", "lambda/function"]
+about = ["ssm/document"]
+often = true
+
+[[skip]]
+call = "ListInventoryEntries"
+reason = "Never collected. It returns what was found on servers, which can include files and registry values."
+
+[[skip]]
+call = "ListNodes"
+reason = "Shows the state of servers right now, not configuration."
+
+[[skip]]
+call = "ListNodesSummary"
+reason = "Shows the state of servers right now, not configuration."
+
+[[skip]]
+call = "ListOpsItemEvents"
+reason = "Not collected. Tickets about incidents are not configuration."
+
+[[skip]]
+call = "ListOpsItemRelatedItems"
+reason = "Not collected. Tickets about incidents are not configuration."
+
+[[skip]]
+call = "ListOpsMetadata"
+reason = "Not collected. Tickets about incidents are not configuration."
+
+[[skip]]
+call = "ListResourceComplianceSummaries"
+reason = "Shows the state of servers right now, not configuration."
+
+[[skip]]
+call = "ListResourceDataSync"
+reason = "Not collected yet. The bucket that inventory data is copied to, and its KMS key, are not shown."
+hides_use = ["s3/bucket", "kms/key"]

@@ -1,0 +1,331 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "rds"
+signing_name = "rds"
+host = "rds.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_query"
+version = "2014-10-31"
+
+# Clusters call the items of AssociatedRoles and StatusInfos DBClusterRole and DBClusterStatusInfo.
+# Only one name fits here, so in clusters those names stay visible as one more step in the path.
+[protocol.lists]
+AssociatedRoles = "DBInstanceRole"
+AvailabilityZones = "AvailabilityZone"
+DBClusterMembers = "DBClusterMember"
+DBClusterOptionGroupMemberships = "DBClusterOptionGroup"
+DBClusters = "DBCluster"
+DBInstanceAutomatedBackupsReplications = "DBInstanceAutomatedBackupsReplication"
+DBInstances = "DBInstance"
+DBParameterGroups = "DBParameterGroup"
+DBSecurityGroups = "DBSecurityGroup"
+DBSubnetGroups = "DBSubnetGroup"
+DomainMemberships = "DomainMembership"
+OptionGroupMemberships = "OptionGroupMembership"
+ProcessorFeatures = "ProcessorFeature"
+ReadReplicaDBClusterIdentifiers = "ReadReplicaDBClusterIdentifier"
+ReadReplicaDBInstanceIdentifiers = "ReadReplicaDBInstanceIdentifier"
+ReadReplicaIdentifiers = "ReadReplicaIdentifier"
+StatusInfos = "DBInstanceStatusInfo"
+Subnets = "Subnet"
+TagList = "Tag"
+VpcSecurityGroups = "VpcSecurityGroupMembership"
+
+# These calls also return Neptune and DocumentDB databases. `Engine` tells them apart.
+[[list]]
+call = "DescribeDBInstances"
+paging = { input = "Marker", output = "Marker" }
+
+[[list.find]]
+type = "db-instance"
+items = "DBInstances"
+name = "DBInstanceIdentifier"
+arn = "DBInstanceArn"
+arn_like = "arn:aws:rds:{region}:{account}:db:{name}"
+refs = ["Endpoint.Address", "ListenerEndpoint.Address", "DbiResourceId"]
+tags = "TagList"
+
+[[list]]
+call = "DescribeDBClusters"
+# Without this, clusters that other accounts share with this one are silently left out.
+input = { IncludeShared = true }
+paging = { input = "Marker", output = "Marker" }
+
+[[list.find]]
+type = "db-cluster"
+items = "DBClusters"
+name = "DBClusterIdentifier"
+arn = "DBClusterArn"
+arn_like = "arn:aws:rds:{region}:{account}:cluster:{name}"
+refs = ["Endpoint", "ReaderEndpoint", "CustomEndpoints", "DbClusterResourceId"]
+tags = "TagList"
+
+[[list]]
+call = "DescribeDBSubnetGroups"
+paging = { input = "Marker", output = "Marker" }
+
+[[list.find]]
+type = "subnet-group"
+items = "DBSubnetGroups"
+name = "DBSubnetGroupName"
+arn = "DBSubnetGroupArn"
+arn_like = "arn:aws:rds:{region}:{account}:subgrp:{name}"
+
+# The other calls already return tags.
+[[detail]]
+call = "ListTagsForResource"
+type = "subnet-group"
+bind = { ResourceName = "DBSubnetGroupArn" }
+tags = "TagList"
+bulk_tags = "rds"
+
+[[skip]]
+call = "DescribeAccountAttributes"
+reason = "Returns the limits of the account, not configuration."
+
+[[skip]]
+call = "DescribeBlueGreenDeployments"
+reason = "Not collected yet. Blue/green deployments are not shown. Their databases are."
+hides_use = ["rds/db-instance", "rds/db-cluster"]
+
+[[skip]]
+call = "DescribeBranches"
+reason = "Not collected yet. Branches are not shown. They have a subnet group and security groups."
+hides_use = ["ec2/security-group", "rds/subnet-group"]
+
+[[skip]]
+call = "DescribeCertificates"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeDBCapacityReservations"
+reason = "Not collected yet. Capacity reservations are not shown."
+
+[[skip]]
+call = "DescribeDBClusterAutomatedBackups"
+reason = "Not collected yet. Automatic backups, including those of deleted databases, are not shown. They can have a KMS key."
+hides_use = ["kms/key"]
+
+[[skip]]
+call = "DescribeDBClusterBacktracks"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "DescribeDBClusterEndpoints"
+reason = "Not collected yet. Clusters show their custom addresses, but not which instances each one reaches."
+hides_use = ["rds/db-instance"]
+
+[[skip]]
+call = "DescribeDBClusterGroupAutomatedBackupMembers"
+reason = "Not collected yet. Groups of clusters, and their backups, are not shown."
+
+[[skip]]
+call = "DescribeDBClusterGroupAutomatedBackups"
+reason = "Not collected yet. Groups of clusters, and their backups, are not shown. They can have a network, security groups and KMS keys."
+hides_use = ["rds/db-cluster", "rds/subnet-group", "ec2/subnet", "ec2/security-group", "ec2/vpc", "kms/key"]
+
+[[skip]]
+call = "DescribeDBClusterGroupSnapshots"
+reason = "Not collected yet. Groups of clusters, and their backups, are not shown. They can have a network, security groups and KMS keys."
+hides_use = ["rds/db-cluster", "rds/subnet-group", "ec2/subnet", "ec2/security-group", "ec2/vpc", "kms/key"]
+
+[[skip]]
+call = "DescribeDBClusterGroups"
+reason = "Not collected yet. Groups of clusters, and their backups, are not shown. They can have a network, security groups and KMS keys."
+hides_use = ["rds/db-cluster", "rds/subnet-group", "ec2/subnet", "ec2/security-group", "ec2/vpc", "kms/key"]
+
+[[skip]]
+call = "DescribeDBClusterParameterGroups"
+reason = "Not collected yet. Databases show the name of their parameter group, but not its details."
+
+[[skip]]
+call = "DescribeDBClusterParameters"
+reason = "Not collected yet. Engine settings, such as whether TLS is required, are not shown."
+
+[[skip]]
+call = "DescribeDBClusterSnapshotAttributes"
+reason = "Not collected yet. Snapshots that are public or shared with other accounts are not shown."
+
+[[skip]]
+call = "DescribeDBClusterSnapshotDataGroups"
+reason = "Not collected yet. Data groups of clusters and of their snapshots are not shown. They can have a KMS key."
+hides_use = ["rds/db-cluster", "kms/key"]
+
+[[skip]]
+call = "DescribeDBClusterSnapshots"
+reason = "Not collected yet. Snapshots, and the KMS keys that encrypt them, are not shown. A key that only snapshots use can look unused."
+hides_use = ["kms/key"]
+about = ["rds/snapshot", "rds/cluster-snapshot"]
+often = true
+
+[[skip]]
+call = "DescribeDBEngineVersions"
+reason = "Not collected yet. The custom engine versions of the account are not shown. Those have a KMS key and can name a bucket."
+hides_use = ["kms/key", "s3/bucket"]
+
+[[skip]]
+call = "DescribeDBInstanceAutomatedBackups"
+reason = "Not collected yet. Automatic backups, including those of deleted databases, are not shown. They can have a KMS key."
+hides_use = ["kms/key"]
+
+[[skip]]
+call = "DescribeDBLogFiles"
+reason = "Lists log files, not configuration."
+
+[[skip]]
+call = "DescribeDBMajorEngineVersions"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeDBParameterGroups"
+reason = "Not collected yet. Databases show the name of their parameter group, but not its details."
+
+[[skip]]
+call = "DescribeDBParameters"
+reason = "Not collected yet. Engine settings, such as whether TLS is required, are not shown."
+
+[[skip]]
+call = "DescribeDBProxies"
+reason = "Not collected yet. RDS proxies are not shown, so a path that goes through one stops there. A proxy uses secrets, a role, security groups and subnets, and leads to databases."
+hides_use = ["secretsmanager/secret", "iam/role", "ec2/security-group", "ec2/subnet", "ec2/vpc", "rds/db-instance", "rds/db-cluster"]
+about = ["rds/db-proxy"]
+often = true
+
+[[skip]]
+call = "DescribeDBProxyEndpoints"
+reason = "Not collected yet. RDS proxies are not shown, so a path that goes through one stops there. A proxy uses secrets, a role, security groups and subnets, and leads to databases."
+hides_use = ["secretsmanager/secret", "iam/role", "ec2/security-group", "ec2/subnet", "ec2/vpc", "rds/db-instance", "rds/db-cluster"]
+about = ["rds/db-proxy"]
+often = true
+
+[[skip]]
+call = "DescribeDBProxyTargetGroups"
+reason = "Not collected yet. RDS proxies are not shown, so a path that goes through one stops there. The answer can hold SQL that AWS marks as sensitive, so it must be hidden first."
+
+[[skip]]
+call = "DescribeDBProxyTargets"
+reason = "Not collected yet. RDS proxies are not shown, so a path that goes through one stops there. A proxy uses secrets, a role, security groups and subnets, and leads to databases."
+hides_use = ["secretsmanager/secret", "iam/role", "ec2/security-group", "ec2/subnet", "ec2/vpc", "rds/db-instance", "rds/db-cluster"]
+about = ["rds/db-proxy"]
+often = true
+
+[[skip]]
+call = "DescribeDBRecommendations"
+reason = "Returns advice from AWS, not configuration."
+
+[[skip]]
+call = "DescribeDBSecurityGroups"
+reason = "Not collected yet. This is the kind of security group from before VPCs, which AWS retired in 2022."
+
+[[skip]]
+call = "DescribeDBShardGroups"
+reason = "Not collected yet. Aurora Limitless shard groups, and the cluster of each, are not shown."
+hides_use = ["rds/db-cluster"]
+
+[[skip]]
+call = "DescribeDBSnapshotAttributes"
+reason = "Not collected yet. Snapshots that are public or shared with other accounts are not shown."
+
+[[skip]]
+call = "DescribeDBSnapshotTenantDatabases"
+reason = "Not collected yet. What is inside a snapshot is not shown."
+
+[[skip]]
+call = "DescribeDBSnapshots"
+reason = "Not collected yet. Snapshots, and the KMS keys that encrypt them, are not shown. A key that only snapshots use can look unused."
+hides_use = ["kms/key"]
+about = ["rds/snapshot", "rds/cluster-snapshot"]
+often = true
+
+[[skip]]
+call = "DescribeDataGroupRestoreWindows"
+reason = "Not collected yet. Data groups of clusters and of their snapshots are not shown. They can have a KMS key."
+hides_use = ["rds/db-cluster", "kms/key"]
+
+[[skip]]
+call = "DescribeDataGroups"
+reason = "Not collected yet. Data groups of clusters and of their snapshots are not shown. They can have a KMS key."
+hides_use = ["rds/db-cluster", "kms/key"]
+
+[[skip]]
+call = "DescribeEngineDefaultClusterParameters"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeEngineDefaultParameters"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeEventCategories"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeEventSubscriptions"
+reason = "Not collected yet. Which SNS topics receive database events is not shown."
+hides_use = ["sns/topic"]
+about = ["rds/es"]
+often = true
+
+[[skip]]
+call = "DescribeEvents"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "DescribeExportTasks"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeGlobalClusters"
+reason = "Not collected yet. Global databases are not shown. Their clusters in this region are."
+hides_use = ["rds/db-cluster"]
+
+[[skip]]
+call = "DescribeIntegrations"
+reason = "Not collected yet. Integrations that copy data to Redshift are not shown. They read from a database, and can have a KMS key."
+hides_use = ["rds/db-cluster", "rds/db-instance", "kms/key"]
+about = ["rds/db-cluster", "rds/db-instance"]
+
+[[skip]]
+call = "DescribeOptionGroupOptions"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeOptionGroups"
+reason = "Not collected yet. Databases show the name of their option group, but not its options. Those can use security groups, a role and a bucket. The answer can hold passwords, so they must be hidden first."
+hides_use = ["ec2/security-group", "iam/role", "s3/bucket"]
+about = ["rds/og"]
+
+[[skip]]
+call = "DescribeOrderableDBInstanceOptions"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribePendingMaintenanceActions"
+reason = "Not collected yet. Planned maintenance is not shown."
+
+[[skip]]
+call = "DescribeReservedDBInstances"
+reason = "Not collected yet. Reserved instances only change the price, so they are not shown."
+
+[[skip]]
+call = "DescribeReservedDBInstancesOfferings"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeServerlessV2PlatformVersions"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeSourceRegions"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeTenantDatabases"
+reason = "Not collected yet. The separate databases inside one Oracle instance are not shown. Each can have a secret with a KMS key. The answer has a field for a password, so it must be hidden first."
+hides_use = ["rds/db-instance", "secretsmanager/secret", "kms/key"]
+about = ["rds/db-instance"]
+
+[[skip]]
+call = "DescribeValidDBInstanceModifications"
+reason = "Lists what AWS offers, not what this account has."
+

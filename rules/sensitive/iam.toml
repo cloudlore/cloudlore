@@ -1,0 +1,2 @@
+note = "Checked against the IAM model on 2026-12-27. The calls we make return no field that is secret by design. Descriptions, tags and policies are free text and are scanned."
+hide = []

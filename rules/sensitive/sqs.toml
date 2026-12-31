@@ -1,0 +1,4 @@
+# SQS settings have no field that holds a secret by design. AWS marks none either.
+# Tags and policies are free text, so they are scanned like all other text.
+note = "Checked against the SQS model on 2026-12-27."
+hide = []

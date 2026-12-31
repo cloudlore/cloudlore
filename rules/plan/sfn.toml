@@ -1,0 +1,110 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "sfn"
+signing_name = "states"
+host = "states.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.0"
+target = "AWSStepFunctions"
+
+[[limit]]
+call = "ListStateMachines"
+reason = "Published versions of a state machine are not read. They have a role, a log group, a KMS key and a definition of their own, which can start functions, tasks and other state machines, or use queues, topics, tables and buckets."
+hides_use = ["iam/role", "logs/log-group", "kms/key", "lambda/function", "ecs/cluster", "ecs/task-definition", "ec2/subnet", "ec2/security-group", "sqs/queue", "sns/topic", "dynamodb/table", "events/event-bus", "events/connection", "s3/bucket", "sfn/state-machine", "sfn/activity", "apigateway/rest-api", "apigatewayv2/api"]
+about = ["sfn/state-machine"]
+
+[[list]]
+call = "ListStateMachines"
+input = { maxResults = 1000 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "state-machine"
+items = "stateMachines"
+name = "name"
+arn = "stateMachineArn"
+arn_like = "arn:aws:states:{region}:{account}:stateMachine:{name}"
+# Versions and aliases have longer ARNs.
+has_parts = true
+
+[[list]]
+call = "ListActivities"
+input = { maxResults = 1000 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "activity"
+items = "activities"
+name = "name"
+arn = "activityArn"
+arn_like = "arn:aws:states:{region}:{account}:activity:{name}"
+
+# If the definition is encrypted with a customer's key, this needs kms:Decrypt, which cloudlore
+# must not have. AWS then refuses the whole call, and COVERAGE.md says so. Asking for METADATA_ONLY
+# would avoid that, but it leaves out the definition of every state machine, and with it the links.
+[[detail]]
+call = "DescribeStateMachine"
+type = "state-machine"
+bind = { stateMachineArn = "stateMachineArn" }
+
+[[detail]]
+call = "ListTagsForResource"
+type = "state-machine"
+bind = { resourceArn = "stateMachineArn" }
+tags = "tags"
+bulk_tags = "states"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "activity"
+bind = { resourceArn = "activityArn" }
+tags = "tags"
+bulk_tags = "states"
+
+[[skip]]
+call = "DescribeActivity"
+reason = "Not collected yet. The key that encrypts an activity is not shown."
+hides_use = ["kms/key"]
+
+[[skip]]
+call = "DescribeExecution"
+reason = "Blocked. It returns the input and output of a run, which are stored data."
+
+[[skip]]
+call = "DescribeMapRun"
+reason = "Shows a run, not configuration."
+
+[[skip]]
+call = "DescribeStateMachineAlias"
+reason = "Not collected yet. Aliases, and the versions they point to, are not shown."
+
+[[skip]]
+call = "DescribeStateMachineForExecution"
+reason = "Shows the definition that one run used, not the current configuration."
+
+[[skip]]
+call = "GetActivityTask"
+reason = "Blocked. It takes a job from the queue, and returns its input."
+
+[[skip]]
+call = "GetExecutionHistory"
+reason = "Blocked. It returns the input and output of a run, which are stored data."
+
+[[skip]]
+call = "ListExecutions"
+reason = "Shows a run, not configuration."
+
+[[skip]]
+call = "ListMapRuns"
+reason = "Shows a run, not configuration."
+
+[[skip]]
+call = "ListStateMachineAliases"
+reason = "Not collected yet. Aliases, and the versions they point to, are not shown."
+
+[[skip]]
+call = "ListStateMachineVersions"
+reason = "Published versions of a state machine are not read. They have a role, a log group, a KMS key and a definition of their own, which can start functions, tasks and other state machines, or use queues, topics, tables and buckets."
+hides_use = ["iam/role", "logs/log-group", "kms/key", "lambda/function", "ecs/cluster", "ecs/task-definition", "ec2/subnet", "ec2/security-group", "sqs/queue", "sns/topic", "dynamodb/table", "events/event-bus", "events/connection", "s3/bucket", "sfn/state-machine", "sfn/activity", "apigateway/rest-api", "apigatewayv2/api"]
+about = ["sfn/state-machine"]

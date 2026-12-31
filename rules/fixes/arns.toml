@@ -1,0 +1,66 @@
+# `tag:GetResources` lists resources of nearly every service. cloudlore takes the type of those it
+# does not collect from the ARN. These are the ARNs where that gives a wrong idea. None of them
+# changes what is collected.
+
+[[fix]]
+arn = "arn:aws:elasticloadbalancing:{region}:{account}:loadbalancer/{name}"
+type = "elbv2/classic-load-balancer"
+reason = "Its ARN starts like the one of a newer load balancer, which is collected. A classic one needs an older API that cloudlore does not call."
+
+[[fix]]
+arn = "arn:aws:wafv2:{region}:{account}:{scope}/webacl/{name}/{id}"
+type = "wafv2/webacl"
+reason = "The ARN starts with where it applies, regional or global, and not with the type."
+
+[[fix]]
+arn = "arn:aws:wafv2:{region}:{account}:{scope}/ipset/{name}/{id}"
+type = "wafv2/ipset"
+reason = "The ARN starts with where it applies, regional or global, and not with the type."
+
+[[fix]]
+arn = "arn:aws:wafv2:{region}:{account}:{scope}/rulegroup/{name}/{id}"
+type = "wafv2/rulegroup"
+reason = "The ARN starts with where it applies, regional or global, and not with the type."
+
+[[fix]]
+arn = "arn:aws:wafv2:{region}:{account}:{scope}/regexpatternset/{name}/{id}"
+type = "wafv2/regexpatternset"
+reason = "The ARN starts with where it applies, regional or global, and not with the type."
+
+[[fix]]
+arn = "arn:aws:apigateway:{region}:{account}:/domainnames/{name}"
+type = "apigateway/private-domain-name"
+reason = "Its ARN looks like the one of a public domain name, but has an account in it. The plan does not collect private ones."
+
+[[fix]]
+arn = "arn:aws:apigateway:{region}:{account}:/domainnameaccessassociations/domainname/{name}/vpcesource/{id}"
+type = "apigateway/domain-name-access-association"
+reason = "It looks like a part of something called domainname, so all of them would count as one."
+
+[[fix]]
+arn = "arn:aws:iam::{account}:oidc-provider/{path}"
+type = "iam/oidc-provider"
+reason = "The name is an address with slashes, which looks like parts of one provider."
+
+[[fix]]
+arn = "arn:aws:iam::{account}:server-certificate/{path}"
+type = "iam/server-certificate"
+reason = "The name can start with a path, which looks like parts of one certificate."
+
+[[fix]]
+arn = "arn:aws:iam::{account}:mfa/{path}"
+type = "iam/mfa"
+reason = "The name can start with a path, which looks like parts of one device."
+
+# Without a type, it is not counted.
+[[fix]]
+arn = "arn:aws:ec2:{region}:{account}:security-group-rule/{id}"
+reason = "The rules are in the settings of their security group. Only the ID and the tags of a rule are not read, see DescribeSecurityGroupRules in rules/plan/ec2.toml."
+
+[[fix]]
+arn = "arn:aws:lambda:{region}:{account}:event-source-mapping:{id}"
+reason = "It is in the settings of its function. Those of deleted functions are in COVERAGE.md."
+
+[[fix]]
+arn = "arn:aws:ecs:{region}:{account}:task-set/{path}"
+reason = "It is in the settings of its service. Only its tags are not read, see DescribeTaskSets in rules/plan/ecs.toml."

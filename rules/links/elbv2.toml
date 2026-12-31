@@ -1,0 +1,63 @@
+[[link]]
+type = "load-balancer"
+field = "DescribeLoadBalancers.SecurityGroups"
+kind = "protected_by"
+
+[[link]]
+type = "load-balancer"
+field = "DescribeLoadBalancers.AvailabilityZones.SubnetId"
+kind = "in_network"
+
+[[link]]
+type = "load-balancer"
+field = "DescribeLoadBalancers.AvailabilityZones.LoadBalancerAddresses.AllocationId"
+kind = "attached_to"
+reverse = true
+
+[[link]]
+type = "listener"
+field = "DescribeListeners.LoadBalancerArn"
+kind = "attached_to"
+
+[[link]]
+type = "listener"
+field = "DescribeListeners.DefaultActions.TargetGroupArn"
+kind = "routes_to"
+
+[[link]]
+type = "listener"
+field = "DescribeListeners.DefaultActions.ForwardConfig.TargetGroups.TargetGroupArn"
+kind = "routes_to"
+
+[[link]]
+type = "listener-rule"
+field = "DescribeRules.Actions.TargetGroupArn"
+kind = "routes_to"
+
+[[link]]
+type = "listener-rule"
+field = "DescribeRules.Actions.ForwardConfig.TargetGroups.TargetGroupArn"
+kind = "routes_to"
+
+# Goes from the load balancer to the target group, whichever listener or rule connects them.
+[[link]]
+type = "target-group"
+field = "DescribeTargetGroups.LoadBalancerArns"
+kind = "routes_to"
+reverse = true
+
+[[link]]
+type = "target-group"
+field = "DescribeTargetGroups.VpcId"
+kind = "in_network"
+
+# A server, function or load balancer. For containers it is an IP address, which stays one.
+[[link]]
+type = "target-group"
+field = "DescribeTargetHealth.TargetHealthDescriptions.Target.Id"
+kind = "routes_to"
+
+[[link]]
+type = "listener"
+field = "DescribeListeners.Certificates.CertificateArn"
+kind = "uses_certificate"

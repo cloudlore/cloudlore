@@ -1,0 +1,8 @@
+[[summary]]
+type = "state-machine"
+fields = [
+    "DescribeStateMachine.status",
+    "DescribeStateMachine.type",
+    "DescribeStateMachine.loggingConfiguration.level",
+    "DescribeStateMachine.loggingConfiguration.includeExecutionData",
+]

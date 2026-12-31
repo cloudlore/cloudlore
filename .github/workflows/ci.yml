@@ -1,0 +1,97 @@
+name: checks
+on:
+  # The release runs all of this too.
+  workflow_call:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # New problems in dependencies show up without a change here.
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+env:
+  RUSTUP_TOOLCHAIN: "1.101.0"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal -c clippy,rustfmt
+      - run: ./scripts/check.sh
+
+  oldest-rust:
+    runs-on: ubuntu-24.04
+    env:
+      RUSTUP_TOOLCHAIN: "1.94.1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      # The test that is left out has a time limit, and this compiler makes a slower program. The other
+      # jobs run it.
+      - run: cargo test --workspace --locked -- --skip a_long_text_does_not_take_long
+
+  plan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: ./scripts/fetch-models.sh
+      - run: ./scripts/check-plan.sh
+      - run: ./scripts/check-supply.sh
+
+  # Plants mistakes in the plans, and checks that the checker finds each of them.
+  plan-mistakes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: ./scripts/fetch-models.sh
+      - run: cargo build --release --locked -p cloudlore-plan
+      - run: ./scripts/check-plan-mistakes.py
+
+  speed:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: ./scripts/check-speed.sh
+
+  emulator:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: ./scripts/dev-up.sh
+      - run: ./scripts/check-emulator.sh
+
+  # The script that plants made-up secrets in a real account, tried on the emulator.
+  plant-secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: cargo build --locked -p cloudlore-cli
+      - run: ./scripts/dev-up.sh
+      - run: ./scripts/with-emulator.sh python3 scripts/check-plant-secrets.py

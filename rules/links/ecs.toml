@@ -1,0 +1,152 @@
+[[link]]
+type = "cluster"
+field = "DescribeClusters.configuration.executeCommandConfiguration.kmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "cluster"
+field = "DescribeClusters.configuration.managedStorageConfiguration.kmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "cluster"
+field = "DescribeClusters.configuration.managedStorageConfiguration.fargateEphemeralStorageKmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "service"
+field = "DescribeServices.clusterArn"
+kind = "runs_on"
+
+[[link]]
+type = "service"
+field = "DescribeServices.taskDefinition"
+kind = "runs"
+
+[[link]]
+type = "service"
+field = "DescribeServices.deployments.taskDefinition"
+kind = "runs"
+
+[[link]]
+type = "service"
+field = "DescribeServices.networkConfiguration.awsvpcConfiguration.securityGroups"
+kind = "protected_by"
+
+[[link]]
+type = "service"
+field = "DescribeServices.networkConfiguration.awsvpcConfiguration.subnets"
+kind = "in_network"
+
+[[link]]
+type = "service"
+field = "DescribeServices.loadBalancers.targetGroupArn"
+kind = "routes_to"
+reverse = true
+
+[[link]]
+type = "service"
+field = "DescribeServices.loadBalancers.advancedConfiguration.alternateTargetGroupArn"
+kind = "routes_to"
+reverse = true
+
+# Services that another tool deploys, such as CodeDeploy, keep the same settings in task sets.
+[[link]]
+type = "service"
+field = "DescribeServices.taskSets.taskDefinition"
+kind = "runs"
+
+[[link]]
+type = "service"
+field = "DescribeServices.taskSets.networkConfiguration.awsvpcConfiguration.securityGroups"
+kind = "protected_by"
+
+[[link]]
+type = "service"
+field = "DescribeServices.taskSets.networkConfiguration.awsvpcConfiguration.subnets"
+kind = "in_network"
+
+[[link]]
+type = "service"
+field = "DescribeServices.taskSets.loadBalancers.targetGroupArn"
+kind = "routes_to"
+reverse = true
+
+# Roles that ECS uses for the service itself. The roles of the containers are in the task
+# definition.
+[[link]]
+type = "service"
+field = "DescribeServices.roleArn"
+kind = "assumes_role"
+note = "for ECS itself"
+
+[[link]]
+type = "service"
+field = "DescribeServices.loadBalancers.advancedConfiguration.roleArn"
+kind = "assumes_role"
+note = "for ECS itself"
+
+[[link]]
+type = "service"
+field = "DescribeServices.deploymentConfiguration.lifecycleHooks.roleArn"
+kind = "assumes_role"
+note = "for ECS itself"
+
+[[link]]
+type = "service"
+field = "DescribeServices.deployments.volumeConfigurations.managedEBSVolume.roleArn"
+kind = "assumes_role"
+note = "for ECS itself"
+
+[[link]]
+type = "service"
+field = "DescribeServices.deployments.serviceConnectConfiguration.services.tls.roleArn"
+kind = "assumes_role"
+note = "for ECS itself"
+
+[[link]]
+type = "service"
+field = "DescribeServices.deployments.vpcLatticeConfigurations.roleArn"
+kind = "assumes_role"
+note = "for ECS itself"
+
+[[link]]
+type = "service"
+field = "DescribeServices.deployments.volumeConfigurations.managedEBSVolume.kmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "service"
+field = "DescribeServices.deployments.serviceConnectConfiguration.services.tls.kmsKey"
+kind = "encrypted_by"
+
+[[link]]
+type = "service"
+field = "DescribeServices.deployments.fargateEphemeralStorage.kmsKeyId"
+kind = "encrypted_by"
+
+# Secrets, environment files and file systems with an ARN give mentions.
+[[link]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.taskRoleArn"
+kind = "assumes_role"
+note = "for the containers"
+
+[[link]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.executionRoleArn"
+kind = "assumes_role"
+note = "for ECS, to start the containers"
+
+[[link]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.containerDefinitions.image"
+kind = "runs"
+
+# A parameter can be given by its name. ARNs give mentions.
+[[link]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.containerDefinitions.secrets.valueFrom"
+kind = "mentions"
+names = "ssm/parameter"
+if_found = true

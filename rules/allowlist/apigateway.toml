@@ -1,0 +1,38 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "apigateway:GetResources"
+http = "GET /restapis/{restApiId}/resources"
+approved = true
+returns = "RISKIEST CALL. Every path and method of an API, and what it calls. Fixed header values and templates can hold secrets, so cloudlore hides them before saving. Of the address of a web service, only the host stays."
+
+[[call]]
+name = "apigateway:GetStages"
+http = "GET /restapis/{restApiId}/stages"
+approved = true
+returns = "The stages of an API, such as prod, with their variables, which can hold secrets. cloudlore hides the values before saving. No API keys."
+
+[[call]]
+name = "apigateway:GetAuthorizers"
+http = "GET /restapis/{restApiId}/authorizers"
+approved = true
+returns = "What decides who may use an API: functions, user pools or login providers. No logins."
+
+[[call]]
+name = "apigateway:GetRestApis"
+http = "GET /restapis"
+approved = true
+returns = "Every REST API with its access policy and tags. Free text, scanned before saving. No API keys."
+
+[[call]]
+name = "apigateway:GetVpcLinks"
+http = "GET /vpclinks"
+approved = true
+returns = "Connections from APIs to load balancers inside a network."
+
+[[call]]
+name = "apigateway:GetAccount"
+http = "GET /account"
+approved = true
+returns = "Which role writes the logs of all APIs, and the general speed limit."

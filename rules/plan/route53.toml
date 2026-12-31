@@ -1,0 +1,242 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "route53"
+signing_name = "route53"
+host = "route53.amazonaws.com"
+global = true
+
+[protocol]
+format = "rest_xml"
+
+[protocol.lists]
+HostedZones = "HostedZone"
+ChangeGuardrails = "ChangeGuardrail"
+VPCs = "VPC"
+NameServers = "NameServer"
+ResourceRecordSets = "ResourceRecordSet"
+ResourceRecords = "ResourceRecord"
+Tags = "Tag"
+
+# From "Throttling for Amazon Route 53 API requests" in the documentation of AWS. It is one quota for
+# all calls of the account, so other tools that change its records need the rest.
+[[rate]]
+calls = ["ListHostedZones", "GetHostedZone", "ListResourceRecordSets", "ListTagsForResource"]
+per_second = 10
+
+[[list]]
+call = "ListHostedZones"
+other_fields = ["Marker", "MaxItems"]
+http = "GET /2013-04-01/hostedzone"
+input = { maxitems = 100 }
+paging = { input = "marker", output = "NextMarker", more = "IsTruncated" }
+
+[[list.find]]
+type = "hosted-zone"
+items = "HostedZones"
+# Items say /hostedzone/Z1. The other calls want Z1.
+name = "Id"
+name_after_last = "/"
+title = "Name"
+arn = "arn:aws:route53:::hostedzone/{name}"
+# How CloudFormation names a zone.
+refs = ["{name}"]
+
+# Adds the networks that can see a private zone, and the name servers of a public one.
+[[detail]]
+call = "GetHostedZone"
+http = "GET /2013-04-01/hostedzone/{Id}"
+type = "hosted-zone"
+bind = { Id = "{name}" }
+
+# Records have no ARN, and their name is not unique, so they stay in the zone.
+[[detail]]
+call = "ListResourceRecordSets"
+list = "ResourceRecordSets"
+other_fields = ["MaxItems"]
+http = "GET /2013-04-01/hostedzone/{HostedZoneId}/rrset"
+type = "hosted-zone"
+bind = { HostedZoneId = "{name}" }
+input = { maxitems = 300 }
+
+[detail.paging]
+input = "name"
+output = "NextRecordName"
+more = "IsTruncated"
+also = { type = "NextRecordType", identifier = "NextRecordIdentifier" }
+
+[[detail]]
+call = "ListTagsForResource"
+http = "GET /2013-04-01/tags/{ResourceType}/{ResourceId}"
+type = "hosted-zone"
+bind = { ResourceId = "{name}" }
+input = { ResourceType = "hostedzone" }
+tags = "ResourceTagSet.Tags"
+bulk_tags = "route53"
+
+[[skip]]
+call = "GetAccountLimit"
+reason = "Returns the limits of the account, not configuration."
+
+[[skip]]
+call = "GetChange"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "GetCheckerIpRanges"
+reason = "Returns facts about Route 53 itself, not configuration."
+
+[[skip]]
+call = "GetDNSSEC"
+reason = "Not collected yet. Whether a zone is signed with DNSSEC, and with which KMS key, is not shown."
+hides_use = ["kms/key"]
+about = ["route53/hosted-zone"]
+
+[[skip]]
+call = "GetGeoLocation"
+reason = "Returns facts about Route 53 itself, not configuration."
+
+[[skip]]
+call = "GetHealthCheck"
+reason = "Not collected yet. Health checks are not shown. Records show the ID of theirs. The path and the text they look for can hold a secret, so they must be hidden first."
+
+[[skip]]
+call = "GetHealthCheckCount"
+reason = "Returns a number that ListHostedZones or ListHealthChecks also gives, not configuration."
+
+[[skip]]
+call = "GetHealthCheckLastFailureReason"
+reason = "Shows the state right now, not configuration."
+
+[[skip]]
+call = "GetHealthCheckSource"
+reason = "Not collected yet. Places that health checks are sent from are not shown. They can be in a VPC, with subnets and security groups."
+hides_use = ["ec2/vpc", "ec2/subnet", "ec2/security-group"]
+
+[[skip]]
+call = "GetHealthCheckStatus"
+reason = "Shows the state right now, not configuration."
+
+[[skip]]
+call = "GetHostedZoneChangeBatch"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "GetHostedZoneCount"
+reason = "Returns a number that ListHostedZones or ListHealthChecks also gives, not configuration."
+
+[[skip]]
+call = "GetHostedZoneLimit"
+reason = "Returns the limits of the account, not configuration."
+
+[[skip]]
+call = "GetQueryLoggingConfig"
+reason = "Not collected yet. The log group that a zone writes its queries to is not shown."
+hides_use = ["logs/log-group"]
+about = ["route53/hosted-zone"]
+
+[[skip]]
+call = "GetReusableDelegationSet"
+reason = "Not collected yet. Sets of name servers that several zones share are not shown."
+
+[[skip]]
+call = "GetReusableDelegationSetLimit"
+reason = "Returns the limits of the account, not configuration."
+
+[[skip]]
+call = "GetTrafficPolicy"
+reason = "Not collected yet. Traffic policies are not shown. The records they make are."
+
+[[skip]]
+call = "GetTrafficPolicyInstance"
+reason = "Not collected yet. Traffic policies are not shown. The records they make are."
+
+[[skip]]
+call = "GetTrafficPolicyInstanceCount"
+reason = "Not collected yet. Traffic policies are not shown. The records they make are."
+
+[[skip]]
+call = "ListCidrBlocks"
+reason = "Not collected yet. Address ranges that records use to pick an answer are not shown."
+
+[[skip]]
+call = "ListCidrCollections"
+reason = "Not collected yet. Address ranges that records use to pick an answer are not shown."
+
+[[skip]]
+call = "ListCidrLocations"
+reason = "Not collected yet. Address ranges that records use to pick an answer are not shown."
+
+[[skip]]
+call = "ListGeoLocations"
+reason = "Returns facts about Route 53 itself, not configuration."
+
+[[skip]]
+call = "ListHealthCheckSources"
+reason = "Not collected yet. Places that health checks are sent from are not shown. They can be in a VPC, with subnets and security groups."
+hides_use = ["ec2/vpc", "ec2/subnet", "ec2/security-group"]
+
+[[skip]]
+call = "ListHealthChecks"
+reason = "Not collected yet. Health checks are not shown. Records show the ID of theirs. The path and the text they look for can hold a secret, so they must be hidden first."
+
+[[skip]]
+call = "ListHealthChecksBySource"
+reason = "Not collected yet. Places that health checks are sent from are not shown."
+
+[[skip]]
+call = "ListHostedZoneChangeBatches"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "ListHostedZonesByName"
+reason = "Adds nothing. ListHostedZones already returns it."
+
+[[skip]]
+call = "ListHostedZonesByVPC"
+reason = "Not collected yet. Private zones of other accounts that our networks can see are not shown. GetHostedZone returns the networks of our own zones."
+hides_use = ["ec2/vpc"]
+
+[[skip]]
+call = "ListQueryLoggingConfigs"
+reason = "Not collected yet. The log group that a zone writes its queries to is not shown."
+hides_use = ["logs/log-group"]
+about = ["route53/hosted-zone"]
+
+[[skip]]
+call = "ListResourceRecordSetChanges"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "ListResourceRecordSetProtections"
+reason = "Not collected yet. Which records are protected from changes is not shown."
+
+[[skip]]
+call = "ListReusableDelegationSets"
+reason = "Not collected yet. Sets of name servers that several zones share are not shown."
+
+[[skip]]
+call = "ListTagsForResources"
+reason = "Adds nothing. tag:GetResources and ListTagsForResource already return the tags. This one is a POST request, which cloudlore never sends to REST services."
+
+[[skip]]
+call = "ListTrafficPolicies"
+reason = "Not collected yet. Traffic policies are not shown. The records they make are."
+
+[[skip]]
+call = "ListTrafficPolicyInstances"
+reason = "Not collected yet. Traffic policies are not shown. The records they make are."
+
+[[skip]]
+call = "ListTrafficPolicyInstancesByHostedZone"
+reason = "Not collected yet. Traffic policies are not shown. The records they make are."
+
+[[skip]]
+call = "ListTrafficPolicyInstancesByPolicy"
+reason = "Not collected yet. Traffic policies are not shown. The records they make are."
+
+[[skip]]
+call = "ListTrafficPolicyVersions"
+reason = "Not collected yet. Traffic policies are not shown. The records they make are."
+
+[[skip]]
+call = "ListVPCAssociationAuthorizations"
+reason = "Not collected yet. Other accounts that may connect their network to a private zone are not shown."

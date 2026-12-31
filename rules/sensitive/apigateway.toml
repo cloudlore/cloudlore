@@ -1,0 +1,40 @@
+note = "Checked against the API Gateway model on 2026-12-28. AWS marks no field as sensitive, but the fields below can hold secrets. Policies, descriptions and tags are free text and are scanned."
+
+# Stage variables work like environment variables. The names stay visible.
+[[hide]]
+type = "stage"
+field = "GetStages.variables.*"
+
+[[hide]]
+type = "stage"
+field = "GetStages.canarySettings.stageVariableOverrides.*"
+
+# Often a fixed header value that only the server behind the API should know. The names stay
+# visible.
+[[hide]]
+type = "rest-api"
+field = "GetResources.item.resourceMethods.*.methodIntegration.requestParameters.*"
+
+# Text that is built for a request or an answer, and can hold anything.
+[[hide]]
+type = "rest-api"
+field = "GetResources.item.resourceMethods.*.methodIntegration.requestTemplates.*"
+
+[[hide]]
+type = "rest-api"
+field = "GetResources.item.resourceMethods.*.methodIntegration.integrationResponses.*.responseParameters.*"
+
+[[hide]]
+type = "rest-api"
+field = "GetResources.item.resourceMethods.*.methodIntegration.integrationResponses.*.responseTemplates.*"
+
+# The address of a web service can hold a key, in the path or after the question mark.
+[[hide]]
+type = "rest-api"
+field = "GetResources.item.resourceMethods.*.methodIntegration.uri"
+keep_host = true
+
+# A pattern for the token. It can be the token itself.
+[[hide]]
+type = "rest-api"
+field = "GetAuthorizers.item.identityValidationExpression"

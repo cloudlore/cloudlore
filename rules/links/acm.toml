@@ -1,0 +1,6 @@
+# The load balancers, distributions and others that show this certificate to visitors.
+[[link]]
+type = "certificate"
+field = "DescribeCertificate.Certificate.InUseBy"
+kind = "uses_certificate"
+reverse = true

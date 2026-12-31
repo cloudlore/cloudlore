@@ -1,0 +1,37 @@
+note = "Checked against the EventBridge model on 2026-12-28. What a rule sends to its targets is always hidden. Event patterns, policies, descriptions and tags are free text and are scanned."
+
+# Fixed text that is sent to the target, such as the settings of a job or a token.
+[[hide]]
+type = "rule"
+field = "ListTargetsByRule.Targets.Input"
+
+[[hide]]
+type = "rule"
+field = "ListTargetsByRule.Targets.InputTransformer"
+
+# Headers and parameters of a web request, which can hold a login.
+[[hide]]
+type = "rule"
+field = "ListTargetsByRule.Targets.HttpParameters"
+
+[[hide]]
+type = "rule"
+field = "ListTargetsByRule.Targets.SageMakerPipelineParameters.PipelineParameterList.Value"
+
+# AWS marks these three as sensitive.
+[[hide]]
+type = "rule"
+field = "ListTargetsByRule.Targets.RedshiftDataParameters.Sql"
+
+[[hide]]
+type = "rule"
+field = "ListTargetsByRule.Targets.RedshiftDataParameters.Sqls"
+
+[[hide]]
+type = "rule"
+field = "ListTargetsByRule.Targets.AppSyncParameters.GraphQLOperation"
+
+# The address of a web service. For many chat tools, whoever knows it can post messages.
+[[hide]]
+type = "api-destination"
+field = "ListApiDestinations.InvocationEndpoint"

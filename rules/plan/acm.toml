@@ -1,0 +1,160 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "acm"
+signing_name = "acm"
+host = "acm.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "CertificateManager"
+
+# Without these filters, ACM leaves out certificates with other kinds of keys, and those that
+# another tool requested through ACME.
+[[list]]
+call = "ListCertificates"
+paging = { input = "NextToken", output = "NextToken" }
+
+[list.input]
+MaxItems = 1000
+CertificateKeyPairOrigins = ["AWS_MANAGED", "ACME", "CUSTOMER_PROVIDED"]
+
+[list.input.Includes]
+keyTypes = [
+    "RSA_1024",
+    "RSA_2048",
+    "RSA_3072",
+    "RSA_4096",
+    "EC_prime256v1",
+    "EC_secp384r1",
+    "EC_secp521r1",
+]
+
+[[list.find]]
+type = "certificate"
+items = "CertificateSummaryList"
+name = "CertificateArn"
+name_after_last = "/"
+title = "DomainName"
+arn = "CertificateArn"
+arn_like = "arn:aws:acm:{region}:{account}:certificate/{name}"
+
+# Certificates below Amazon's newer root are only returned to those who ask for nothing else.
+[[list]]
+call = "ListCertificates"
+paging = { input = "NextToken", output = "NextToken" }
+
+[list.input]
+MaxItems = 1000
+CertificateKeyPairOrigins = ["AWS_MANAGED", "ACME", "CUSTOMER_PROVIDED"]
+RootHierarchyTypes = ["N2_AMAZON_MANAGED", "N2_SFG2_AMAZON_MANAGED"]
+
+[list.input.Includes]
+keyTypes = [
+    "RSA_1024",
+    "RSA_2048",
+    "RSA_3072",
+    "RSA_4096",
+    "EC_prime256v1",
+    "EC_secp384r1",
+    "EC_secp521r1",
+]
+
+[[list.find]]
+type = "certificate"
+items = "CertificateSummaryList"
+name = "CertificateArn"
+name_after_last = "/"
+title = "DomainName"
+arn = "CertificateArn"
+arn_like = "arn:aws:acm:{region}:{account}:certificate/{name}"
+
+# The only call that says what uses a certificate.
+[[detail]]
+call = "DescribeCertificate"
+type = "certificate"
+bind = { CertificateArn = "CertificateArn" }
+
+[[detail]]
+call = "ListTagsForCertificate"
+type = "certificate"
+bind = { CertificateArn = "CertificateArn" }
+tags = "Tags"
+bulk_tags = "acm"
+
+[[skip]]
+call = "DescribeAcmeAccount"
+reason = "Not collected yet. ACME, which lets other tools request certificates, is not shown. Its certificates are. It can use a role, and hosted zones to check domains."
+hides_use = ["iam/role", "route53/hosted-zone"]
+
+[[skip]]
+call = "DescribeAcmeDomainValidation"
+reason = "Not collected yet. ACME, which lets other tools request certificates, is not shown. Its certificates are. It can use a role, and hosted zones to check domains."
+hides_use = ["iam/role", "route53/hosted-zone"]
+
+[[skip]]
+call = "DescribeAcmeEndpoint"
+reason = "Not collected yet. ACME, which lets other tools request certificates, is not shown. Its certificates are."
+
+[[skip]]
+call = "DescribeAcmeExternalAccountBinding"
+reason = "Not collected yet. ACME, which lets other tools request certificates, is not shown. Its certificates are. It can use a role, and hosted zones to check domains."
+hides_use = ["iam/role", "route53/hosted-zone"]
+
+[[skip]]
+call = "GetAccountConfiguration"
+reason = "Not collected yet. How many days before the end of a certificate ACM sends an event is not shown."
+
+[[skip]]
+call = "GetAcmeExternalAccountBindingCredentials"
+reason = "Blocked. Returns a key that lets its owner request certificates."
+
+[[skip]]
+call = "GetCertificate"
+reason = "Not collected yet. The text of the certificate itself is not shown. It is public, and DescribeCertificate returns what matters."
+
+[[skip]]
+call = "GetInventoryConfiguration"
+reason = "Not collected yet. The inventory of certificates, which only the management account of an organization has, is not shown. It can send messages to an SNS topic."
+hides_use = ["sns/topic"]
+
+[[skip]]
+call = "GetInventoryInsights"
+reason = "Only for the management account of an organization."
+
+[[skip]]
+call = "ListAcmeAccounts"
+reason = "Not collected yet. ACME, which lets other tools request certificates, is not shown. Its certificates are."
+
+[[skip]]
+call = "ListAcmeDomainValidations"
+reason = "Not collected yet. ACME, which lets other tools request certificates, is not shown. Its certificates are. It can use a role, and hosted zones to check domains."
+hides_use = ["iam/role", "route53/hosted-zone"]
+
+[[skip]]
+call = "ListAcmeEndpoints"
+reason = "Not collected yet. ACME, which lets other tools request certificates, is not shown. Its certificates are."
+
+[[skip]]
+call = "ListAcmeExternalAccountBindings"
+reason = "Not collected yet. ACME, which lets other tools request certificates, is not shown. Its certificates are. It can use a role, and hosted zones to check domains."
+hides_use = ["iam/role", "route53/hosted-zone"]
+
+[[skip]]
+call = "ListCertificateDomainValidations"
+reason = "Adds nothing except a planned change of how a domain is validated. DescribeCertificate already returns the rest."
+
+[[skip]]
+call = "ListInventoryFindings"
+reason = "Only for the management account of an organization."
+
+[[skip]]
+call = "ListInventoryRelatedResources"
+reason = "Only for the management account of an organization."
+
+[[skip]]
+call = "ListInventoryUsages"
+reason = "Only for the management account of an organization."
+
+[[skip]]
+call = "ListTagsForResource"
+reason = "Adds nothing. ListTagsForCertificate already returns the tags of certificates."

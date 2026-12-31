@@ -1,0 +1,134 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "autoscaling"
+signing_name = "autoscaling"
+host = "autoscaling.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_query"
+version = "2011-01-01"
+lists = { Reference = "item" }
+
+[[list]]
+call = "DescribeAutoScalingGroups"
+input = { IncludeInstances = true, IncludeManagedResources = true, MaxRecords = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "group"
+items = "AutoScalingGroups"
+name = "AutoScalingGroupName"
+arn = "AutoScalingGroupARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:autoScalingGroup:{id}:autoScalingGroupName/{path}"
+tags = "Tags"
+
+[[list]]
+call = "DescribeLaunchConfigurations"
+input = { MaxRecords = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "launch-configuration"
+items = "LaunchConfigurations"
+name = "LaunchConfigurationName"
+arn = "LaunchConfigurationARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:launchConfiguration:{id}:launchConfigurationName/{path}"
+
+# Without the name of a group, these cover all of them.
+[[join]]
+call = "DescribePolicies"
+type = "group"
+input = { IncludeManagedResources = true, MaxRecords = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+items = "ScalingPolicies"
+key = "AutoScalingGroupName"
+
+[[join]]
+call = "DescribeScheduledActions"
+type = "group"
+input = { IncludeManagedResources = true, MaxRecords = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+items = "ScheduledUpdateGroupActions"
+key = "AutoScalingGroupName"
+
+[[join]]
+call = "DescribeNotificationConfigurations"
+type = "group"
+input = { IncludeManagedResources = true, MaxRecords = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+items = "NotificationConfigurations"
+key = "AutoScalingGroupName"
+
+[[detail]]
+call = "DescribeLifecycleHooks"
+type = "group"
+bind = { AutoScalingGroupName = "AutoScalingGroupName" }
+
+[[skip]]
+call = "DescribeAccountLimits"
+reason = "Returns the limits of the account, not configuration."
+
+[[skip]]
+call = "DescribeAccountSettings"
+reason = "Not collected yet. The default settings of the account are not shown."
+
+[[skip]]
+call = "DescribeAdjustmentTypes"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeAutoScalingInstances"
+reason = "Adds nothing. DescribeAutoScalingGroups already returns it."
+
+[[skip]]
+call = "DescribeAutoScalingNotificationTypes"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeInstanceRefreshes"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "DescribeLifecycleHookTypes"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeLoadBalancerTargetGroups"
+reason = "Adds nothing. DescribeAutoScalingGroups already returns it."
+
+[[skip]]
+call = "DescribeLoadBalancers"
+reason = "Adds nothing. DescribeAutoScalingGroups already returns it."
+
+[[skip]]
+call = "DescribeMetricCollectionTypes"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeScalingActivities"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "DescribeScalingProcessTypes"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeTags"
+reason = "Adds nothing. DescribeAutoScalingGroups already returns it."
+
+[[skip]]
+call = "DescribeTerminationPolicyTypes"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeTrafficSources"
+reason = "Adds nothing. DescribeAutoScalingGroups already returns it."
+
+[[skip]]
+call = "DescribeWarmPool"
+reason = "Not collected yet. The servers that wait in a warm pool are not shown. DescribeAutoScalingGroups returns its settings."
+hides_use = ["ec2/instance"]
+about = ["autoscaling/group"]
+
+[[skip]]
+call = "GetPredictiveScalingForecast"
+reason = "Returns the result of a job or a calculation, not configuration."

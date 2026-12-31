@@ -1,0 +1,80 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "s3:GetBucketPolicy"
+http = "GET /{Bucket}?policy"
+approved = true
+returns = "Who may use a bucket. Access policy written by the user, scanned before saving. It can hold a secret, for example a header value that only CloudFront should know. cloudlore only finds that if it looks like a known kind of secret."
+
+[[call]]
+name = "s3:GetBucketTagging"
+http = "GET /{Bucket}?tagging"
+approved = true
+returns = "A bucket's tags. Free text, scanned before saving."
+
+[[call]]
+name = "s3:GetBucketWebsite"
+http = "GET /{Bucket}?website"
+approved = true
+returns = "Settings of a bucket that is used as a website, such as redirects. No pages."
+
+[[call]]
+name = "s3:GetBucketAcl"
+http = "GET /{Bucket}?acl"
+approved = true
+returns = "The older kind of access list of a bucket. Can hold the names of AWS accounts."
+
+[[call]]
+name = "s3:GetBucketNotificationConfiguration"
+http = "GET /{Bucket}?notification"
+approved = true
+returns = "Which queues, topics and functions a bucket reports changes to. No objects."
+
+[[call]]
+name = "s3:GetBucketReplication"
+http = "GET /{Bucket}?replication"
+approved = true
+returns = "Which other buckets the objects are copied to. No objects."
+
+[[call]]
+name = "s3:GetBucketLifecycleConfiguration"
+http = "GET /{Bucket}?lifecycle"
+approved = true
+returns = "When objects are deleted or moved to cheaper storage. Can hold the start of object names."
+
+[[call]]
+name = "s3:GetBucketLogging"
+http = "GET /{Bucket}?logging"
+approved = true
+returns = "Where the access logs of a bucket go. No logs."
+
+[[call]]
+name = "s3:GetBucketEncryption"
+http = "GET /{Bucket}?encryption"
+approved = true
+returns = "Which key encrypts a bucket. The ID of the key, not the key."
+
+[[call]]
+name = "s3:GetPublicAccessBlock"
+http = "GET /{Bucket}?publicAccessBlock"
+approved = true
+returns = "Whether a bucket blocks public access."
+
+[[call]]
+name = "s3:GetBucketOwnershipControls"
+http = "GET /{Bucket}?ownershipControls"
+approved = true
+returns = "Whether the older access lists count."
+
+[[call]]
+name = "s3:GetBucketVersioning"
+http = "GET /{Bucket}?versioning"
+approved = true
+returns = "Whether a bucket keeps old versions of its objects."
+
+[[call]]
+name = "s3:ListBuckets"
+http = "GET /"
+approved = true
+returns = "The names and regions of all buckets. No objects and no object names."

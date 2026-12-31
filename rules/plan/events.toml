@@ -1,0 +1,159 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "events"
+signing_name = "events"
+host = "events.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "AWSEvents"
+
+[[list]]
+call = "ListEventBuses"
+input = { Limit = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+json = ["EventBuses.Policy"]
+
+[[list.find]]
+type = "event-bus"
+items = "EventBuses"
+name = "Name"
+arn = "Arn"
+arn_like = "arn:aws:events:{region}:{account}:event-bus/{path}"
+
+# Without a bus, this only covers the one called "default".
+[[list]]
+call = "ListRules"
+for_each = "event-bus"
+bind = { EventBusName = "Name" }
+input = { Limit = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+json = ["Rules.EventPattern"]
+
+[[list.find]]
+type = "rule"
+items = "Rules"
+name = "Name"
+arn = "Arn"
+arn_like = "arn:aws:events:{region}:{account}:rule/{path}"
+
+[[list]]
+call = "ListConnections"
+input = { Limit = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "connection"
+items = "Connections"
+name = "Name"
+arn = "ConnectionArn"
+arn_like = "arn:aws:events:{region}:{account}:connection/{name}/{id}"
+
+[[list]]
+call = "ListApiDestinations"
+input = { Limit = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "api-destination"
+items = "ApiDestinations"
+name = "Name"
+arn = "ApiDestinationArn"
+arn_like = "arn:aws:events:{region}:{account}:api-destination/{name}/{id}"
+
+[[detail]]
+call = "DescribeEventBus"
+type = "event-bus"
+bind = { Name = "Name" }
+json = ["Policy"]
+
+[[detail]]
+call = "ListTargetsByRule"
+list = "Targets"
+type = "rule"
+bind = { Rule = "Name" }
+# The same rule name can exist on several buses.
+same = ["EventBusName"]
+input = { Limit = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[detail]]
+call = "ListTagsForResource"
+type = "event-bus"
+bind = { ResourceARN = "Arn" }
+tags = "Tags"
+bulk_tags = "events"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "rule"
+bind = { ResourceARN = "Arn" }
+tags = "Tags"
+bulk_tags = "events"
+
+[[skip]]
+call = "DescribeApiDestination"
+reason = "Adds nothing except the description. ListApiDestinations already returns the rest."
+
+[[skip]]
+call = "DescribeArchive"
+reason = "Not collected yet. Archives of past events are not shown. Each belongs to an event bus, and can have a KMS key."
+hides_use = ["events/event-bus", "kms/key"]
+
+[[skip]]
+call = "DescribeConnection"
+reason = "Not collected yet. The secret and the KMS key of a connection are not shown. ListConnections shows that it exists and how it logs in. The answer can hold headers and parameters of the login, so they must be hidden first."
+hides_use = ["secretsmanager/secret", "kms/key"]
+about = ["events/connection"]
+often = true
+
+[[skip]]
+call = "DescribeEndpoint"
+reason = "Not collected yet. Global endpoints, which switch to another region when one fails, are not shown. They name event buses and a role."
+hides_use = ["events/event-bus", "iam/role"]
+
+[[skip]]
+call = "DescribeEventSource"
+reason = "Not collected yet. Other companies that can send events to this account are not shown."
+
+[[skip]]
+call = "DescribePartnerEventSource"
+reason = "Only for companies that offer their own events to AWS customers."
+
+[[skip]]
+call = "DescribeReplay"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeRule"
+reason = "Adds nothing except the account that made the rule. ListRules already returns the rest."
+
+[[skip]]
+call = "ListArchives"
+reason = "Not collected yet. Archives of past events are not shown. Each belongs to an event bus, and can have a KMS key."
+hides_use = ["events/event-bus", "kms/key"]
+
+[[skip]]
+call = "ListEndpoints"
+reason = "Not collected yet. Global endpoints, which switch to another region when one fails, are not shown. They name event buses and a role."
+hides_use = ["events/event-bus", "iam/role"]
+
+[[skip]]
+call = "ListEventSources"
+reason = "Not collected yet. Other companies that can send events to this account are not shown."
+
+[[skip]]
+call = "ListPartnerEventSourceAccounts"
+reason = "Only for companies that offer their own events to AWS customers."
+
+[[skip]]
+call = "ListPartnerEventSources"
+reason = "Only for companies that offer their own events to AWS customers."
+
+[[skip]]
+call = "ListReplays"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListRuleNamesByTarget"
+reason = "Adds nothing. The same links come from ListTargetsByRule."

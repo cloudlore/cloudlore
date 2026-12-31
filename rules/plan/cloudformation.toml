@@ -1,0 +1,215 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "cloudformation"
+signing_name = "cloudformation"
+host = "cloudformation.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_query"
+version = "2010-05-15"
+
+# Without a name, this covers all stacks that still exist, also those inside other stacks.
+[[list]]
+call = "DescribeStacks"
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "stack"
+items = "Stacks"
+name = "StackName"
+arn = "StackId"
+arn_like = "arn:aws:cloudformation:{region}:{account}:stack/{name}/{id}"
+tags = "Tags"
+
+[[detail]]
+call = "ListStackResources"
+list = "StackResourceSummaries"
+type = "stack"
+bind = { StackName = "StackId" }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[skip]]
+call = "DescribeAccountLimits"
+reason = "Returns the limits of the account, not configuration."
+
+[[skip]]
+call = "DescribeChangeSet"
+reason = "Never collected. It returns planned changes with the values of parameters and settings, which can hold secrets."
+
+[[skip]]
+call = "DescribeChangeSetHooks"
+reason = "Not collected yet. Planned changes are not shown."
+
+[[skip]]
+call = "DescribeEvents"
+reason = "Never collected. It returns past events with the settings of each resource, which can hold secrets."
+
+[[skip]]
+call = "DescribeGeneratedTemplate"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeOrganizationsAccess"
+reason = "Not collected yet. Whether the account manages stacks for a whole organization is not shown."
+
+[[skip]]
+call = "DescribePublisher"
+reason = "Describes resource types that others offer, not what is in the account."
+
+[[skip]]
+call = "DescribeResourceScan"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeStackDriftDetectionStatus"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeStackEvents"
+reason = "Never collected. It returns past events with the settings of each resource, which can hold secrets."
+
+[[skip]]
+call = "DescribeStackInstance"
+reason = "Not collected yet. Stack sets are not shown. The stacks they made in this account are, but not which stack set they belong to."
+hides_use = ["cloudformation/stack"]
+
+[[skip]]
+call = "DescribeStackRefactor"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeStackResource"
+reason = "Never collected. It adds the metadata of a resource from the template, which can hold a secret."
+
+[[skip]]
+call = "DescribeStackResourceDrifts"
+reason = "Never collected. It returns the settings of each resource, which can hold secrets."
+
+[[skip]]
+call = "DescribeStackResources"
+reason = "Adds nothing. ListStackResources returns the same, without a limit of 100."
+
+[[skip]]
+call = "DescribeStackSet"
+reason = "Never collected. The roles and the bucket of a stack set are not shown, because the answer has a template, which can hold a secret."
+hides_use = ["iam/role", "s3/bucket"]
+
+[[skip]]
+call = "DescribeStackSetOperation"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeType"
+reason = "Not collected yet. Resource types that the account registered are not shown. Such a type can have a role and a log group."
+hides_use = ["iam/role", "logs/log-group"]
+
+[[skip]]
+call = "DescribeTypeRegistration"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "GetGeneratedTemplate"
+reason = "Never collected. It returns a template, which can hold a secret."
+
+[[skip]]
+call = "GetHookResult"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "GetStackPolicy"
+reason = "Not collected yet. Which resources a stack may not change is not shown."
+
+[[skip]]
+call = "GetTemplate"
+reason = "Blocked. Templates are not shown, because they can hold a secret. A template can also read secrets and parameters, and no stack says so."
+hides_use = ["secretsmanager/secret", "ssm/parameter"]
+about = ["cloudformation/stack"]
+
+[[skip]]
+call = "GetTemplateSummary"
+reason = "Never collected. It returns the default values of parameters, which can hold secrets."
+
+[[skip]]
+call = "GetTypePolicy"
+reason = "Describes resource types that others offer, not what is in the account."
+
+[[skip]]
+call = "ListChangeSets"
+reason = "Not collected yet. Planned changes are not shown."
+
+[[skip]]
+call = "ListExports"
+reason = "Adds nothing. DescribeStacks already returns the outputs that a stack exports."
+
+[[skip]]
+call = "ListGeneratedTemplates"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListHookResults"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListImports"
+reason = "Not collected yet. Which stacks use the outputs of another stack is not shown."
+hides_use = ["cloudformation/stack"]
+
+[[skip]]
+call = "ListResourceScanRelatedResources"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListResourceScanResources"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListResourceScans"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListStackInstanceResourceDrifts"
+reason = "Not collected yet. DescribeStacks says whether a stack was changed by hand, but not what was changed."
+
+[[skip]]
+call = "ListStackInstances"
+reason = "Not collected yet. Stack sets are not shown. The stacks they made in this account are, but not which stack set they belong to."
+hides_use = ["cloudformation/stack"]
+
+[[skip]]
+call = "ListStackRefactorActions"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListStackRefactors"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListStackSetAutoDeploymentTargets"
+reason = "Not collected yet. Stack sets are not shown. The stacks they made in this account are."
+
+[[skip]]
+call = "ListStackSetOperationResults"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListStackSetOperations"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListStackSets"
+reason = "Not collected yet. Stack sets are not shown. The stacks they made in this account are."
+
+[[skip]]
+call = "ListStacks"
+reason = "Adds nothing. DescribeStacks already returns every stack that still exists."
+
+[[skip]]
+call = "ListTypeRegistrations"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListTypeVersions"
+reason = "Describes resource types that others offer, not what is in the account."
+
+[[skip]]
+call = "ListTypes"
+reason = "Describes resource types that others offer, not what is in the account."

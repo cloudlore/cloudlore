@@ -1,0 +1,279 @@
+//! What the link rules find.
+
+use super::*;
+
+#[test]
+fn named_links_win_over_mentions() {
+    let topic = "arn:aws:sns:us-east-1:000000000000:news";
+    let config = json!({"Get": {
+        "Arn": arn("own"),
+        "Dead": arn("dlq"),
+        "Policy": [format!("from {topic}, to {}", arn("dlq"))],
+    }});
+    assert_eq!(
+        links(vec![queue("own", config, &[])]),
+        [
+            ("mentions".into(), topic.into(), "Get.Policy".into()),
+            ("sends_failures_to".into(), arn("dlq"), "Get.Dead".into()),
+        ]
+    );
+}
+
+#[test]
+fn access_is_only_given_by_the_real_arn() {
+    let config = json!({"Get": {"Allow": {"Resource": arn("nickname")}}});
+    let other = queue("jobs", json!({}), &[&arn("nickname")]);
+    let found = links(vec![queue("own", config, &[]), other]);
+    assert_eq!(found[0].0, "grants_access_to");
+    assert_eq!(found[0].1, arn("nickname"));
+    assert_eq!(
+        (found[1].0.as_str(), &found[1].1),
+        ("mentions", &arn("jobs"))
+    );
+}
+
+#[test]
+fn a_link_can_start_at_the_other_resource() {
+    let front = queue("front", json!({}), &["f-1"]);
+    let back = queue("back", json!({"Get": {"Behind": ["f-1", "gone"]}}), &[]);
+    let expected = (
+        "routes_to".into(),
+        arn("back"),
+        format!("Get.Behind of {}", arn("back")),
+    );
+    assert_eq!(links(vec![front, back]), [expected]);
+    let front = queue("front", json!({}), &["f-1"]);
+    let back = queue("back", json!({"Get": {"Behind": "f-1"}}), &[]);
+    assert!(links(vec![back, front]).is_empty());
+}
+
+#[test]
+fn values_that_name_nothing_are_ignored() {
+    let found = targets(json!({"Get": {"Dead": ["local", "x"]}}), &[]);
+    assert_eq!(found, ["x"]);
+    // Nor does the search for ARNs find them again.
+    let everyone = arn("*");
+    let config = json!({"Get": {"Dead": everyone}});
+    assert_eq!(targets(config.clone(), &[("a", &[])]), [arn("a")]);
+    let mut all = vec![queue("own", config, &[]), queue("a", json!({}), &[])];
+    let rule = LinkRule {
+        resource: "queue".into(),
+        field: "Get.Dead".into(),
+        kind: "sends_failures_to".into(),
+        arns_only: false,
+        names: None,
+        arn: None,
+        reverse: false,
+        ignore: vec![everyone],
+        detail: Vec::new(),
+        note: String::new(),
+        split: false,
+        strip: String::new(),
+        if_found: false,
+        when: None,
+    };
+    let rules = HashMap::from([("sqs", std::slice::from_ref(&rule))]);
+    let hider = Hider::new(Vec::new()).unwrap();
+    Finder::new().unwrap().connect(&mut all, &rules, &hider);
+    assert!(all[0].resource.links.is_empty());
+}
+
+#[test]
+fn a_rule_reads_lists_in_one_text_and_addresses_of_images() {
+    let others: &[(&str, &[&str])] = &[
+        ("a", &["subnet-a"]),
+        ("b", &["subnet-b"]),
+        ("app", &["1.dkr.ecr.us-east-1.amazonaws.com/app"]),
+    ];
+    let to = |text: &str| targets(json!({"Get": {"Dead": text}}), others);
+    assert_eq!(to("subnet-a, subnet-b"), [arn("a"), arn("b")]);
+    assert_eq!(to("subnet-a,subnet-x"), [arn("a"), "subnet-x".to_owned()]);
+    for end in ["", ":1.2", "@sha256:0f", ":1.2@sha256:0f"] {
+        let image = format!("1.dkr.ecr.us-east-1.amazonaws.com/app{end}");
+        assert_eq!(to(&image), [arn("app")], "{image}");
+    }
+    // Without an address, this is the name of an image elsewhere.
+    assert_eq!(to("subnet-a:1.2"), ["subnet-a:1.2"]);
+}
+
+#[test]
+fn a_note_says_what_a_link_is_for() {
+    let mut all = vec![queue("own", json!({"Get": {"Role": arn("jobs")}}), &[])];
+    let rule: LinkRule = toml::from_str(
+        "type = 'queue'\nfield = 'Get.Role'\nkind = 'assumes_role'\nnote = 'to start'",
+    )
+    .unwrap();
+    let rules = HashMap::from([("sqs", std::slice::from_ref(&rule))]);
+    let hider = Hider::new(Vec::new()).unwrap();
+    Finder::new().unwrap().connect(&mut all, &rules, &hider);
+    assert_eq!(all[0].resource.links[0].detail, "to start");
+}
+
+/// Full rights over oneself, or a deny, must not get lost.
+#[test]
+fn a_policy_can_be_about_its_own_user() {
+    let config = json!({"Get": {"Allow": {"Resource": arn("own")}, "Dead": arn("own")}});
+    let found = links(vec![queue("own", config, &[])]);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(
+        (found[0].0.as_str(), &found[0].1),
+        ("grants_access_to", &arn("own"))
+    );
+}
+
+#[test]
+fn all_but_some_actions_stays_a_link_of_its_own() {
+    let config = json!({"Get": {"Allow": [
+        {"Resource": arn("jobs"), "NotAction": "iam:*"},
+        {"Resource": arn("jobs"), "Action": "sqs:Send"},
+        {"Resource": arn("jobs"), "NotAction": "s3:*"},
+    ]}});
+    let rule = LinkRule {
+        arns_only: true,
+        detail: vec!["Action".into(), "NotAction".into()],
+        ..rule("Get.Allow.Resource", "grants_access_to")
+    };
+    let all = vec![queue("own", config, &[]), queue("jobs", json!({}), &[])];
+    let mut details: Vec<String> = by_rule(&rule, all).into_iter().map(|link| link.2).collect();
+    details.sort();
+    assert_eq!(details, ["NotAction: iam:*; NotAction: s3:*", "sqs:Send"]);
+}
+
+#[test]
+fn a_link_says_what_every_statement_allows() {
+    let config = json!({"Get": {"Allow": [
+        {"Resource": [arn("jobs"), arn("logs")], "Action": ["sqs:Send", "sqs:Get"]},
+        {"Resource": arn("jobs"), "Action": "sqs:Purge", "Condition": {"Bool": {"x": true}}},
+        {"Resource": arn("jobs"), "Action": "sqs:Purge", "Condition": {"Bool": {"x": true}}},
+        {"Resource": arn("logs"), "Action": "sqs:Set --token hunter2"},
+    ]}});
+    let mut all = vec![queue("own", config, &[])];
+    all.extend(["jobs", "logs"].map(|name| queue(name, json!({}), &[])));
+    let rule = LinkRule {
+        resource: "queue".into(),
+        field: "Get.Allow.Resource".into(),
+        kind: "grants_access_to".into(),
+        arns_only: true,
+        names: None,
+        arn: None,
+        reverse: false,
+        ignore: Vec::new(),
+        detail: vec!["Action".into(), "Condition".into()],
+        note: String::new(),
+        split: false,
+        strip: String::new(),
+        if_found: false,
+        when: None,
+    };
+    let rules = HashMap::from([("sqs", std::slice::from_ref(&rule))]);
+    let hider = Hider::new(Vec::new()).unwrap();
+    Finder::new().unwrap().connect(&mut all, &rules, &hider);
+    let details: Vec<&str> = all[0]
+        .resource
+        .links
+        .iter()
+        .map(|link| link.detail.as_str())
+        .collect();
+    let jobs = r#"sqs:Send, sqs:Get; sqs:Purge Condition: {"Bool":{"x":true}}"#;
+    // What is hidden in the settings is hidden here too.
+    assert_eq!(
+        details,
+        [jobs, "sqs:Send, sqs:Get; sqs:Set --token [hidden]"]
+    );
+}
+
+#[test]
+fn a_rule_can_go_by_name() {
+    let found = targets(
+        json!({"Get": {"Group": ["jobs", "gone"]}}),
+        &[("jobs", &[])],
+    );
+    assert_eq!(found, [arn("jobs"), "gone".to_owned()]);
+}
+
+#[test]
+fn a_policy_for_a_part_of_a_resource_says_which_part() {
+    let policy = LinkRule {
+        arns_only: true,
+        detail: vec!["Action".into()],
+        ..rule("Get.Allow.Resource", "denies_access_to")
+    };
+    for (resource, wanted) in [
+        ("jobs/secret/*", "sqs:* only on /secret/*"),
+        ("jobs/*", "sqs:*"),
+        ("jobs", "sqs:*"),
+        ("jo*", "sqs:*"),
+    ] {
+        let config = json!({"Get": {"Allow": {"Resource": arn(resource), "Action": "sqs:*"}}});
+        let all = vec![queue("own", config, &[]), queue("jobs", json!({}), &[])];
+        assert_eq!(
+            by_rule(&policy, all),
+            [("denies_access_to".into(), arn("jobs"), wanted.into())]
+        );
+    }
+}
+
+#[test]
+fn something_that_was_not_collected_still_uses_this() {
+    let used = LinkRule {
+        reverse: true,
+        ..rule("Get.InUseBy", "uses_certificate")
+    };
+    let config = json!({"Get": {"InUseBy": [arn("gone")]}});
+    assert_eq!(
+        by_rule(&used, vec![queue("own", config, &[])]),
+        [("used_by".into(), arn("gone"), String::new())]
+    );
+}
+
+#[test]
+fn a_rule_can_have_a_condition_and_a_prefix() {
+    let main = LinkRule {
+        when: Some("Get.Set[Main=true]".into()),
+        strip: "id:".into(),
+        if_found: true,
+        ..rule("Get.Of", "attached_to")
+    };
+    for (config, wanted) in [
+        (json!({"Set": [{"Main": "true"}], "Of": "id:a-1"}), 1),
+        (json!({"Set": [{"Main": "false"}], "Of": "id:a-1"}), 0),
+        (json!({"Set": [{"Main": "true"}], "Of": "id:unknown"}), 0),
+    ] {
+        let all = vec![
+            queue("own", json!({ "Get": config }), &[]),
+            queue("a", json!({}), &["a-1"]),
+        ];
+        assert_eq!(by_rule(&main, all).len(), wanted, "{config}");
+    }
+}
+
+/// A policy can name a resource in one statement, and cover it with a wildcard in another.
+#[test]
+fn an_exact_name_wins_over_a_wildcard_in_the_same_field() {
+    let (exact, wildcard) = (arn("jobs"), arn("jo*"));
+    for (all, by_wildcard) in [
+        (vec![&exact, &wildcard], false),
+        (vec![&wildcard, &exact], false),
+        (vec![&wildcard], true),
+    ] {
+        let mut all = vec![
+            queue("own", json!({"Get": {"To": all}}), &[]),
+            queue("jobs", json!({}), &[]),
+        ];
+        let rule = rule("Get.To", "x");
+        let rules = HashMap::from([("sqs", std::slice::from_ref(&rule))]);
+        let hider = Hider::new(Vec::new()).unwrap();
+        Finder::new().unwrap().connect(&mut all, &rules, &hider);
+        let links = &all[0].resource.links;
+        assert_eq!(links.len(), 1, "{links:?}");
+        assert_eq!(links[0].to_ref, exact);
+        assert_eq!(links[0].by_wildcard, by_wildcard);
+    }
+}
+
+/// The search for ARNs must not find it again.
+#[test]
+fn a_wildcard_that_fits_nothing_is_one_link() {
+    let config = json!({"Get": {"Dead": arn("zz*")}});
+    assert_eq!(targets(config, &[("a", &[])]), [arn("zz*")]);
+}

@@ -1,0 +1,15 @@
+note = "Checked against the EKS model on 2026-12-28. AWS marks nothing here as sensitive, so this list is ours. The certificate of a cluster is public."
+
+# Free text from the user in JSON or YAML, such as the settings of a monitoring agent.
+[[hide]]
+type = "addon"
+field = "DescribeAddon.addon.configurationValues"
+
+# Together they let someone register a cluster under this name.
+[[hide]]
+type = "cluster"
+field = "DescribeCluster.cluster.connectorConfig.activationCode"
+
+[[hide]]
+type = "cluster"
+field = "DescribeCluster.cluster.connectorConfig.activationId"

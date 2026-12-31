@@ -1,0 +1,15 @@
+note = "Checked against the Step Functions model on 2026-12-28. AWS marks the three fields below as sensitive. Tags are free text and are scanned."
+
+# Can hold any text that is passed to a step, such as a token. ARNs and addresses in it are still
+# found as links.
+[[hide]]
+type = "state-machine"
+field = "DescribeStateMachine.definition"
+
+[[hide]]
+type = "state-machine"
+field = "DescribeStateMachine.description"
+
+[[hide]]
+type = "state-machine"
+field = "DescribeStateMachine.variableReferences"

@@ -1,0 +1,327 @@
+//! What is refused before a request leaves, and what the errors of AWS mean.
+
+use super::*;
+
+#[test]
+fn only_the_region_that_was_chosen_is_shown() {
+    let own = "eu-west-1";
+    assert_eq!(shown_region(false, own, own), own);
+    assert_eq!(shown_region(true, own, own), "global");
+    assert_eq!(shown_region(false, "canary", own), "another region");
+}
+
+#[test]
+fn only_this_machine_can_replace_aws() {
+    for address in ["http://127.0.0.1:9297", "https://localhost:1"] {
+        assert!(local(address).is_ok(), "{address}");
+    }
+    for address in [
+        "https://example.com",
+        "https://127.0.0.1.example.com",
+        "https://localhost.example.com",
+        "https://127.0.0.1@example.com",
+        "http://0.0.0.0:1",
+        "ftp://localhost",
+        "localhost:9297",
+        "",
+    ] {
+        assert!(local(address).is_err(), "{address}");
+    }
+}
+
+fn local(address: &str) -> Result<Endpoint, EndpointError> {
+    Endpoint::local(address, "AWS_ENDPOINT_URL", Certificates::default())
+}
+
+/// The AWS library would panic with the second one.
+#[test]
+fn only_certificates_that_work_are_taken() {
+    let broken = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
+    for pem in ["", broken, "-----BEGIN CERTIFICATE-----\n?"] {
+        assert!(Certificates::read(pem.as_bytes()).is_err(), "{pem}");
+    }
+}
+
+#[test]
+fn a_wrong_region_is_named_and_escaped() {
+    for name in ["eu-west-1", "ap-southeast-14", "il-central-1"] {
+        assert_eq!(check_region_name(name), Ok(()));
+    }
+    for name in [
+        "",
+        "eu-west1",
+        "eu-west",
+        "west-1",
+        "EU-WEST-1",
+        "a.b-c-1",
+        "eu--1",
+        "1-2-3",
+    ] {
+        let error = check_region_name(name).unwrap_err().to_string();
+        assert!(error.starts_with(&format!("\"{name}\" is not")), "{error}");
+    }
+    let error = check_region_name("eu\u{1b}[2J\u{202e}-west-1").unwrap_err();
+    assert!(
+        !error.to_string().contains(['\u{1b}', '\u{202e}']),
+        "{error}"
+    );
+    let error = check_region_name("cn-north-1").unwrap_err().to_string();
+    assert!(
+        error.contains("\"cn-north-1\" belongs to AWS China"),
+        "{error}"
+    );
+}
+
+fn aws() -> Endpoint {
+    Endpoint::Aws {
+        certificates: Certificates::default(),
+    }
+}
+
+#[expect(
+    clippy::unwrap_in_result,
+    reason = "only the error of the client is tested"
+)]
+fn client(endpoint: Endpoint, region: &str) -> Result<Client, CallError> {
+    let list = include_str!("../../../../testdata/allowlist.toml");
+    let credentials = Credentials::new("test", "test", None, None, "test");
+    Client::new(
+        Allowlist::for_tests(list).unwrap(),
+        endpoint,
+        credentials,
+        region,
+    )
+}
+
+/// Missing one means that every later call fails too, and that each counts as a gap.
+#[test]
+fn every_way_to_refuse_a_login_counts() {
+    let is_ended = |code: &str| {
+        let error = CallError::Aws {
+            code: code.to_owned(),
+            status: 400,
+        };
+        error.is_login_problem()
+    };
+    for code in [
+        "ExpiredToken",
+        "ExpiredTokenException",
+        "RequestExpired",
+        "InvalidClientTokenId",
+        "UnrecognizedClientException",
+        "InvalidAccessKeyId",
+        // What EC2 says.
+        "AuthFailure",
+    ] {
+        assert!(is_ended(code), "{code}");
+    }
+    for code in [
+        "AccessDenied",
+        "UnauthorizedOperation",
+        "Throttling",
+        "RequestLimitExceeded",
+    ] {
+        assert!(!is_ended(code), "{code}");
+    }
+}
+
+#[test]
+fn a_missing_permission_is_told_apart_from_other_errors() {
+    let aws = |code: &str| CallError::Aws {
+        code: code.to_owned(),
+        status: 400,
+    };
+    for denied in [
+        aws("AccessDenied"),
+        aws("AccessDeniedException"),
+        aws("UnauthorizedOperation"),
+        aws("AuthorizationError"),
+        CallError::Status(403),
+    ] {
+        assert!(denied.is_denied(), "{denied}");
+    }
+    for other in [
+        aws("ValidationError"),
+        CallError::Status(404),
+        CallError::Status(500),
+        CallError::Unreadable,
+    ] {
+        assert!(!other.is_denied(), "{other}");
+    }
+}
+
+#[test]
+fn all_forms_of_throttling_are_recognized() {
+    let aws = |code: &str, status| CallError::Aws {
+        code: code.to_owned(),
+        status,
+    };
+    for throttled in [
+        aws("Anything", 429),
+        aws("ThrottlingException", 400),
+        aws("Throttling", 400),
+        aws("RequestLimitExceeded", 503),
+        aws("TooManyRequestsException", 400),
+        aws("SlowDown", 503),
+        CallError::Status(429),
+    ] {
+        assert!(throttled.is_throttling(), "{throttled}");
+    }
+    for other in [
+        aws("ValidationError", 400),
+        CallError::Status(400),
+        CallError::Status(500),
+        CallError::Unreadable,
+    ] {
+        assert!(!other.is_throttling(), "{other}");
+    }
+}
+
+#[test]
+fn errors_are_sorted_by_what_to_do_next() {
+    let aws = |code: &str, status| CallError::Aws {
+        code: code.to_owned(),
+        status,
+    };
+    // The error, then: is the resource gone, is the input wrong, is it worth another try.
+    for (error, expected) in [
+        (aws("NoSuchBucket", 404), (true, true, false)),
+        (aws("ResourceNotFoundException", 400), (true, true, false)),
+        (aws("NotFound", 500), (false, false, true)),
+        (aws("ValidationError", 400), (false, true, false)),
+        (aws("InternalError", 500), (false, false, true)),
+        (aws("AccessDenied", 403), (false, false, false)),
+        (aws("Throttling", 400), (false, false, true)),
+        (aws("ExpiredToken", 400), (false, false, false)),
+        (CallError::Status(499), (false, false, false)),
+        (CallError::Status(500), (false, false, true)),
+        (CallError::Network("timeout"), (false, false, true)),
+        (CallError::Unreadable, (false, false, false)),
+    ] {
+        let found = (
+            error.is_gone(),
+            error.is_about_the_input(),
+            error.is_temporary(),
+        );
+        assert_eq!(found, expected, "{error}");
+    }
+}
+
+/// S3 refuses requests without the hash of the body.
+#[test]
+fn only_s3_gets_the_hash_of_the_body() {
+    let local = local("http://127.0.0.1:1").unwrap();
+    let client = client(local, "us-east-1").unwrap();
+    let place = Place {
+        account: "",
+        region: "us-east-1",
+    };
+    let url = Url::parse("https://x.amazonaws.com/").unwrap();
+    for (name, wanted) in [("s3", true), ("route53", false), ("sqs", false)] {
+        let service = &crate::Plan::load(name).unwrap()[0].service;
+        let route = (name != "sqs").then_some("GET /");
+        let request = format::request(&service.protocol, "List", route, &Map::new()).unwrap();
+        let headers = client.sign(service, place, &url, &request).unwrap();
+        let hashed = headers
+            .iter()
+            .any(|(name, _)| name == "x-amz-content-sha256");
+        assert_eq!(hashed, wanted, "{name}");
+    }
+}
+
+#[test]
+fn the_test_allowlist_never_works_with_aws() {
+    assert_eq!(
+        client(aws(), "us-east-1").err(),
+        Some(CallError::TestAllowlist)
+    );
+}
+
+/// Outside of tests, nothing is ever sent without encryption, even to this machine.
+#[tokio::test]
+async fn aws_is_only_asked_over_https() {
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    server.set_nonblocking(true).unwrap();
+    let address = format!("http://{}", server.local_addr().unwrap());
+    let credentials = Credentials::new("test", "test", None, None, "test");
+    let list = Allowlist::built_in().unwrap();
+    let client = Client::new(list, aws(), credentials, "us-east-1").unwrap();
+    let request = client.http.get(address).timeout(Duration::from_secs(1));
+    assert!(request.send().await.unwrap_err().is_builder());
+    assert!(server.accept().is_err());
+}
+
+/// The region of a bucket comes from an answer.
+#[tokio::test]
+async fn a_region_from_an_answer_cannot_change_the_host() {
+    let local = local("http://127.0.0.1:1").unwrap();
+    let client = client(local, "us-east-1").unwrap();
+    let plan = &crate::Plan::load("sqs").unwrap()[0];
+    for region in ["", "evil.com/", "us-east-1.evil.com", "US", "a@b"] {
+        let place = Place {
+            account: "111122223333",
+            region,
+        };
+        let call = &plan.list[0].call;
+        let answer = client.call(&plan.service, call, place, &Map::new()).await;
+        assert_eq!(answer, Err(CallError::Region), "{region}");
+    }
+}
+
+#[test]
+fn other_partitions_are_refused() {
+    let local = local("http://127.0.0.1:1").unwrap();
+    for region in [
+        "cn-north-1",
+        "us-gov-west-1",
+        "us-iso-east-1",
+        "us-isob-east-1",
+        "us-isof-south-1",
+        "eu-isoe-west-1",
+        "eusc-de-east-1",
+    ] {
+        let error = client(local.clone(), region).err();
+        assert_eq!(error, Some(CallError::Partition), "{region}");
+    }
+}
+
+#[test]
+fn every_plan_only_goes_to_aws() {
+    let place = Place {
+        account: "111122223333",
+        region: "eu-west-1",
+    };
+    let mut hosts = Vec::new();
+    for service in crate::available_services() {
+        for plan in crate::Plan::load(service).unwrap() {
+            hosts.push(aws_host(&plan.service, place).unwrap());
+        }
+    }
+    hosts.push(aws_host(&Service::tag().unwrap(), place).unwrap());
+    assert!(hosts.contains(&"sqs.eu-west-1.amazonaws.com".to_owned()));
+    assert!(hosts.contains(&"111122223333.s3-control.us-east-1.amazonaws.com".to_owned()));
+
+    let mut service = Service::sts().unwrap();
+    for host in [
+        "evil.com",
+        "evil.com/.amazonaws.com",
+        "a@evil.com?.amazonaws.com",
+        "amazonaws.com.evil.com",
+        "evilamazonaws.com",
+    ] {
+        service.host = host.into();
+        assert!(aws_host(&service, place).is_err(), "{host}");
+    }
+}
+
+#[test]
+fn the_region_cannot_change_the_host() {
+    let local = local("http://127.0.0.1:1").unwrap();
+    for region in ["", "evil.com/", "us-east-1.evil.com", "US", "a@b"] {
+        assert_eq!(
+            client(local.clone(), region).err(),
+            Some(CallError::Region),
+            "{region}"
+        );
+    }
+}

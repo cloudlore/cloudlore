@@ -1,0 +1,17 @@
+[[summary]]
+type = "log-group"
+fields = [
+    "DescribeLogGroups.retentionInDays",
+    "DescribeLogGroups.storedBytes",
+    "DescribeLogGroups.logGroupClass",
+    "DescribeLogGroups.dataProtectionStatus",
+    "DescribeLogGroups.deletionProtectionEnabled",
+    "DescribeMetricFilters.filterName",
+    "DescribeSubscriptionFilters.subscriptionFilters.filterName",
+]
+
+[[summary]]
+type = "resource-policy"
+fields = [
+    "DescribeResourcePolicies.policyDocument.Statement.Principal.Service",
+]

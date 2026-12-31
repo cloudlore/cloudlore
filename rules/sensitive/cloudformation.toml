@@ -1,0 +1,22 @@
+note = "Checked against the CloudFormation model on 2026-12-28. AWS marks nothing here as sensitive. It masks parameters with NoEcho, but nobody has to use that. The names of parameters and outputs are kept."
+
+[[hide]]
+type = "stack"
+field = "DescribeStacks.Parameters.ParameterValue"
+
+[[hide]]
+type = "stack"
+field = "DescribeStacks.Parameters.ResolvedValue"
+
+[[hide]]
+type = "stack"
+field = "DescribeStacks.Outputs.OutputValue"
+
+# Error texts can quote the values that were refused.
+[[hide]]
+type = "stack"
+field = "DescribeStacks.StackStatusReason"
+
+[[hide]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries.ResourceStatusReason"

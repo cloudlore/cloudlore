@@ -1,0 +1,14 @@
+[[summary]]
+type = "repository"
+fields = [
+    "DescribeRepositories.repositoryUri",
+    "DescribeRepositories.imageTagMutability",
+    "DescribeRepositories.imageScanningConfiguration.scanOnPush",
+    "DescribeRepositories.encryptionConfiguration.encryptionType",
+]
+
+[[summary]]
+type = "pull-through-cache-rule"
+fields = [
+    "DescribePullThroughCacheRules.upstreamRegistryUrl",
+]

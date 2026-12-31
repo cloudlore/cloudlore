@@ -1,0 +1,374 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "cloudfront"
+signing_name = "cloudfront"
+host = "cloudfront.amazonaws.com"
+global = true
+
+[protocol]
+format = "rest_xml"
+# Every list in CloudFront is called Items, with items of different names. Only the outermost one
+# needs to be here, so that pages can be added to each other. The others keep the name of their
+# items in the path, such as Origins.Items.Origin.
+# Do not add another paged call whose items have a different name: only its last page would stay.
+lists = { Items = "DistributionSummary", AliasICPRecordals = "AliasICPRecordal" }
+
+[[list]]
+call = "ListDistributions"
+other_fields = ["Marker", "MaxItems", "Quantity"]
+http = "GET /2020-05-31/distribution"
+input = { MaxItems = 100 }
+paging = { input = "Marker", output = "NextMarker", more = "IsTruncated" }
+
+[[list.find]]
+type = "distribution"
+items = "Items"
+name = "Id"
+# The first of its own domains, if it has one.
+title = "Aliases.Items.CNAME"
+arn = "ARN"
+arn_like = "arn:aws:cloudfront::{account}:distribution/{name}"
+refs = ["Id", "DomainName", "Aliases.Items.CNAME"]
+
+[[detail]]
+call = "ListTagsForResource"
+http = "GET /2020-05-31/tagging"
+type = "distribution"
+bind = { Resource = "ARN" }
+tags = "Items.Tag"
+bulk_tags = "cloudfront"
+
+[[skip]]
+call = "DescribeConnectionFunction"
+reason = "Not collected yet. Functions that check a connection are not shown."
+
+[[skip]]
+call = "DescribeFunction"
+reason = "Not collected yet. CloudFront functions are not shown. Distributions show the ARN of theirs."
+
+[[skip]]
+call = "DescribeKeyValueStore"
+reason = "Not collected yet. Key value stores, which hold data for CloudFront functions, are not shown."
+
+[[skip]]
+call = "GetAnycastIpList"
+reason = "Not collected yet. Fixed sets of IP addresses are not shown."
+
+[[skip]]
+call = "GetCachePolicy"
+reason = "Not collected yet. What each cache policy does is not shown. Distributions show the ID of theirs."
+
+[[skip]]
+call = "GetCachePolicyConfig"
+reason = "Not collected yet. What each cache policy does is not shown. Distributions show the ID of theirs."
+
+[[skip]]
+call = "GetCloudFrontOriginAccessIdentity"
+reason = "Not collected yet. Origin access identities, the older way to let only CloudFront read a bucket, are not shown. Distributions show the ID of theirs."
+
+[[skip]]
+call = "GetCloudFrontOriginAccessIdentityConfig"
+reason = "Not collected yet. Origin access identities, the older way to let only CloudFront read a bucket, are not shown. Distributions show the ID of theirs."
+
+[[skip]]
+call = "GetConnectionFunction"
+reason = "Blocked. Returns the code of a function, which can hold secrets."
+
+[[skip]]
+call = "GetConnectionGroup"
+reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains."
+
+[[skip]]
+call = "GetConnectionGroupByRoutingEndpoint"
+reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains."
+
+[[skip]]
+call = "GetContinuousDeploymentPolicy"
+reason = "Not collected yet. How traffic is split with a test copy of a distribution is not shown."
+
+[[skip]]
+call = "GetContinuousDeploymentPolicyConfig"
+reason = "Not collected yet. How traffic is split with a test copy of a distribution is not shown."
+
+[[skip]]
+call = "GetDistribution"
+reason = "Not collected yet. The bucket for access logs, the default page and the continuous deployment policy are not shown, because ListDistributions does not return them."
+hides_use = ["s3/bucket"]
+about = ["cloudfront/distribution"]
+often = true
+
+[[skip]]
+call = "GetDistributionConfig"
+reason = "Not collected yet. The bucket for access logs, the default page and the continuous deployment policy are not shown, because ListDistributions does not return them."
+hides_use = ["s3/bucket"]
+about = ["cloudfront/distribution"]
+often = true
+
+[[skip]]
+call = "GetDistributionTenant"
+reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate."
+hides_use = ["acm/certificate"]
+about = ["cloudfront/distribution"]
+
+[[skip]]
+call = "GetDistributionTenantByDomain"
+reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate."
+hides_use = ["acm/certificate"]
+about = ["cloudfront/distribution"]
+
+[[skip]]
+call = "GetFieldLevelEncryption"
+reason = "Not collected yet. Encryption of single form fields is not shown."
+
+[[skip]]
+call = "GetFieldLevelEncryptionConfig"
+reason = "Not collected yet. Encryption of single form fields is not shown."
+
+[[skip]]
+call = "GetFieldLevelEncryptionProfile"
+reason = "Not collected yet. Encryption of single form fields is not shown."
+
+[[skip]]
+call = "GetFieldLevelEncryptionProfileConfig"
+reason = "Not collected yet. Encryption of single form fields is not shown."
+
+[[skip]]
+call = "GetFunction"
+reason = "Blocked. Returns the code of a function, which can hold secrets."
+
+[[skip]]
+call = "GetInvalidation"
+reason = "Shows past jobs that emptied the cache, not configuration."
+
+[[skip]]
+call = "GetInvalidationForDistributionTenant"
+reason = "Shows past jobs that emptied the cache, not configuration."
+
+[[skip]]
+call = "GetKeyGroup"
+reason = "Not collected yet. Public keys that check signed links are not shown."
+
+[[skip]]
+call = "GetKeyGroupConfig"
+reason = "Not collected yet. Public keys that check signed links are not shown."
+
+[[skip]]
+call = "GetManagedCertificateDetails"
+reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate."
+hides_use = ["acm/certificate"]
+about = ["cloudfront/distribution"]
+
+[[skip]]
+call = "GetMonitoringSubscription"
+reason = "Not collected yet. Whether extra metrics are on is not shown."
+
+[[skip]]
+call = "GetOriginAccessControl"
+reason = "Not collected yet. How CloudFront signs its requests to an origin is not shown. Distributions show the ID of the settings."
+
+[[skip]]
+call = "GetOriginAccessControlConfig"
+reason = "Not collected yet. How CloudFront signs its requests to an origin is not shown. Distributions show the ID of the settings."
+
+[[skip]]
+call = "GetOriginRequestPolicy"
+reason = "Not collected yet. What is passed on to an origin is not shown. Distributions show the ID of the policy."
+
+[[skip]]
+call = "GetOriginRequestPolicyConfig"
+reason = "Not collected yet. What is passed on to an origin is not shown. Distributions show the ID of the policy."
+
+[[skip]]
+call = "GetPublicKey"
+reason = "Not collected yet. Public keys that check signed links are not shown."
+
+[[skip]]
+call = "GetPublicKeyConfig"
+reason = "Not collected yet. Public keys that check signed links are not shown."
+
+[[skip]]
+call = "GetRealtimeLogConfig"
+reason = "Not collected yet. Where real-time logs go, and the role that sends them, is not shown. Distributions show the ARN of the settings."
+hides_use = ["iam/role"]
+
+[[skip]]
+call = "GetResourcePolicy"
+reason = "Not collected yet. Who may use shared CloudFront resources is not shown."
+
+[[skip]]
+call = "GetResponseHeadersPolicy"
+reason = "Not collected yet. Headers that are added to answers are not shown. They can hold fixed values, so they must be hidden first."
+
+[[skip]]
+call = "GetResponseHeadersPolicyConfig"
+reason = "Not collected yet. Headers that are added to answers are not shown. They can hold fixed values, so they must be hidden first."
+
+[[skip]]
+call = "GetStreamingDistribution"
+reason = "Not collected yet. Streaming distributions, an old kind that AWS has shut down, are not shown."
+
+[[skip]]
+call = "GetStreamingDistributionConfig"
+reason = "Not collected yet. Streaming distributions, an old kind that AWS has shut down, are not shown."
+
+[[skip]]
+call = "GetTrustStore"
+reason = "Not collected yet. Trust stores for client certificates are not shown. Distributions show the ID of theirs."
+
+[[skip]]
+call = "GetVpcOrigin"
+reason = "Not collected yet. Origins inside a private network are not shown. Each leads to a load balancer or a server. Distributions show the ID of theirs."
+hides_use = ["elbv2/load-balancer", "ec2/instance"]
+
+[[skip]]
+call = "ListAnycastIpLists"
+reason = "Not collected yet. Fixed sets of IP addresses are not shown."
+
+[[skip]]
+call = "ListCachePolicies"
+reason = "Not collected yet. What each cache policy does is not shown. Distributions show the ID of theirs."
+
+[[skip]]
+call = "ListCloudFrontOriginAccessIdentities"
+reason = "Not collected yet. Origin access identities, the older way to let only CloudFront read a bucket, are not shown. Distributions show the ID of theirs."
+
+[[skip]]
+call = "ListConflictingAliases"
+reason = "Searches other accounts for a domain, and is not configuration."
+
+[[skip]]
+call = "ListConnectionFunctions"
+reason = "Not collected yet. Functions that check a connection are not shown."
+
+[[skip]]
+call = "ListConnectionGroups"
+reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains."
+
+[[skip]]
+call = "ListContinuousDeploymentPolicies"
+reason = "Not collected yet. How traffic is split with a test copy of a distribution is not shown."
+
+[[skip]]
+call = "ListDistributionTenants"
+reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate."
+hides_use = ["acm/certificate"]
+about = ["cloudfront/distribution"]
+
+[[skip]]
+call = "ListDistributionTenantsByCustomization"
+reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate."
+hides_use = ["acm/certificate"]
+about = ["cloudfront/distribution"]
+
+[[skip]]
+call = "ListDistributionsByAnycastIpListId"
+reason = "Adds nothing. ListDistributions already returns every distribution with these settings."
+
+[[skip]]
+call = "ListDistributionsByCachePolicyId"
+reason = "Adds nothing. ListDistributions already returns every distribution with these settings."
+
+[[skip]]
+call = "ListDistributionsByConnectionFunction"
+reason = "Adds nothing. ListDistributions already returns every distribution with these settings."
+
+[[skip]]
+call = "ListDistributionsByConnectionMode"
+reason = "Adds nothing. ListDistributions already returns every distribution with these settings."
+
+[[skip]]
+call = "ListDistributionsByKeyGroup"
+reason = "Adds nothing. ListDistributions already returns every distribution with these settings."
+
+[[skip]]
+call = "ListDistributionsByOriginRequestPolicyId"
+reason = "Adds nothing. ListDistributions already returns every distribution with these settings."
+
+[[skip]]
+call = "ListDistributionsByOwnedResource"
+reason = "Adds nothing. ListDistributions already returns every distribution with these settings."
+
+[[skip]]
+call = "ListDistributionsByRealtimeLogConfig"
+reason = "Adds nothing. ListDistributions already returns every distribution with these settings."
+
+[[skip]]
+call = "ListDistributionsByResponseHeadersPolicyId"
+reason = "Adds nothing. ListDistributions already returns every distribution with these settings."
+
+[[skip]]
+call = "ListDistributionsByTrustStore"
+reason = "Adds nothing. ListDistributions already returns every distribution with these settings."
+
+[[skip]]
+call = "ListDistributionsByVpcOriginId"
+reason = "Adds nothing. ListDistributions already returns every distribution with these settings."
+
+[[skip]]
+call = "ListDistributionsByWebACLId"
+reason = "Adds nothing. ListDistributions already returns every distribution with these settings."
+
+[[skip]]
+call = "ListDomainConflicts"
+reason = "Searches other accounts for a domain, and is not configuration."
+
+[[skip]]
+call = "ListFieldLevelEncryptionConfigs"
+reason = "Not collected yet. Encryption of single form fields is not shown."
+
+[[skip]]
+call = "ListFieldLevelEncryptionProfiles"
+reason = "Not collected yet. Encryption of single form fields is not shown."
+
+[[skip]]
+call = "ListFunctions"
+reason = "Not collected yet. CloudFront functions are not shown. Distributions show the ARN of theirs."
+
+[[skip]]
+call = "ListInvalidations"
+reason = "Shows past jobs that emptied the cache, not configuration."
+
+[[skip]]
+call = "ListInvalidationsForDistributionTenant"
+reason = "Shows past jobs that emptied the cache, not configuration."
+
+[[skip]]
+call = "ListKeyGroups"
+reason = "Not collected yet. Public keys that check signed links are not shown."
+
+[[skip]]
+call = "ListKeyValueStores"
+reason = "Not collected yet. Key value stores, which hold data for CloudFront functions, are not shown."
+
+[[skip]]
+call = "ListOriginAccessControls"
+reason = "Not collected yet. How CloudFront signs its requests to an origin is not shown. Distributions show the ID of the settings."
+
+[[skip]]
+call = "ListOriginRequestPolicies"
+reason = "Not collected yet. What is passed on to an origin is not shown. Distributions show the ID of the policy."
+
+[[skip]]
+call = "ListPublicKeys"
+reason = "Not collected yet. Public keys that check signed links are not shown."
+
+[[skip]]
+call = "ListRealtimeLogConfigs"
+reason = "Not collected yet. Where real-time logs go, and the role that sends them, is not shown. Distributions show the ARN of the settings."
+hides_use = ["iam/role"]
+
+[[skip]]
+call = "ListResponseHeadersPolicies"
+reason = "Not collected yet. Headers that are added to answers are not shown. They can hold fixed values, so they must be hidden first."
+
+[[skip]]
+call = "ListStreamingDistributions"
+reason = "Not collected yet. Streaming distributions, an old kind that AWS has shut down, are not shown."
+
+[[skip]]
+call = "ListTrustStores"
+reason = "Not collected yet. Trust stores for client certificates are not shown. Distributions show the ID of theirs."
+
+[[skip]]
+call = "ListVpcOrigins"
+reason = "Not collected yet. Origins inside a private network are not shown. Each leads to a load balancer or a server. Distributions show the ID of theirs."
+hides_use = ["elbv2/load-balancer", "ec2/instance"]

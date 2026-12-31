@@ -1,0 +1,32 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "elbv2:DescribeListeners"
+approved = true
+returns = "RISKIEST CALL. The ports each load balancer listens on and where it sends requests. If users log in through another provider, the answer can hold its client secret. cloudlore hides that before saving."
+
+[[call]]
+name = "elbv2:DescribeRules"
+approved = true
+returns = "How each load balancer picks a target. The same client secret can be here. Rules often compare a header or a parameter with a secret value. cloudlore hides all of these before saving. Fixed replies are free text, scanned before saving."
+
+[[call]]
+name = "elbv2:DescribeLoadBalancers"
+approved = true
+returns = "Every load balancer: its public address, networks and security groups."
+
+[[call]]
+name = "elbv2:DescribeTargetGroups"
+approved = true
+returns = "Every group of targets, with the path used for health checks."
+
+[[call]]
+name = "elbv2:DescribeTargetHealth"
+approved = true
+returns = "Which servers, functions or addresses are behind a target group, and whether they work."
+
+[[call]]
+name = "elbv2:DescribeTags"
+approved = true
+returns = "The tags of load balancers, target groups, listeners and rules. Free text, scanned before saving."

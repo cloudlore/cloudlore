@@ -1,0 +1,31 @@
+[[summary]]
+type = "cluster"
+fields = [
+    "DescribeClusters.status",
+    "DescribeClusters.activeServicesCount",
+    "DescribeClusters.registeredContainerInstancesCount",
+    "DescribeClusters.capacityProviders",
+]
+
+[[summary]]
+type = "service"
+fields = [
+    "DescribeServices.status",
+    "DescribeServices.desiredCount",
+    "DescribeServices.launchType",
+    "DescribeServices.networkConfiguration.awsvpcConfiguration.assignPublicIp",
+    "DescribeServices.enableExecuteCommand",
+    "DescribeServices.schedulingStrategy",
+]
+
+[[summary]]
+type = "task-definition"
+fields = [
+    "DescribeTaskDefinition.taskDefinition.containerDefinitions.image",
+    "DescribeTaskDefinition.taskDefinition.containerDefinitions.portMappings.containerPort",
+    "DescribeTaskDefinition.taskDefinition.networkMode",
+    "DescribeTaskDefinition.taskDefinition.requiresCompatibilities",
+    "DescribeTaskDefinition.taskDefinition.cpu",
+    "DescribeTaskDefinition.taskDefinition.memory",
+    "DescribeTaskDefinition.taskDefinition.status",
+]

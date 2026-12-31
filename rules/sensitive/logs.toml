@@ -1,0 +1,23 @@
+note = "Checked against the CloudWatch Logs model on 2026-12-28. AWS marks nothing we use as sensitive, so this list is ours. The login for a receiver outside AWS is in Secrets Manager, and only its ARN is returned."
+
+# Receivers outside AWS. Some companies put the key of the customer into the address or a header.
+[[hide]]
+type = "log-group"
+field = "DescribeSubscriptionFilters.subscriptionFilters.otlpDestination.headers.*"
+
+[[hide]]
+type = "log-group"
+field = "DescribeSubscriptionFilters.subscriptionFilters.otlpDestination.endpoint"
+
+[[hide]]
+type = "log-group"
+field = "DescribeSubscriptionFilters.subscriptionFilters.otlpDestination.logsEndpoint"
+
+[[hide]]
+type = "log-group"
+field = "DescribeSubscriptionFilters.subscriptionFilters.otlpDestination.tracesEndpoint"
+
+# Some receivers use a key as the user name.
+[[hide]]
+type = "log-group"
+field = "DescribeSubscriptionFilters.subscriptionFilters.otlpDestination.authentication.httpBasic.username"

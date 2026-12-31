@@ -1,0 +1,32 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "dynamodb:GetResourcePolicy"
+approved = true
+returns = "Who may use a table. Access policy written by the user, scanned before saving."
+
+[[call]]
+name = "dynamodb:ListTagsOfResource"
+approved = true
+returns = "A table's tags. Free text, scanned before saving."
+
+[[call]]
+name = "dynamodb:DescribeTable"
+approved = true
+returns = "The settings of a table: keys, indexes, size, encryption and copies in other regions. No items."
+
+[[call]]
+name = "dynamodb:DescribeContinuousBackups"
+approved = true
+returns = "Whether a table can be restored to an earlier moment. No backups and no items."
+
+[[call]]
+name = "dynamodb:DescribeTimeToLive"
+approved = true
+returns = "Whether a table deletes old items, and which field it looks at. No items."
+
+[[call]]
+name = "dynamodb:ListTables"
+approved = true
+returns = "The names of all tables."

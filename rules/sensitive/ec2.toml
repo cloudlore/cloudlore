@@ -1,0 +1,6 @@
+note = "Checked against the EC2 model on 2026-12-28. User data is the only field that often holds secrets. The user data of servers and Spot requests is never asked for. Descriptions and tags are free text and are scanned."
+
+# Scripts that run when a server starts. AWS marks them as sensitive.
+[[hide]]
+type = "launch-template"
+field = "DescribeLaunchTemplateVersions.launchTemplateData.userData"

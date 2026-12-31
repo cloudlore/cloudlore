@@ -1,0 +1,34 @@
+[[summary]]
+type = "event-bus"
+fields = [
+    "DescribeEventBus.Policy.Statement[Effect=Allow].Principal",
+    "DescribeEventBus.LogConfig.Level",
+    "DescribeEventBus.ManagedBy",
+    "DescribeEventBus.Description",
+]
+
+[[summary]]
+type = "rule"
+fields = [
+    "ListRules.State",
+    "ListRules.ScheduleExpression",
+    "ListRules.EventPattern.source",
+    "ListRules.EventPattern.detail-type",
+    "ListRules.ManagedBy",
+    "ListRules.Description",
+]
+
+[[summary]]
+type = "connection"
+fields = [
+    "ListConnections.ConnectionState",
+    "ListConnections.AuthorizationType",
+]
+
+[[summary]]
+type = "api-destination"
+fields = [
+    "ListApiDestinations.ApiDestinationState",
+    "ListApiDestinations.HttpMethod",
+    "ListApiDestinations.InvocationRateLimitPerSecond",
+]

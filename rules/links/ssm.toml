@@ -1,0 +1,4 @@
+[[link]]
+type = "parameter"
+field = "DescribeParameters.KeyId"
+kind = "encrypted_by"

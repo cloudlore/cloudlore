@@ -1,0 +1,23 @@
+# Checked by scripts/check-supply.sh.
+[graph]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+allow = ["Apache-2.0", "MIT", "ISC", "BSD-3-Clause", "Unicode-3.0", "Zlib"]
+private = { ignore = true }
+
+[bans]
+wildcards = "deny"
+allow-wildcard-paths = true
+multiple-versions = "allow"
+deny = [
+  { name = "openssl", reason = "rustls is used instead" },
+  { name = "native-tls", reason = "rustls is used instead" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

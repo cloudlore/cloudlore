@@ -1,0 +1,263 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "eks"
+signing_name = "eks"
+host = "eks.{region}.amazonaws.com"
+
+[protocol]
+format = "rest_json"
+
+[[limit]]
+call = "ListClusters"
+reason = "What runs inside an EKS cluster is not read. Pods can use images, disks, secrets, parameters, keys and target groups."
+hides_use = ["ecr/repository", "ec2/volume", "secretsmanager/secret", "ssm/parameter", "kms/key", "elbv2/target-group"]
+about = ["eks/cluster"]
+
+[[limit]]
+call = "ListClusters"
+reason = "Kubernetes clusters outside of EKS that someone connected to it are not shown. Each has a role."
+hides_use = ["iam/role"]
+
+[[limit]]
+call = "ListAccessEntries"
+reason = "The access that a cluster gives to roles and users in its config map aws-auth is not read. That is inside the cluster, and only counts if its authentication mode is not API."
+hides_use = ["iam/role", "iam/user", "eks/cluster"]
+about = ["eks/cluster"]
+
+[[list]]
+call = "ListClusters"
+http = "GET /clusters"
+# This leaves out clusters that run elsewhere and are only connected to EKS. With `include`, EKS
+# would return them too, but then it refuses every other list call below for them.
+input = { maxResults = 100 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "cluster"
+items = "clusters"
+name = "."
+arn = "arn:aws:eks:{region}:{account}:cluster/{name}"
+
+# The real ARNs of node groups, add-ons, Fargate profiles and access entries end in a random ID.
+# The describe calls return them.
+[[list]]
+call = "ListNodegroups"
+http = "GET /clusters/{clusterName}/node-groups"
+for_each = "cluster"
+bind = { clusterName = "." }
+input = { maxResults = 100 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "node-group"
+items = "nodegroups"
+name = "."
+arn = "arn:aws:eks:{region}:{account}:nodegroup/{clusterName}/{name}"
+
+[[list]]
+call = "ListAddons"
+http = "GET /clusters/{clusterName}/addons"
+for_each = "cluster"
+bind = { clusterName = "." }
+input = { maxResults = 100 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "addon"
+items = "addons"
+name = "."
+arn = "arn:aws:eks:{region}:{account}:addon/{clusterName}/{name}"
+
+[[list]]
+call = "ListFargateProfiles"
+http = "GET /clusters/{clusterName}/fargate-profiles"
+for_each = "cluster"
+bind = { clusterName = "." }
+input = { maxResults = 100 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "fargate-profile"
+items = "fargateProfileNames"
+name = "."
+arn = "arn:aws:eks:{region}:{account}:fargateprofile/{clusterName}/{name}"
+
+# Who may use the cluster. The name stays the whole ARN, because a user and a role can have the
+# same name.
+[[list]]
+call = "ListAccessEntries"
+http = "GET /clusters/{clusterName}/access-entries"
+for_each = "cluster"
+bind = { clusterName = "." }
+input = { maxResults = 100 }
+paging = { input = "nextToken", output = "nextToken" }
+
+# Such a cluster cannot use access entries, says "Cluster authentication modes" in the documentation
+# of AWS. Which error the call then gives is not documented.
+[list.off]
+call = "DescribeCluster"
+field = "cluster.accessConfig.authenticationMode"
+value = "CONFIG_MAP"
+reason = "this cluster uses the config map, so who has access inside is not known"
+
+[[list.find]]
+type = "access-entry"
+items = "accessEntries"
+name = "."
+arn = "arn:aws:eks:{region}:{account}:access-entry/{clusterName}/{name}"
+
+# Which role the pods of a Kubernetes service account get.
+[[list]]
+call = "ListPodIdentityAssociations"
+http = "GET /clusters/{clusterName}/pod-identity-associations"
+for_each = "cluster"
+bind = { clusterName = "." }
+input = { maxResults = 100 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "pod-identity"
+items = "associations"
+name = "associationId"
+arn = "associationArn"
+arn_like = "arn:aws:eks:{region}:{account}:podidentityassociation/{cluster}/{id}"
+title = "serviceAccount"
+
+[[detail]]
+call = "DescribeCluster"
+http = "GET /clusters/{name}"
+type = "cluster"
+bind = { name = "." }
+arn = "cluster.arn"
+tags = "cluster.tags"
+
+[[detail]]
+call = "DescribeNodegroup"
+http = "GET /clusters/{clusterName}/node-groups/{nodegroupName}"
+type = "node-group"
+bind = { nodegroupName = "." }
+same = ["clusterName"]
+arn = "nodegroup.nodegroupArn"
+tags = "nodegroup.tags"
+
+[[detail]]
+call = "DescribeAddon"
+http = "GET /clusters/{clusterName}/addons/{addonName}"
+type = "addon"
+bind = { addonName = "." }
+same = ["clusterName"]
+arn = "addon.addonArn"
+tags = "addon.tags"
+
+[[detail]]
+call = "DescribeFargateProfile"
+http = "GET /clusters/{clusterName}/fargate-profiles/{fargateProfileName}"
+type = "fargate-profile"
+bind = { fargateProfileName = "." }
+same = ["clusterName"]
+arn = "fargateProfile.fargateProfileArn"
+tags = "fargateProfile.tags"
+
+[[detail]]
+call = "DescribeAccessEntry"
+http = "GET /clusters/{clusterName}/access-entries/{principalArn}"
+type = "access-entry"
+bind = { principalArn = "." }
+same = ["clusterName"]
+arn = "accessEntry.accessEntryArn"
+tags = "accessEntry.tags"
+
+[[detail]]
+call = "ListAssociatedAccessPolicies"
+list = "associatedAccessPolicies"
+other_fields = ["clusterName", "principalArn"]
+http = "GET /clusters/{clusterName}/access-entries/{principalArn}/access-policies"
+type = "access-entry"
+bind = { principalArn = "." }
+same = ["clusterName"]
+input = { maxResults = 100 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[detail]]
+call = "DescribePodIdentityAssociation"
+http = "GET /clusters/{clusterName}/pod-identity-associations/{associationId}"
+type = "pod-identity"
+bind = { associationId = "associationId" }
+same = ["clusterName"]
+json = ["association.policy"]
+tags = "association.tags"
+
+[[skip]]
+call = "DescribeAddonConfiguration"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeAddonVersions"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeCapability"
+reason = "Not collected yet. Capabilities that EKS runs for a cluster, such as Argo CD, are not shown. They have a role, and can have VPC endpoints."
+hides_use = ["iam/role", "ec2/vpc-endpoint"]
+about = ["eks/cluster"]
+
+[[skip]]
+call = "DescribeCertificateAuthority"
+reason = "Not collected yet. Only the current certificate authority is shown, in DescribeCluster."
+
+[[skip]]
+call = "DescribeClusterVersions"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeEksAnywhereSubscription"
+reason = "Not collected yet. Subscriptions for clusters on the customer's own hardware are not shown. Clusters that run elsewhere and are only connected to EKS are not shown either."
+
+[[skip]]
+call = "DescribeIdentityProviderConfig"
+reason = "Not collected yet. Other login providers of a cluster are not shown. The call is a POST with a nested input, which cloudlore does not send."
+
+[[skip]]
+call = "DescribeInsight"
+reason = "Returns the result of checks before an upgrade, not configuration."
+
+[[skip]]
+call = "DescribeInsightsRefresh"
+reason = "Returns the result of checks before an upgrade, not configuration."
+
+[[skip]]
+call = "DescribeUpdate"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "ListAccessPolicies"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "ListCapabilities"
+reason = "Not collected yet. Capabilities that EKS runs for a cluster, such as Argo CD, are not shown. They have a role, and can have VPC endpoints."
+hides_use = ["iam/role", "ec2/vpc-endpoint"]
+about = ["eks/cluster"]
+
+[[skip]]
+call = "ListCertificateAuthorities"
+reason = "Not collected yet. Only the current certificate authority is shown, in DescribeCluster."
+
+[[skip]]
+call = "ListEksAnywhereSubscriptions"
+reason = "Not collected yet. Subscriptions for clusters on the customer's own hardware are not shown. Clusters that run elsewhere and are only connected to EKS are not shown either."
+
+[[skip]]
+call = "ListIdentityProviderConfigs"
+reason = "Not collected yet. Other login providers of a cluster are not shown."
+
+[[skip]]
+call = "ListInsights"
+reason = "Returns the result of checks before an upgrade, not configuration."
+
+[[skip]]
+call = "ListTagsForResource"
+reason = "Adds nothing. The describe calls already return the tags."
+
+[[skip]]
+call = "ListUpdates"
+reason = "Shows past events, not configuration."

@@ -1,0 +1,10 @@
+# The definition is hidden, see rules/sensitive. ARNs and addresses in it still give mentions.
+[[link]]
+type = "state-machine"
+field = "DescribeStateMachine.roleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "state-machine"
+field = "DescribeStateMachine.encryptionConfiguration.kmsKeyId"
+kind = "encrypted_by"

@@ -1,0 +1,6 @@
+note = "Checked against the S3 model on 2026-12-28. The calls we make return settings only, no objects and no object names. Policies and tags are free text and are scanned."
+hide = []
+
+[[keep]]
+field = "GetBucketEncryption.Rule.ApplyServerSideEncryptionByDefault.KMSMasterKeyID"
+reason = "The ID of a key, not the key. Without it we cannot say which key encrypts the bucket."

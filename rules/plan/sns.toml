@@ -1,0 +1,125 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "sns"
+signing_name = "sns"
+host = "sns.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_query"
+version = "2010-03-31"
+maps = ["Attributes"]
+
+# From "Amazon SNS endpoints and quotas" in the documentation of AWS. GetTopicAttributes has 30 to 3000,
+# depending on the region.
+[[rate]]
+calls = ["ListTopics"]
+per_second = 30
+
+[[rate]]
+calls = ["GetTopicAttributes"]
+per_second = 30
+
+[[rate]]
+calls = ["ListSubscriptionsByTopic"]
+per_second = 30
+
+[[rate]]
+calls = ["ListTagsForResource"]
+per_second = 10
+
+[[list]]
+call = "ListTopics"
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "topic"
+items = "Topics"
+name = "TopicArn"
+name_after_last = ":"
+arn = "TopicArn"
+arn_like = "arn:aws:sns:{region}:{account}:{name}"
+# The ARN of a subscription is the topic's ARN and an ID.
+has_parts = true
+
+[[detail]]
+call = "GetTopicAttributes"
+type = "topic"
+bind = { TopicArn = "TopicArn" }
+# Settings that SNS returns as JSON inside a string.
+json = [
+    "Attributes.Policy",
+    "Attributes.DeliveryPolicy",
+    "Attributes.EffectiveDeliveryPolicy",
+]
+
+# ListSubscriptions needs fewer calls, but only returns subscriptions of our own account. This
+# also shows other accounts that receive our messages.
+[[detail]]
+call = "ListSubscriptionsByTopic"
+list = "Subscriptions"
+type = "topic"
+bind = { TopicArn = "TopicArn" }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[detail]]
+call = "ListTagsForResource"
+type = "topic"
+bind = { ResourceArn = "TopicArn" }
+tags = "Tags"
+bulk_tags = "sns"
+
+[[skip]]
+call = "GetDataProtectionPolicy"
+reason = "Not collected yet. Rules that find or mask personal data in messages are not shown. They can name roles and users, and write what they find to a log group or a bucket."
+hides_use = ["logs/log-group", "s3/bucket", "iam/role", "iam/user"]
+about = ["sns/topic"]
+
+[[skip]]
+call = "GetEndpointAttributes"
+reason = "Blocked. Returns the tokens of users' phones and custom data about them."
+
+[[skip]]
+call = "GetPlatformApplicationAttributes"
+reason = "Not collected yet. Apps that receive push notifications are not shown. They can report events to SNS topics, and use a role for logs. The answer can hold parts of their login at Apple or Google, so they must be hidden first."
+hides_use = ["sns/topic", "iam/role"]
+
+[[skip]]
+call = "GetSMSAttributes"
+reason = "Not collected yet. Text message settings of the account, such as the spending limit, the role for logs and the bucket for reports, are not shown."
+hides_use = ["iam/role", "s3/bucket"]
+
+[[skip]]
+call = "GetSMSSandboxAccountStatus"
+reason = "Not collected yet. Whether the account may only text verified numbers is not shown."
+
+[[skip]]
+call = "GetSubscriptionAttributes"
+reason = "Not collected yet. The filter, dead-letter queue and role of each subscription are not shown. A queue that only a subscription uses for failed messages can look unused."
+hides_use = ["sqs/queue", "iam/role"]
+about = ["sns/topic"]
+often = true
+
+[[skip]]
+call = "ListEndpointsByPlatformApplication"
+reason = "Blocked. Returns the tokens of users' phones and custom data about them."
+
+[[skip]]
+call = "ListOriginationNumbers"
+reason = "Not collected yet. Phone numbers that the account sends from are not shown."
+
+[[skip]]
+call = "ListPhoneNumbersOptedOut"
+reason = "Returns the phone numbers of people, which are data and not configuration."
+
+[[skip]]
+call = "ListPlatformApplications"
+reason = "Not collected yet. Apps that receive push notifications are not shown. They can report events to SNS topics, and use a role for logs. The answer can hold parts of their login at Apple or Google, so they must be hidden first."
+hides_use = ["sns/topic", "iam/role"]
+
+[[skip]]
+call = "ListSMSSandboxPhoneNumbers"
+reason = "Returns the phone numbers of people, which are data and not configuration."
+
+[[skip]]
+call = "ListSubscriptions"
+reason = "Not collected yet. Subscriptions to topics of other accounts are not shown. They can send messages to queues and functions. Those to our own topics come from ListSubscriptionsByTopic."
+hides_use = ["sqs/queue", "lambda/function"]

@@ -1,0 +1,20 @@
+# Load balancers, distributions, custom domains of APIs. Values of other records are hidden, see
+# rules/sensitive, but still give mentions.
+[[link]]
+type = "hosted-zone"
+field = "ListResourceRecordSets.ResourceRecordSets.AliasTarget.DNSName"
+kind = "routes_to"
+
+# The networks that can see a private zone.
+[[link]]
+type = "hosted-zone"
+field = "GetHostedZone.VPCs.VPCId"
+kind = "attached_to"
+
+# A website in S3 has the address of its region, and the bucket is called like the record.
+[[link]]
+type = "hosted-zone"
+field = "ListResourceRecordSets.ResourceRecordSets.Name"
+kind = "mentions"
+names = "s3/bucket"
+if_found = true

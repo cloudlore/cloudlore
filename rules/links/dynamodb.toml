@@ -1,0 +1,10 @@
+[[link]]
+type = "table"
+field = "DescribeTable.Table.SSEDescription.KMSMasterKeyArn"
+kind = "encrypted_by"
+
+# Copies in other regions have a key of their own.
+[[link]]
+type = "table"
+field = "DescribeTable.Table.Replicas.KMSMasterKeyId"
+kind = "encrypted_by"

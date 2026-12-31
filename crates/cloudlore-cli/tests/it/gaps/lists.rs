@@ -1,0 +1,435 @@
+//! Lists of which a part is missing, odd or there twice.
+
+use super::{error, gaps, names, rows, xml};
+use crate::common::{FakeAws, TempDir, sync_only};
+use serde_json::{Value, json};
+
+#[test]
+fn an_empty_last_page_does_not_remove_the_pages_before_it() {
+    let home = TempDir::new();
+    let topic = "<Topics><member><TopicArn>arn:aws:sns:us-east-1:111122223333:t</TopicArn></member></Topics>";
+    let aws = FakeAws::start(
+        move |call, input| match (call, input["NextToken"].as_str()) {
+            ("ListTopics", None) => xml(call, &format!("{topic}<NextToken>2</NextToken>")),
+            _ => xml(call, ""),
+        },
+    );
+    assert!(sync_only("sns", home.path(), &aws.url).status.success());
+    assert_eq!(names(home.path()), ["t"]);
+}
+
+#[test]
+fn a_template_without_versions_is_a_gap() {
+    let home = TempDir::new();
+    let aws = FakeAws::start(|call, _| {
+        let list = match call {
+            "DescribeLaunchTemplates" => {
+                "<launchTemplates><item><launchTemplateId>lt-1</launchTemplateId>\
+                 <launchTemplateName>web</launchTemplateName></item></launchTemplates>"
+            }
+            _ => "",
+        };
+        (
+            200,
+            format!("<{call}Response><requestId>1</requestId>{list}</{call}Response>"),
+        )
+    });
+    assert!(sync_only("ec2", home.path(), &aws.url).status.success());
+    assert_eq!(
+        gaps(home.path()),
+        [
+            "DescribeLaunchTemplateVersions arn:aws:ec2:us-east-1:111122223333:launch-template/lt-1 partial"
+        ]
+    );
+}
+
+#[test]
+fn a_rule_that_cannot_be_read_does_not_hide_the_next_page() {
+    let home = TempDir::new();
+    let arn = "arn:aws:events:us-east-1:111122223333";
+    let aws = FakeAws::start(move |call, input| {
+        let answer = match (call, input["NextToken"].as_str()) {
+            ("ListEventBuses", _) => {
+                json!({"EventBuses": [{"Name": "default", "Arn": format!("{arn}:event-bus/default")}]})
+            }
+            ("ListRules", None) => json!({"NextToken": "2", "Rules": [
+                {"Name": "r1", "Arn": format!("{arn}:rule/r1"), "EventPattern": "{oops"}]}),
+            ("ListRules", _) => json!({"Rules": [{"Name": "r2", "Arn": format!("{arn}:rule/r2")}]}),
+            _ => json!({}),
+        };
+        (200, answer.to_string())
+    });
+    assert!(sync_only("events", home.path(), &aws.url).status.success());
+    assert_eq!(names(home.path()), ["default", "r1", "r2"]);
+    assert_eq!(
+        gaps(home.path()),
+        [format!("ListRules {arn}:event-bus/default partial")]
+    );
+}
+
+/// Topics, of which some have no ARN. `cut` breaks the page after them.
+fn topics(good: &[&str], broken: usize, cut: bool) -> FakeAws {
+    let good = good.iter().map(|name| {
+        format!("<member><TopicArn>arn:aws:sns:us-east-1:111122223333:{name}</TopicArn></member>")
+    });
+    let broken = (0..broken).map(|_| "<member><Odd>1</Odd></member>".to_owned());
+    let list: String = good.chain(broken).collect();
+    let token = if cut { "<NextToken>2</NextToken>" } else { "" };
+    FakeAws::start(
+        move |call, input| match (call, input["NextToken"].as_str()) {
+            ("ListTopics", None) => xml(call, &format!("<Topics>{list}</Topics>{token}")),
+            ("ListTopics", _) => (
+                400,
+                "<ErrorResponse><Error><Code>InvalidParameter</Code></Error></ErrorResponse>"
+                    .into(),
+            ),
+            _ => xml(call, ""),
+        },
+    )
+}
+
+/// Each case starts from a complete copy with the topics a, b, c and d.
+#[test]
+fn a_list_that_becomes_partial_only_blocks_the_sync_if_something_is_lost() {
+    let all = &["a", "b", "c", "d"][..];
+    for (good, broken, cut, works) in [
+        // An item that nobody can read, or a page that never works, would block every sync.
+        (all, 1, false, true),
+        (all, 0, true, true),
+        (&["a", "b", "c", "d", "e"][..], 0, true, true),
+        // The list ended, so the missing one was deleted.
+        (&["a", "b", "c"][..], 1, false, true),
+        (&["a", "b"][..], 1, false, true),
+        // Most of them can no longer be read.
+        (&["a"][..], 3, false, false),
+        (&[][..], 4, false, false),
+        // The missing one may be on the page that did not come.
+        (&["a", "b", "c"][..], 0, true, false),
+        // As many as before, but not the same ones.
+        (&["a", "b", "c", "e"][..], 0, true, false),
+    ] {
+        let home = TempDir::new();
+        assert!(
+            sync_only("sns", home.path(), &topics(all, 0, false).url)
+                .status
+                .success()
+        );
+        let result = sync_only("sns", home.path(), &topics(good, broken, cut).url);
+        let case = format!("{good:?} {broken} {cut}");
+        assert_eq!(result.status.success(), works, "{case}");
+        assert_eq!(names(home.path()), if works { good } else { all }, "{case}");
+        if works {
+            assert_eq!(gaps(home.path()), ["ListTopics - partial"], "{case}");
+        }
+    }
+}
+
+/// One event bus, and the rules in it.
+struct Bus {
+    name: &'static str,
+    has_arn: bool,
+    rules: &'static [&'static str],
+    broken: usize,
+    cut: bool,
+}
+
+fn bus(name: &'static str, rules: &'static [&'static str]) -> Bus {
+    Bus {
+        name,
+        has_arn: true,
+        rules,
+        broken: 0,
+        cut: false,
+    }
+}
+
+fn events(buses: Vec<Bus>) -> FakeAws {
+    let account = "arn:aws:events:us-east-1:111122223333";
+    FakeAws::start(move |call, input| {
+        let body = match call {
+            "ListEventBuses" => {
+                let one = |bus: &Bus| {
+                    let arn = format!("{account}:event-bus/{}", bus.name);
+                    json!({"Name": bus.name, "Arn": bus.has_arn.then_some(arn)})
+                };
+                json!({"EventBuses": buses.iter().map(one).collect::<Vec<_>>()})
+            }
+            "ListRules" if input["NextToken"].is_string() => return error("InvalidParameterValue"),
+            "ListRules" => {
+                let bus = buses.iter().find(|bus| input["EventBusName"] == bus.name);
+                let bus = bus.unwrap();
+                let one = |rule| json!({"Name": rule, "Arn": format!("{account}:rule/{}/{rule}", bus.name)});
+                let mut rules: Vec<Value> = bus.rules.iter().map(one).collect();
+                rules.extend((0..bus.broken).map(|_| json!({"Odd": 1})));
+                json!({"Rules": rules, "NextToken": bus.cut.then_some("2")})
+            }
+            _ => json!({}),
+        };
+        (200, body.to_string())
+    })
+}
+
+/// Bus x has the rules 1 and 2, and y has 3, 4 and 5.
+#[test]
+fn a_partial_list_of_one_parent_is_judged_on_its_own() {
+    let x = || bus("x", &["1", "2"]);
+    let y = || bus("y", &["3", "4", "5"]);
+    let odd = |bus, broken| Bus { broken, ..bus };
+    for (case, now, works) in [
+        ("one odd rule, and y is gone", vec![odd(x(), 1)], true),
+        (
+            "only odd rules in x",
+            vec![odd(bus("x", &[]), 2), y()],
+            false,
+        ),
+        // Nobody asks for the rules of a bus without an ARN.
+        (
+            "x cannot be read",
+            vec![
+                Bus {
+                    has_arn: false,
+                    ..x()
+                },
+                y(),
+                bus("z", &[]),
+            ],
+            false,
+        ),
+        ("cut short", vec![Bus { cut: true, ..x() }, y()], true),
+        (
+            "cut short, with a loss",
+            vec![
+                Bus {
+                    cut: true,
+                    ..bus("x", &["1"])
+                },
+                y(),
+            ],
+            false,
+        ),
+    ] {
+        let home = TempDir::new();
+        let first = events(vec![x(), y()]);
+        assert!(
+            sync_only("events", home.path(), &first.url)
+                .status
+                .success()
+        );
+        let result = sync_only("events", home.path(), &events(now).url);
+        assert_eq!(result.status.success(), works, "{case}");
+    }
+}
+
+/// Two types in one answer. Both roles cannot be read, but there are more policies.
+#[test]
+fn a_type_that_can_no_longer_be_read_is_not_made_up_for_by_another() {
+    let iam = |arn: &'static str| {
+        FakeAws::start(move |call, _| {
+            let role = |n| {
+                format!(
+                    "<member><RoleName>r{n}</RoleName>\
+                     <{arn}>arn:aws:iam::111122223333:role/r{n}</{arn}></member>"
+                )
+            };
+            let policy = |n| {
+                format!(
+                    "<member><PolicyName>p{n}</PolicyName>\
+                     <Arn>arn:aws:iam::111122223333:policy/p{n}</Arn></member>"
+                )
+            };
+            let roles: String = (0..2).map(role).collect();
+            let policies: String = (0..3).map(policy).collect();
+            match call {
+                "GetAccountAuthorizationDetails" => xml(
+                    call,
+                    &format!(
+                        "<RoleDetailList>{roles}</RoleDetailList><Policies>{policies}</Policies>"
+                    ),
+                ),
+                _ => xml(call, ""),
+            }
+        })
+    };
+    let home = TempDir::new();
+    let syncs = ["Arn", "Odd"].map(|arn| sync_only("iam", home.path(), &iam(arn).url));
+    assert!(syncs[0].status.success());
+    assert!(!syncs[1].status.success());
+    assert_eq!(names(home.path()).len(), 5);
+}
+
+/// Metric filters are stored in their log group. `cut` breaks the page after them.
+#[test]
+fn a_list_of_settings_that_is_cut_short_must_have_all_of_them() {
+    let logs = |groups: &'static [&'static str], filters: &'static [&'static str], cut: bool| {
+        FakeAws::start(move |call, input| {
+            let body = match call {
+                "DescribeLogGroups" => {
+                    let one = |name: &&str| {
+                        json!({"logGroupName": name, "logGroupArn":
+                        format!("arn:aws:logs:us-east-1:111122223333:log-group:{name}")})
+                    };
+                    json!({"logGroups": groups.iter().map(one).collect::<Vec<_>>()})
+                }
+                "DescribeMetricFilters" if input["nextToken"].is_string() => {
+                    return error("InvalidParameterValue");
+                }
+                "DescribeMetricFilters" => {
+                    let one = |(position, group): (usize, &&str)| json!({"filterName": format!("f{position}"), "logGroupName": group});
+                    let all: Vec<Value> = filters.iter().enumerate().map(one).collect();
+                    json!({"metricFilters": all,
+                        "nextToken": cut.then_some("2")})
+                }
+                _ => json!({}),
+            };
+            (200, body.to_string())
+        })
+    };
+    for (groups, filters, works) in [
+        (&["a", "b"][..], &["a", "a", "a", "b"][..], true),
+        // Two of three are left.
+        (&["a", "b"][..], &["a", "a", "b"][..], false),
+        (&["a", "b"][..], &["a", "a", "a"][..], false),
+        // The list of groups is complete, so it says that b was deleted.
+        (&["a"][..], &["a", "a", "a"][..], true),
+    ] {
+        let home = TempDir::new();
+        let first = logs(&["a", "b"], &["a", "a", "a", "b"], false);
+        assert!(sync_only("logs", home.path(), &first.url).status.success());
+        let result = sync_only("logs", home.path(), &logs(groups, filters, true).url);
+        assert_eq!(result.status.success(), works, "{groups:?} {filters:?}");
+    }
+}
+
+/// The odd topic must not count as a gap that was there before, when a page fails later.
+#[test]
+fn one_item_that_cannot_be_read_does_not_excuse_a_later_loss() {
+    let all = &["a", "b", "c", "d", "e", "f"][..];
+    let home = TempDir::new();
+    for (good, broken, cut, works) in [
+        (all, 0, false, true),
+        (all, 1, false, true),
+        (&["a", "b", "c", "d"][..], 0, true, false),
+        (all, 1, false, true),
+        (&["a", "b", "c", "d", "e"][..], 1, false, true),
+    ] {
+        let result = sync_only("sns", home.path(), &topics(good, broken, cut).url);
+        assert_eq!(result.status.success(), works, "{good:?} {broken} {cut}");
+    }
+    assert_eq!(names(home.path()).len(), 5);
+}
+
+/// AWS can return an item on two pages if something changes in between.
+#[test]
+fn an_item_on_two_pages_is_stored_once() {
+    let aws = FakeAws::start(|call, input| {
+        let filter = |name: &str| json!({"filterName": name, "logGroupName": "a"});
+        let body = match call {
+            "DescribeLogGroups" => json!({"logGroups": [{"logGroupName": "a",
+                "logGroupArn": "arn:aws:logs:us-east-1:111122223333:log-group:a"}]}),
+            "DescribeMetricFilters" if input["nextToken"].is_string() => {
+                json!({"metricFilters": [filter("two"), filter("three")]})
+            }
+            "DescribeMetricFilters" => {
+                json!({"metricFilters": [filter("one"), filter("two")], "nextToken": "2"})
+            }
+            _ => json!({}),
+        };
+        (200, body.to_string())
+    });
+    let home = TempDir::new();
+    assert!(sync_only("logs", home.path(), &aws.url).status.success());
+    let sql = "SELECT group_concat(json_extract(value, '$.filterName')) FROM resources,
+        json_each(config, '$.DescribeMetricFilters') WHERE resources.type = 'log-group'";
+    assert_eq!(rows(home.path(), sql), ["one,two,three"]);
+    let sql = "SELECT status || ' ' || count FROM coverage WHERE call = 'DescribeMetricFilters'";
+    assert_eq!(rows(home.path(), sql), ["ok 3"]);
+}
+
+/// An answer with status 200 can still make no sense. Then it did not work.
+#[test]
+fn an_item_that_belongs_to_nothing_is_a_gap() {
+    let function = "arn:aws:lambda:us-east-1:111122223333:function:worker";
+    let aws = |good: usize, odd: usize| {
+        FakeAws::start(move |path, _| {
+            let body = match path.split('?').next().unwrap() {
+                "/2015-03-31/functions" => {
+                    json!({"Functions": [{"FunctionName": "worker", "FunctionArn": function}]})
+                }
+                "/2015-03-31/event-source-mappings" => {
+                    let good = (0..good).map(|n| json!({"UUID": n, "FunctionArn": function}));
+                    let odd = (0..odd).map(|n| json!({"UUID": 10 + n}));
+                    json!({"EventSourceMappings": good.chain(odd).collect::<Vec<_>>()})
+                }
+                _ => json!({}),
+            };
+            (200, body.to_string())
+        })
+    };
+    let home = TempDir::new();
+    assert!(
+        sync_only("lambda", home.path(), &aws(3, 0).url)
+            .status
+            .success()
+    );
+    assert!(
+        sync_only("lambda", home.path(), &aws(3, 1).url)
+            .status
+            .success()
+    );
+    let sql = "SELECT status || ' ' || count || ' ' || reason FROM coverage
+        WHERE call = 'ListEventSourceMappings' ORDER BY rowid";
+    assert_eq!(
+        rows(home.path(), sql),
+        ["ok 3 ", "partial 0 1 items do not say what they belong to"]
+    );
+    // One odd item says nothing about the others. If most are odd, the earlier copy is better.
+    let result = sync_only("lambda", home.path(), &aws(0, 3).url);
+    assert!(!result.status.success(), "{result:?}");
+}
+
+/// Nothing in the copy would say that these are missing.
+#[test]
+fn a_list_with_another_name_is_a_gap() {
+    let bus = "arn:aws:events:us-east-1:111122223333:event-bus/default";
+    let rule = "arn:aws:events:us-east-1:111122223333:rule/daily";
+    let run = |targets: Value| {
+        let aws = FakeAws::start(move |call, _| {
+            let body = match call {
+                "ListEventBuses" => json!({"EventBuses": [{"Name": "default", "Arn": bus}]}),
+                "ListRules" => json!({"Rules": [{"Name": "daily", "Arn": rule}]}),
+                "ListTargetsByRule" => targets.clone(),
+                _ => json!({}),
+            };
+            (200, body.to_string())
+        });
+        let home = TempDir::new();
+        assert!(sync_only("events", home.path(), &aws.url).status.success());
+        let sql = "SELECT status FROM coverage WHERE call = 'ListTargetsByRule'";
+        rows(home.path(), sql)
+    };
+    assert_eq!(run(json!({"NewTargets": [{"Id": "1"}]})), ["partial"]);
+    assert_eq!(run(json!({})), ["ok"]);
+    assert_eq!(run(json!({"Targets": []})), ["ok"]);
+
+    let reservation = |inside: &str| {
+        let answer = format!(
+            "<DescribeInstancesResponse><requestId>r</requestId><reservationSet><item>\
+             <reservationId>r-1</reservationId>{inside}</item></reservationSet>\
+             </DescribeInstancesResponse>"
+        );
+        let aws = FakeAws::start(move |call, _| match call {
+            "DescribeInstances" => (200, answer.clone()),
+            _ => (
+                200,
+                format!("<{call}Response><requestId>r</requestId></{call}Response>"),
+            ),
+        });
+        let home = TempDir::new();
+        assert!(sync_only("ec2", home.path(), &aws.url).status.success());
+        let sql = "SELECT status FROM coverage WHERE call = 'DescribeInstances'";
+        rows(home.path(), sql)
+    };
+    let odd = "<instances><item><instanceId>i-1</instanceId></item></instances>";
+    assert_eq!(reservation(odd), ["partial"]);
+    assert_eq!(reservation("<instancesSet/>"), ["ok"]);
+}

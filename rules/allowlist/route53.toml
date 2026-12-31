@@ -1,0 +1,26 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "route53:ListResourceRecordSets"
+http = "GET /2013-04-01/hostedzone/{HostedZoneId}/rrset"
+approved = true
+returns = "RISKIEST CALL. Every record of a zone. The values can hold secrets, above all in TXT records. cloudlore reads them in memory to find links, then hides all of them before saving. The names, types and alias targets stay visible."
+
+[[call]]
+name = "route53:ListTagsForResource"
+http = "GET /2013-04-01/tags/{ResourceType}/{ResourceId}"
+approved = true
+returns = "The tags of a zone. Free text, scanned before saving."
+
+[[call]]
+name = "route53:GetHostedZone"
+http = "GET /2013-04-01/hostedzone/{Id}"
+approved = true
+returns = "A zone with its name servers, and the networks that can see it if it is private."
+
+[[call]]
+name = "route53:ListHostedZones"
+http = "GET /2013-04-01/hostedzone"
+approved = true
+returns = "The names of all zones, with a comment that is scanned before saving. No records."

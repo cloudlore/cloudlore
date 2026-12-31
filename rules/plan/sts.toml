@@ -1,0 +1,8 @@
+# Only used to find the account number.
+name = "sts"
+signing_name = "sts"
+host = "sts.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_query"
+version = "2011-06-15"

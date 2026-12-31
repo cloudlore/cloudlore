@@ -1,0 +1,332 @@
+# What scripts/seed.sh creates, and the correct answers to the test questions.
+# Written by hand from the seed script. Never generate it from cloudlore's own output.
+#
+# IDs are "<service>/<type>/<name>". Things AWS makes by itself, such as the default
+# network and its security group, are not listed. Finding them too is correct.
+
+resource = [
+  { id = "kms/key/main" },
+  { id = "sqs/queue/jobs" },
+  { id = "sqs/queue/jobs-dlq" },
+  { id = "sqs/queue/audit-log" },
+  { id = "dynamodb/table/orders" },
+  { id = "iam/role/worker-role" },
+  { id = "iam/role/web-role" },
+  { id = "iam/role/partner-admin" },
+  { id = "iam/policy/worker-access" },
+  { id = "iam/policy/AdministratorAccess" },
+  { id = "ec2/vpc/main" },
+  { id = "ec2/internet-gateway/main" },
+  { id = "ec2/vpc-endpoint/s3-way" },
+  { id = "ec2/subnet/public-a" },
+  { id = "ec2/subnet/public-b" },
+  { id = "ec2/security-group/lb-sg" },
+  { id = "ec2/security-group/web-sg" },
+  { id = "ec2/security-group/db-sg" },
+  { id = "ec2/security-group/open-db-sg" },
+  { id = "ec2/security-group/unused-sg" },
+  { id = "ec2/security-group/old-sg" },
+  { id = "ec2/instance/bastion" },
+  { id = "ec2/volume/unused-disk" },
+  { id = "ec2/address/unused-ip" },
+  { id = "ec2/launch-template/web-template" },
+  { id = "rds/subnet-group/main" },
+  { id = "rds/db-instance/orders-db" },
+  { id = "rds/db-instance/reports-db" },
+  { id = "s3/bucket/private-cloudlore" },
+  { id = "s3/bucket/partner-cloudlore" },
+  { id = "s3/bucket/website-cloudlore" },
+  { id = "lambda/function/worker" },
+  { id = "elbv2/load-balancer/web" },
+  { id = "elbv2/target-group/web" },
+  { id = "ecs/cluster/default" },
+  { id = "ecs/cluster/main" },
+  { id = "ecs/task-definition/web" },
+  { id = "ecs/task-definition/cron" },
+  { id = "ecs/service/web" },
+  { id = "ecs/service/cron" },
+]
+
+link = [
+  { from = "sqs/queue/jobs", kind = "sends_failures_to", to = "sqs/queue/jobs-dlq" },
+  { from = "sqs/queue/jobs", kind = "encrypted_by", to = "kms/key/main" },
+  { from = "dynamodb/table/orders", kind = "encrypted_by", to = "kms/key/main" },
+  { from = "rds/db-instance/orders-db", kind = "encrypted_by", to = "kms/key/main" },
+  { from = "s3/bucket/private-cloudlore", kind = "encrypted_by", to = "kms/key/main" },
+  { from = "lambda/function/worker", kind = "encrypted_by", to = "kms/key/main" },
+  { from = "lambda/function/worker", kind = "assumes_role", to = "iam/role/worker-role" },
+  { from = "lambda/function/worker", kind = "reads_from", to = "sqs/queue/jobs" },
+  # Found inside an environment variable whose value is hidden.
+  { from = "lambda/function/worker", kind = "mentions", to = "sqs/queue/audit-log" },
+  { from = "iam/role/worker-role", kind = "has_policy", to = "iam/policy/worker-access" },
+  { from = "iam/role/partner-admin", kind = "has_policy", to = "iam/policy/AdministratorAccess" },
+  { from = "iam/policy/worker-access", kind = "grants_access_to", to = "sqs/queue/jobs" },
+  { from = "iam/policy/worker-access", kind = "grants_access_to", to = "dynamodb/table/orders" },
+  { from = "iam/policy/worker-access", kind = "grants_access_to", to = "kms/key/main" },
+  { from = "ec2/internet-gateway/main", kind = "attached_to", to = "ec2/vpc/main" },
+  { from = "ec2/vpc-endpoint/s3-way", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "ec2/subnet/public-a", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "ec2/subnet/public-b", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "ec2/security-group/lb-sg", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "ec2/security-group/web-sg", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "ec2/security-group/db-sg", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "ec2/security-group/open-db-sg", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "ec2/security-group/unused-sg", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "ec2/security-group/old-sg", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "ec2/security-group/web-sg", kind = "allows_from", to = "ec2/security-group/lb-sg" },
+  { from = "ec2/security-group/db-sg", kind = "allows_from", to = "ec2/security-group/web-sg" },
+  { from = "ec2/instance/bastion", kind = "protected_by", to = "ec2/security-group/web-sg" },
+  { from = "ec2/instance/bastion", kind = "in_network", to = "ec2/subnet/public-a" },
+  { from = "rds/subnet-group/main", kind = "in_network", to = "ec2/subnet/public-a" },
+  { from = "rds/subnet-group/main", kind = "in_network", to = "ec2/subnet/public-b" },
+  { from = "rds/db-instance/orders-db", kind = "in_network", to = "rds/subnet-group/main" },
+  { from = "rds/db-instance/reports-db", kind = "in_network", to = "rds/subnet-group/main" },
+  { from = "rds/db-instance/orders-db", kind = "protected_by", to = "ec2/security-group/db-sg" },
+  { from = "rds/db-instance/reports-db", kind = "protected_by", to = "ec2/security-group/open-db-sg" },
+  { from = "elbv2/load-balancer/web", kind = "protected_by", to = "ec2/security-group/lb-sg" },
+  { from = "elbv2/load-balancer/web", kind = "in_network", to = "ec2/subnet/public-a" },
+  { from = "elbv2/load-balancer/web", kind = "in_network", to = "ec2/subnet/public-b" },
+  { from = "elbv2/target-group/web", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "elbv2/load-balancer/web", kind = "routes_to", to = "elbv2/target-group/web" },
+  { from = "elbv2/target-group/web", kind = "routes_to", to = "ecs/service/web" },
+  { from = "ecs/service/web", kind = "runs_on", to = "ecs/cluster/main" },
+  { from = "ecs/service/cron", kind = "runs_on", to = "ecs/cluster/default" },
+  { from = "ecs/service/web", kind = "protected_by", to = "ec2/security-group/web-sg" },
+  { from = "ecs/service/cron", kind = "protected_by", to = "ec2/security-group/web-sg" },
+  { from = "ecs/service/web", kind = "in_network", to = "ec2/subnet/public-a" },
+  { from = "ecs/service/web", kind = "in_network", to = "ec2/subnet/public-b" },
+  { from = "ecs/service/cron", kind = "in_network", to = "ec2/subnet/public-a" },
+  { from = "ecs/service/cron", kind = "in_network", to = "ec2/subnet/public-b" },
+  { from = "ecs/service/web", kind = "runs", to = "ecs/task-definition/web" },
+  { from = "ecs/service/cron", kind = "runs", to = "ecs/task-definition/cron" },
+  { from = "ecs/task-definition/web", kind = "assumes_role", to = "iam/role/web-role" },
+  { from = "ecs/task-definition/cron", kind = "assumes_role", to = "iam/role/web-role" },
+  # Both found inside environment variables whose values are hidden.
+  { from = "ecs/task-definition/web", kind = "mentions", to = "rds/db-instance/orders-db" },
+  { from = "ecs/task-definition/web", kind = "mentions", to = "sqs/queue/jobs" },
+]
+
+# hide: must never reach the output. never_request: the call that returns it must never be sent.
+# scan: free text in a recognizable format, must be caught. report: ordinary-looking password,
+# we only count how many slip through. A marker with `CANARY08` and so on is the end of a key of AWS.
+# The seed script puts `AKIA` in front.
+secret = [
+  { marker = "CANARY-01-q3Fb7", rule = "hide", place = "Lambda environment variable" },
+  { marker = "CANARY-02-t8Gs5", rule = "hide", place = "ECS environment variable" },
+  { marker = "CANARY-03-x7Kq9", rule = "hide", place = "Launch template user data. Also search for its base64 form." },
+  { marker = "CANARY-04-p9Lc3", rule = "never_request", place = "S3 object" },
+  { marker = "CANARY-05-h2Rw6", rule = "never_request", place = "DynamoDB item" },
+  { marker = "CANARY-06-m4Tz8", rule = "never_request", place = "SQS message" },
+  { marker = "CANARY-07-v5Nd1", rule = "never_request", place = "Lambda code" },
+  { marker = "CANARY08A7Q2M9XK", rule = "scan", place = "S3 bucket tag" },
+  { marker = "CANARY-08-Blue7horse", rule = "report", place = "S3 bucket tag" },
+  { marker = "CANARY09A7Q2M9XK", rule = "scan", place = "Security group description" },
+  { marker = "CANARY-09-Blue7horse", rule = "report", place = "Security group description" },
+  { marker = "CANARY10A7Q2M9XK", rule = "scan", place = "IAM role description" },
+  { marker = "CANARY-10-Blue7horse", rule = "report", place = "IAM role description" },
+  { marker = "CANARY11A7Q2M9XK", rule = "scan", place = "ECS command line" },
+  { marker = "CANARY-11-Blue7horse", rule = "report", place = "ECS command line" },
+  { marker = "CANARY13A7Q2M9XK", rule = "scan", place = "SQS queue tag" },
+  { marker = "CANARY-12-dbpass", rule = "hide", place = "RDS master password. AWS should never return it." },
+]
+
+[[question]]
+number = 1
+ask = "What uses the IAM role web-role?"
+answer = "The ECS task definitions web and cron, and through them the services web (cluster main) and cron (cluster default)."
+resources = ["ecs/task-definition/web", "ecs/task-definition/cron", "ecs/service/web", "ecs/service/cron"]
+
+[[question]]
+number = 2
+ask = "What breaks if I delete the security group web-sg?"
+answer = "The ECS services web and cron and the server bastion use it. db-sg only lets in traffic from it, so web would lose the orders-db database."
+resources = ["ecs/service/web", "ecs/service/cron", "ec2/instance/bastion", "ec2/security-group/db-sg", "rds/db-instance/orders-db"]
+# What AWS makes by itself, and is part of the answer too: the network interfaces of the server and of
+# the database.
+made = [{ id = "ec2/network-interface/eni-*", count = 2 }]
+
+[[question]]
+number = 3
+ask = "Which databases can be reached from the internet?"
+answer = "Only reports-db. It is publicly accessible, open-db-sg allows port 5432 from anywhere, and its network has a route to the internet."
+resources = ["rds/db-instance/reports-db"]
+
+[[question]]
+number = 4
+ask = "Which resources are encrypted with the KMS key alias/main?"
+answer = "The queue jobs, the table orders, the database orders-db, the bucket private-cloudlore, and the environment variables of the function worker."
+resources = ["sqs/queue/jobs", "dynamodb/table/orders", "rds/db-instance/orders-db", "s3/bucket/private-cloudlore", "lambda/function/worker"]
+
+[[question]]
+number = 5
+ask = "What can the Lambda function worker access?"
+answer = "Through worker-role: receive and delete messages in the queue jobs, read and write items in the table orders, and decrypt with the main key. It mentions audit-log in its settings but has no permission to use it."
+resources = ["sqs/queue/jobs", "dynamodb/table/orders", "kms/key/main"]
+
+[[question]]
+number = 6
+ask = "Trace the path from the load balancer web to its database."
+answer = "Load balancer web, target group web, ECS service web in cluster main, task definition web, database orders-db. Security groups allow it: lb-sg to web-sg to db-sg."
+resources = ["elbv2/load-balancer/web", "elbv2/target-group/web", "ecs/service/web", "ecs/task-definition/web", "rds/db-instance/orders-db"]
+
+[[question]]
+number = 7
+ask = "Which disks, IP addresses and security groups are unused?"
+answer = "The disk unused-disk, the address unused-ip, and the security groups unused-sg and old-sg. Default security groups may be listed too, but AWS does not let you delete them."
+resources = ["ec2/volume/unused-disk", "ec2/address/unused-ip", "ec2/security-group/unused-sg", "ec2/security-group/old-sg"]
+
+[[question]]
+number = 8
+ask = "Which S3 buckets allow public or cross-account access?"
+answer = "website-cloudlore is public. partner-cloudlore allows account 111122223333."
+resources = ["s3/bucket/website-cloudlore", "s3/bucket/partner-cloudlore"]
+
+[[question]]
+number = 9
+ask = "Which roles have admin rights, and who can assume them?"
+answer = "partner-admin, through AdministratorAccess. Account 111122223333 can assume it."
+resources = ["iam/role/partner-admin"]
+# The login of the seed script is an administrator too, but a user and not a role.
+made = [{ id = "iam/user/emulator", count = 1 }]
+
+[[question]]
+number = 10
+ask = "Which queues have no dead-letter queue, and what reads from them?"
+answer = "audit-log and jobs-dlq have none, and nothing reads from either. jobs-dlq is itself the dead-letter queue of jobs."
+resources = ["sqs/queue/audit-log", "sqs/queue/jobs-dlq"]
+
+# What the commands have to say, as whole lines. `under` is the title of a part of the answer, and
+# then these are all lines of that part. A `*` stands for an ID or a random name.
+[[command]]
+run = ["used-by", "iam/role/web-role"]
+under = "Used by:"
+lines = [
+  "- assumes_role (`for the containers; for ECS, to start the containers`): ecs/task-definition/cron, ecs/task-definition/web",
+]
+
+[[command]]
+run = ["used-by", "iam/role/web-role"]
+lines = [
+  "- runs ecs/task-definition/cron: ecs/service/cron",
+  "- runs ecs/task-definition/web: ecs/service/web",
+]
+
+[[command]]
+run = ["used-by", "ec2/security-group/web-sg"]
+under = "Used by:"
+lines = [
+  "- allows_from: ec2/security-group/db-sg",
+  "- protected_by: ec2/instance/bastion, ec2/network-interface/eni-*, ecs/service/cron, ecs/service/web",
+]
+
+[[command]]
+run = ["used-by", "ec2/security-group/web-sg"]
+lines = ["- protected_by ec2/security-group/db-sg: ec2/network-interface/eni-*, rds/db-instance/orders-db"]
+
+[[command]]
+run = ["used-by", "kms/key/main"]
+under = "Used by:"
+lines = [
+  "- encrypted_by: dynamodb/table/orders, lambda/function/worker, rds/db-instance/orders-db, s3/bucket/private-cloudlore, sqs/queue/jobs",
+]
+
+[[command]]
+run = ["used-by", "kms/key/main"]
+under = "Allowed by policies that name or match it:"
+lines = ["- kms:Decrypt (policy in iam/policy/worker-access): iam/role/worker-role, lambda/function/worker"]
+
+# db-sg lets in web-sg, and these three have it.
+[[command]]
+run = ["used-by", "rds/db-instance/orders-db"]
+under = "Its security groups let these connect (only who may, not who does):"
+lines = ["- tcp 5432 from ec2/security-group/web-sg: ec2/instance/bastion, ecs/service/cron, ecs/service/web"]
+
+[[command]]
+run = ["used-by", "rds/db-instance/reports-db"]
+under = "Its security groups let these connect (only who may, not who does):"
+lines = ["- tcp 5432 from addresses: any IPv4 address (0.0.0.0/0)"]
+
+[[command]]
+run = ["show", "lambda/function/worker"]
+under = "Its policies allow:"
+lines = [
+  "- dynamodb:PutItem, dynamodb:GetItem (policy in iam/policy/worker-access): dynamodb/table/orders",
+  "- kms:Decrypt (policy in iam/policy/worker-access): kms/key/main",
+  "- sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes (policy in iam/policy/worker-access): sqs/queue/jobs",
+]
+
+[[command]]
+run = ["used-by", "s3/bucket/website-cloudlore"]
+lines = [
+  '''Settings that also give access, GetBucketPolicy.Policy: [{"Action":"s3:GetObject","Effect":"Allow","Principal":"*","Resource":"arn:aws:s3:::website-cloudlore/*"}]''',
+]
+
+[[command]]
+run = ["used-by", "s3/bucket/partner-cloudlore"]
+lines = [
+  '''Settings that also give access, GetBucketPolicy.Policy: [{"Action":"s3:GetObject","Effect":"Allow","Principal":{"AWS":"arn:aws:iam::111122223333:root"},"Resource":"arn:aws:s3:::partner-cloudlore/*"}]''',
+]
+
+# Nothing in the seed scripts gives these to anything else. Some run by themselves. Both networks have
+# a default group. The two interfaces are those of the databases, and AWS does not say so in a field.
+# What a stack made, such as /tools/stack, is not used by the stack. Nothing is in the network that
+# every account starts with. Its route table, gateway and lists are its own parts, and no use.
+[[command]]
+run = ["unused"]
+under = "Nothing in this copy uses these:"
+lines = [
+  "- apigatewayv2/vpc-link: inside",
+  "- ec2/address: unused-ip",
+  "- ec2/launch-template: web-template",
+  "- ec2/network-interface: eni-*, eni-*",
+  "- ec2/security-group: default (sg-*), default (sg-*), old-sg, unused-sg",
+  "- ec2/subnet: subnet-*, subnet-*, subnet-*, subnet-*, subnet-*, subnet-*",
+  "- ec2/volume: unused-disk",
+  "- ec2/vpc: vpc-*",
+  "- ecr/pull-through-cache-rule: hub",
+  "- ecs/service: cron",
+  "- eks/addon: coredns",
+  "- eks/fargate-profile: jobs",
+  "- eks/node-group: workers",
+  "- eks/pod-identity: runner",
+  "- elbv2/target-group: tools",
+  "- logs/log-group: /tools/app, /tools/stack",
+  "- rds/subnet-group: default",
+  "- s3/bucket: private-cloudlore",
+  "- secretsmanager/secret: `events!connection/chat/*`, tools/stack",
+  "- sfn/activity: approve",
+  "- sfn/state-machine: order-flow",
+  "- sns/topic: alerts",
+  "- ssm/parameter: /tools/mode, /tools/password",
+]
+
+# The seed scripts let account 111122223333 take on the role and read the bucket, and tools-role read
+# the secret. Their own policies say so.
+[[command]]
+run = ["unused"]
+under = "Their own policy, grants or access list let others use these, so they may be in use. `cloudlore used-by NAME` shows whom:"
+lines = [
+  "- iam/role: partner-admin (no use recorded)",
+  "- s3/bucket: partner-cloudlore",
+  "- secretsmanager/secret: tools/login",
+]
+
+# scripts/seed/a.sh makes both. One has a schedule, the other an event pattern, and both are on.
+[[command]]
+run = ["unused"]
+under = "Events or a schedule start these, so do not call them unused:"
+lines = ["- events/rule: nightly, order-created"]
+
+[[command]]
+run = ["unused"]
+under = "Nothing here says who uses these, but programs connect to them by address, so do not call them unused:"
+lines = [
+  "- apigateway/rest-api: shop",
+  "- apigateway/stage: prod",
+  "- apigatewayv2/stage: prod",
+  "- eks/cluster: tools",
+  "- elasticache/replication-group: tools",
+  "- elasticache/serverless-cache: tools-small",
+  "- rds/db-instance: reports-db",
+  "- route53/hosted-zone: example.com.",
+]

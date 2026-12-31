@@ -1,0 +1,43 @@
+[[summary]]
+type = "role"
+fields = [
+    "GetAccountAuthorizationDetails.AssumeRolePolicyDocument.Statement[Effect=Allow].Principal",
+    "GetAccountAuthorizationDetails.RoleLastUsed.LastUsedDate",
+    "ListRoles.MaxSessionDuration",
+    "GetAccountAuthorizationDetails.Path",
+    "GetAccountAuthorizationDetails.CreateDate",
+]
+
+[[summary]]
+type = "user"
+fields = [
+    "GetAccountAuthorizationDetails.Path",
+    "GetAccountAuthorizationDetails.CreateDate",
+    "GetAccountAuthorizationDetails.UserId",
+]
+
+[[summary]]
+type = "group"
+fields = [
+    "GetAccountAuthorizationDetails.Path",
+    "GetAccountAuthorizationDetails.CreateDate",
+    "GetAccountAuthorizationDetails.GroupId",
+]
+
+[[summary]]
+type = "policy"
+fields = [
+    "GetAccountAuthorizationDetails.AttachmentCount",
+    "GetAccountAuthorizationDetails.PermissionsBoundaryUsageCount",
+    "GetAccountAuthorizationDetails.DefaultVersionId",
+    "GetAccountAuthorizationDetails.Path",
+    "GetAccountAuthorizationDetails.UpdateDate",
+]
+
+[[summary]]
+type = "instance-profile"
+fields = [
+    "ListInstanceProfiles.Path",
+    "ListInstanceProfiles.CreateDate",
+    "ListInstanceProfiles.InstanceProfileId",
+]

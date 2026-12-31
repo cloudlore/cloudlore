@@ -1,0 +1,22 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "sns:ListSubscriptionsByTopic"
+approved = true
+returns = "RISKIEST CALL. Who receives the messages of a topic: queues and functions, but also e-mail addresses, phone numbers and web addresses, which can hold a login. cloudlore reads them in memory to find links, then hides all of them before saving. No messages."
+
+[[call]]
+name = "sns:GetTopicAttributes"
+approved = true
+returns = "The settings of a topic: who may use it, its key and how often it retries. The access policy is free text written by the user, scanned before saving. No messages."
+
+[[call]]
+name = "sns:ListTagsForResource"
+approved = true
+returns = "The tags of a topic. Free text, scanned before saving."
+
+[[call]]
+name = "sns:ListTopics"
+approved = true
+returns = "The names of all topics."

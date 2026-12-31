@@ -1,0 +1,7 @@
+note = "Checked against the SNS model on 2026-12-28. AWS marks no field as sensitive, but the field below can hold secrets. Policies, display names and tags are free text and are scanned."
+
+# An e-mail address, a phone number, or a web address with a login or token in it. Queues and
+# functions in this field are still found as links.
+[[hide]]
+type = "topic"
+field = "ListSubscriptionsByTopic.Subscriptions.Endpoint"

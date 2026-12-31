@@ -1,0 +1,146 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "dynamodb"
+signing_name = "dynamodb"
+host = "dynamodb.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.0"
+target = "DynamoDB_20120810"
+
+[[list]]
+call = "ListTables"
+paging = { input = "ExclusiveStartTableName", output = "LastEvaluatedTableName" }
+
+[[list.find]]
+type = "table"
+items = "TableNames"
+name = "."
+arn = "arn:aws:dynamodb:{region}:{account}:table/{name}"
+# Indexes, streams and backups have longer ARNs.
+has_parts = true
+
+[[detail]]
+call = "DescribeTable"
+type = "table"
+bind = { TableName = "." }
+arn = "Table.TableArn"
+
+[[detail]]
+call = "DescribeContinuousBackups"
+type = "table"
+bind = { TableName = "." }
+
+[[detail]]
+call = "DescribeTimeToLive"
+type = "table"
+bind = { TableName = "." }
+
+# The next two refuse a plain table name, and ListTables returns nothing else.
+[[detail]]
+call = "GetResourcePolicy"
+type = "table"
+bind = { ResourceArn = "{arn}" }
+json = ["Policy"]
+not_set = ["PolicyNotFoundException"]
+
+[[limit]]
+call = "GetResourcePolicy"
+reason = "The policy of a table's stream is not shown, only that of the table itself. It can name roles and users, and can give another account access to the changes."
+hides_use = ["iam/role", "iam/user"]
+about = ["dynamodb/table"]
+
+[[detail]]
+call = "ListTagsOfResource"
+list = "Tags"
+type = "table"
+bind = { ResourceArn = "{arn}" }
+tags = "Tags"
+bulk_tags = "dynamodb"
+paging = { input = "NextToken", output = "NextToken" }
+
+[[skip]]
+call = "DescribeBackup"
+reason = "Not collected yet. Backups are not shown. A backup keeps the KMS key that the table had when it was made."
+hides_use = ["kms/key"]
+# Not the table, because a backup stays when its table is gone.
+about = ["dynamodb/backup"]
+often = true
+
+[[skip]]
+call = "DescribeBulkOperation"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeContributorInsights"
+reason = "Not collected yet. Whether the most used keys are recorded is not shown."
+
+[[skip]]
+call = "DescribeEndpoints"
+reason = "Returns the address of DynamoDB itself, not configuration."
+
+[[skip]]
+call = "DescribeExport"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeGlobalTable"
+reason = "Not collected yet. Global tables of the old version from 2017 are only shown as separate tables. Their copies can have a KMS key, and a role for auto scaling. DescribeTable returns the copies of newer ones."
+hides_use = ["kms/key", "iam/role"]
+about = ["dynamodb/table"]
+
+[[skip]]
+call = "DescribeGlobalTableSettings"
+reason = "Not collected yet. Global tables of the old version from 2017 are only shown as separate tables. Their copies can have a KMS key, and a role for auto scaling. DescribeTable returns the copies of newer ones."
+hides_use = ["kms/key", "iam/role"]
+about = ["dynamodb/table"]
+
+[[skip]]
+call = "DescribeImport"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeKinesisStreamingDestination"
+reason = "Not collected yet. The Kinesis stream that receives a table's changes is not shown."
+
+[[skip]]
+call = "DescribeLimits"
+reason = "Returns the limits of the account, not configuration."
+
+[[skip]]
+call = "DescribeTableReplicaAutoScaling"
+reason = "Not collected yet. Auto scaling of tables, and the role that it uses, is not shown."
+hides_use = ["iam/role"]
+about = ["dynamodb/table"]
+
+[[skip]]
+call = "GetItem"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "ListBackups"
+reason = "Not collected yet. Backups are not shown. A backup keeps the KMS key that the table had when it was made."
+hides_use = ["kms/key"]
+# Not the table, because a backup stays when its table is gone.
+about = ["dynamodb/backup"]
+often = true
+
+[[skip]]
+call = "ListBulkOperations"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListContributorInsights"
+reason = "Not collected yet. Whether the most used keys are recorded is not shown."
+
+[[skip]]
+call = "ListExports"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListGlobalTables"
+reason = "Not collected yet. Global tables of the old version from 2017 are only shown as separate tables. DescribeTable returns the copies of newer ones."
+
+[[skip]]
+call = "ListImports"
+reason = "Shows running or finished jobs, not configuration."

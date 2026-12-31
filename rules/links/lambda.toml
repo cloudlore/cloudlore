@@ -1,0 +1,59 @@
+[[link]]
+type = "function"
+field = "ListFunctions.Role"
+kind = "assumes_role"
+
+[[link]]
+type = "function"
+field = "ListFunctions.KMSKeyArn"
+kind = "encrypted_by"
+
+[[link]]
+type = "function"
+field = "ListFunctions.DeadLetterConfig.TargetArn"
+kind = "sends_failures_to"
+
+[[link]]
+type = "function"
+field = "ListFunctionEventInvokeConfigs.FunctionEventInvokeConfigs.DestinationConfig.OnFailure.Destination"
+kind = "sends_failures_to"
+
+[[link]]
+type = "function"
+field = "ListEventSourceMappings.EventSourceArn"
+kind = "reads_from"
+
+[[link]]
+type = "function"
+field = "ListEventSourceMappings.DestinationConfig.OnFailure.Destination"
+kind = "sends_failures_to"
+
+[[link]]
+type = "function"
+field = "ListFunctions.VpcConfig.SecurityGroupIds"
+kind = "protected_by"
+
+[[link]]
+type = "function"
+field = "ListFunctions.VpcConfig.SubnetIds"
+kind = "in_network"
+
+[[link]]
+type = "function"
+field = "ListFunctions.LoggingConfig.LogGroup"
+kind = "logs_to"
+names = "logs/log-group"
+if_found = true
+
+# For Kafka and other brokers. Logins are secrets with an ARN, which gives mentions.
+[[link]]
+type = "function"
+field = "ListEventSourceMappings.SourceAccessConfigurations[Type=VPC_SUBNET].URI"
+kind = "in_network"
+strip = "subnet:"
+
+[[link]]
+type = "function"
+field = "ListEventSourceMappings.SourceAccessConfigurations[Type=VPC_SECURITY_GROUP].URI"
+kind = "protected_by"
+strip = "security_group:"

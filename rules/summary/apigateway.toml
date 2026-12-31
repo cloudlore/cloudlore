@@ -1,0 +1,33 @@
+[[summary]]
+type = "rest-api"
+fields = [
+    "GetRestApis.endpointConfiguration.types",
+    "GetRestApis.disableExecuteApiEndpoint",
+    "GetResources.item.path",
+    "GetResources.item.resourceMethods.*.authorizationType",
+    "GetRestApis.apiKeySource",
+    "GetRestApis.description",
+]
+
+[[summary]]
+type = "stage"
+fields = [
+    "GetStages.accessLogSettings.destinationArn",
+    "GetStages.cacheClusterEnabled",
+    "GetStages.tracingEnabled",
+    "GetStages.clientCertificateId",
+    "GetStages.lastUpdatedDate",
+]
+
+[[summary]]
+type = "vpc-link"
+fields = [
+    "GetVpcLinks.status",
+]
+
+[[summary]]
+type = "account"
+fields = [
+    "GetAccount.throttleSettings.rateLimit",
+    "GetAccount.throttleSettings.burstLimit",
+]

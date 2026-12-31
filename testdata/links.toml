@@ -1,0 +1,642 @@
+# For every field that points to another resource: what AWS writes there, or one item if it is a list,
+# and the link that has to come out. Written by hand from AWS's documentation. A test runs each line through the real rules.
+#
+# "<call>.<field>" = "<kind> -> <type> by <key>"
+#   The key is one from [targets], and the value of the field is what is there. `<-` turns the link
+#   around: it starts at the other resource. `-> itself` is a policy about the resource that has it.
+#   Anything else after the arrow is the text of a resource that cloudlore does not collect.
+# A table instead of a text can have more:
+#   value: what AWS writes, if it is longer than the key. `{}` stands for the key.
+#   beside: other fields next to it. detail: what the link says about itself.
+#   only_if: another field that has to be there. if_found: no link without the other resource.
+#   ignores: a value that means nothing.
+#   others: how many other links come out of the same fields. Without this, there must be none.
+
+[targets]
+"acm/certificate" = { name = "11112222", arn = "arn:aws:acm:us-east-1:111122223333:certificate/11112222" }
+"apigateway/rest-api" = { name = "shop-api", id = "a1b2c3", arn = "arn:aws:apigateway:us-east-1::/restapis/a1b2c3" }
+"apigateway/vpc-link" = { name = "shop-link", id = "v1b2c3", arn = "arn:aws:apigateway:us-east-1::/vpclinks/v1b2c3" }
+"apigatewayv2/api" = { name = "shop-http", id = "h1b2c3", arn = "arn:aws:apigateway:us-east-1::/apis/h1b2c3" }
+"apigatewayv2/vpc-link" = { name = "shop-link2", id = "w1b2c3", arn = "arn:aws:apigateway:us-east-1::/vpclinks/w1b2c3" }
+"autoscaling/group" = { name = "workers", arn = "arn:aws:autoscaling:us-east-1:111122223333:autoScalingGroup:1111:autoScalingGroupName/workers" }
+"autoscaling/launch-configuration" = { name = "old-workers", arn = "arn:aws:autoscaling:us-east-1:111122223333:launchConfiguration:1111:launchConfigurationName/old-workers" }
+"cloudformation/stack" = { name = "shop", arn = "arn:aws:cloudformation:us-east-1:111122223333:stack/shop/1111" }
+"cloudfront/distribution" = { name = "E1234567890", id = "E1234567890", arn = "arn:aws:cloudfront::111122223333:distribution/E1234567890" }
+"dynamodb/table" = { name = "orders", arn = "arn:aws:dynamodb:us-east-1:111122223333:table/orders" }
+"ec2/address" = { name = "eipalloc-1", id = "eipalloc-1", ip = "203.0.113.5", arn = "arn:aws:ec2:us-east-1:111122223333:elastic-ip/eipalloc-1" }
+"ec2/instance" = { name = "i-1", id = "i-1", arn = "arn:aws:ec2:us-east-1:111122223333:instance/i-1" }
+"ec2/internet-gateway" = { name = "igw-1", id = "igw-1", arn = "arn:aws:ec2:us-east-1:111122223333:internet-gateway/igw-1" }
+"ec2/launch-template" = { name = "web-template", id = "lt-1", arn = "arn:aws:ec2:us-east-1:111122223333:launch-template/lt-1" }
+"ec2/nat-gateway" = { name = "nat-1", id = "nat-1", arn = "arn:aws:ec2:us-east-1:111122223333:natgateway/nat-1" }
+"ec2/network-acl" = { name = "acl-1", id = "acl-1", arn = "arn:aws:ec2:us-east-1:111122223333:network-acl/acl-1" }
+"ec2/network-interface" = { name = "eni-1", id = "eni-1", arn = "arn:aws:ec2:us-east-1:111122223333:network-interface/eni-1" }
+"ec2/route-table" = { name = "rtb-1", id = "rtb-1", arn = "arn:aws:ec2:us-east-1:111122223333:route-table/rtb-1" }
+"ec2/security-group" = { name = "web", id = "sg-1", arn = "arn:aws:ec2:us-east-1:111122223333:security-group/sg-1" }
+"ec2/subnet" = { name = "subnet-1", id = "subnet-1", arn = "arn:aws:ec2:us-east-1:111122223333:subnet/subnet-1" }
+"ec2/volume" = { name = "vol-1", id = "vol-1", arn = "arn:aws:ec2:us-east-1:111122223333:volume/vol-1" }
+"ec2/vpc" = { name = "vpc-1", id = "vpc-1", arn = "arn:aws:ec2:us-east-1:111122223333:vpc/vpc-1" }
+"ec2/vpc-endpoint" = { name = "vpce-1", id = "vpce-1", arn = "arn:aws:ec2:us-east-1:111122223333:vpc-endpoint/vpce-1" }
+"ecr/repository" = { name = "shop/app", address = "111122223333.dkr.ecr.us-east-1.amazonaws.com/shop/app", arn = "arn:aws:ecr:us-east-1:111122223333:repository/shop/app" }
+"ecs/cluster" = { name = "main", arn = "arn:aws:ecs:us-east-1:111122223333:cluster/main" }
+"ecs/service" = { name = "web-service", arn = "arn:aws:ecs:us-east-1:111122223333:service/main/web-service" }
+"ecs/task-definition" = { name = "web-task", arn = "arn:aws:ecs:us-east-1:111122223333:task-definition/web-task:3" }
+"eks/cluster" = { name = "kube", arn = "arn:aws:eks:us-east-1:111122223333:cluster/kube" }
+"eks/pod-identity" = { name = "a-1", arn = "arn:aws:eks:us-east-1:111122223333:podidentityassociation/kube/a-1" }
+"elasticache/cluster" = { name = "cache-001", arn = "arn:aws:elasticache:us-east-1:111122223333:cluster:cache-001" }
+"elasticache/replication-group" = { name = "cache", arn = "arn:aws:elasticache:us-east-1:111122223333:replicationgroup:cache" }
+"elasticache/serverless-cache" = { name = "cache-s", arn = "arn:aws:elasticache:us-east-1:111122223333:serverlesscache:cache-s" }
+"elasticache/subnet-group" = { name = "cache-subnets", arn = "arn:aws:elasticache:us-east-1:111122223333:subnetgroup:cache-subnets" }
+"elbv2/listener" = { name = "l", arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:listener/app/web-lb/1/2" }
+"elbv2/listener-rule" = { name = "r", arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:listener-rule/app/web-lb/1/2/3" }
+"elbv2/load-balancer" = { name = "web-lb", address = "web-lb-1.us-east-1.elb.amazonaws.com", arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web-lb/1" }
+"elbv2/target-group" = { name = "web-targets", arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/web-targets/1" }
+"events/connection" = { name = "partner", arn = "arn:aws:events:us-east-1:111122223333:connection/partner/1111" }
+"events/event-bus" = { name = "shop-bus", arn = "arn:aws:events:us-east-1:111122223333:event-bus/shop-bus" }
+"iam/group" = { name = "admins", arn = "arn:aws:iam::111122223333:group/admins" }
+"iam/instance-profile" = { name = "web-profile", arn = "arn:aws:iam::111122223333:instance-profile/web-profile" }
+"iam/policy" = { name = "read-orders", arn = "arn:aws:iam::111122223333:policy/read-orders" }
+"iam/role" = { name = "app-role", arn = "arn:aws:iam::111122223333:role/app-role" }
+"iam/user" = { name = "sam", arn = "arn:aws:iam::111122223333:user/sam" }
+"kms/key" = { name = "k-1", id = "1111-2222", alias = "alias/shop", arn = "arn:aws:kms:us-east-1:111122223333:key/1111-2222" }
+"lambda/function" = { name = "worker", arn = "arn:aws:lambda:us-east-1:111122223333:function:worker" }
+"logs/log-group" = { name = "/shop/app", arn = "arn:aws:logs:us-east-1:111122223333:log-group:/shop/app" }
+"rds/db-cluster" = { name = "orders-cluster", arn = "arn:aws:rds:us-east-1:111122223333:cluster:orders-cluster" }
+"rds/db-instance" = { name = "orders-db", arn = "arn:aws:rds:us-east-1:111122223333:db:orders-db" }
+"rds/subnet-group" = { name = "db-subnets", arn = "arn:aws:rds:us-east-1:111122223333:subgrp:db-subnets" }
+"route53/hosted-zone" = { name = "example.com", id = "Z123", arn = "arn:aws:route53:::hostedzone/Z123" }
+"s3/bucket" = { name = "shop-data", address = "shop-data.s3.us-east-1.amazonaws.com", arn = "arn:aws:s3:::shop-data" }
+"secretsmanager/secret" = { name = "db-login", arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:db-login-AbCdEf" }
+"sfn/state-machine" = { name = "flow", arn = "arn:aws:states:us-east-1:111122223333:stateMachine:flow" }
+"sns/topic" = { name = "news", arn = "arn:aws:sns:us-east-1:111122223333:news" }
+"sqs/queue" = { name = "jobs", address = "https://sqs.us-east-1.amazonaws.com/111122223333/jobs", arn = "arn:aws:sqs:us-east-1:111122223333:jobs" }
+"ssm/parameter" = { name = "/shop/key", arn = "arn:aws:ssm:us-east-1:111122223333:parameter/shop/key" }
+"apigateway/stage" = { name = "live", arn = "arn:aws:apigateway:us-east-1::/restapis/a1b2c3/stages/live" }
+"apigatewayv2/stage" = { name = "beta", arn = "arn:aws:apigateway:us-east-1::/apis/h1b2c3/stages/beta" }
+"apigatewayv2/domain-name" = { name = "api.example.com", arn = "arn:aws:apigateway:us-east-1::/domainnames/api.example.com" }
+"ecr/pull-through-cache-rule" = { name = "docker-hub", arn = "ecr/pull-through-cache-rule/us-east-1/docker-hub" }
+"eks/access-entry" = { name = "e", arn = "arn:aws:eks:us-east-1:111122223333:access-entry/kube/role/111122223333/app-role/1111" }
+"eks/addon" = { name = "vpc-cni", path = "kube|vpc-cni", arn = "arn:aws:eks:us-east-1:111122223333:addon/kube/vpc-cni/1111" }
+"eks/fargate-profile" = { name = "small", path = "kube/small", arn = "arn:aws:eks:us-east-1:111122223333:fargateprofile/kube/small/1111" }
+"eks/node-group" = { name = "nodes", path = "kube/nodes", arn = "arn:aws:eks:us-east-1:111122223333:nodegroup/kube/nodes/1111" }
+"events/api-destination" = { name = "partner-api", arn = "arn:aws:events:us-east-1:111122223333:api-destination/partner-api/1111" }
+"events/rule" = { name = "daily", path = "shop-bus|daily", arn = "arn:aws:events:us-east-1:111122223333:rule/shop-bus/daily" }
+"logs/resource-policy" = { name = "dns-logs", arn = "logs/resource-policy/us-east-1/dns-logs" }
+"sfn/activity" = { name = "by-hand", arn = "arn:aws:states:us-east-1:111122223333:activity:by-hand" }
+
+[links."acm/certificate"]
+"DescribeCertificate.Certificate.InUseBy" = "uses_certificate <- elbv2/load-balancer by arn"
+
+[links."apigateway/rest-api"]
+"GetRestApis.endpointConfiguration.vpcEndpointIds" = "routes_to <- ec2/vpc-endpoint by id"
+"GetResources.item.resourceMethods.*.methodIntegration.uri" = { link = "invokes -> lambda/function by arn", value = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/{}/invocations" }
+"GetResources.item.resourceMethods.*.methodIntegration.integrationTarget" = "invokes -> elbv2/load-balancer by arn"
+"GetResources.item.resourceMethods.*.methodIntegration.credentials" = { link = "assumes_role -> iam/role by arn", ignores = "arn:aws:iam::*:user/*" }
+"GetResources.item.resourceMethods.*.methodIntegration.connectionId" = "routes_to -> apigateway/vpc-link by id"
+"GetAuthorizers.item.authorizerUri" = { link = "invokes -> lambda/function by arn", value = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/{}/invocations" }
+"GetAuthorizers.item.authorizerCredentials" = "assumes_role -> iam/role by arn"
+
+[links."apigateway/vpc-link"]
+"GetVpcLinks.targetArns" = "routes_to -> elbv2/load-balancer by arn"
+
+[links."apigateway/account"]
+"GetAccount.cloudwatchRoleArn" = "assumes_role -> iam/role by arn"
+
+[links."apigatewayv2/api"]
+"GetIntegrations.items.integrationUri" = "invokes -> lambda/function by arn"
+"GetIntegrations.items.credentialsArn" = { link = "assumes_role -> iam/role by arn", ignores = "arn:aws:iam::*:user/*" }
+"GetIntegrations.items.connectionId" = "routes_to -> apigatewayv2/vpc-link by id"
+"GetAuthorizers.items.authorizerUri" = { link = "invokes -> lambda/function by arn", value = "arn:aws:apigateway:us-east-1:lambda:path/2015-03-31/functions/{}/invocations" }
+"GetAuthorizers.items.authorizerCredentialsArn" = "assumes_role -> iam/role by arn"
+
+[links."apigatewayv2/domain-name"]
+"GetApiMappings.items.apiId" = "routes_to -> apigatewayv2/api by id"
+"GetDomainNames.domainNameConfigurations.certificateArn" = "uses_certificate -> acm/certificate by arn"
+"GetDomainNames.domainNameConfigurations.ownershipVerificationCertificateArn" = "uses_certificate -> acm/certificate by arn"
+
+[links."apigatewayv2/vpc-link"]
+"GetVpcLinks.subnetIds" = "in_network -> ec2/subnet by id"
+"GetVpcLinks.securityGroupIds" = "protected_by -> ec2/security-group by id"
+
+[links."autoscaling/group"]
+"DescribeAutoScalingGroups.VPCZoneIdentifier" = { link = "in_network -> ec2/subnet by id", value = "subnet-0,{}", others = 1 }
+"DescribeAutoScalingGroups.Instances.InstanceId" = "contains -> ec2/instance by id"
+"DescribeAutoScalingGroups.LaunchConfigurationName" = "runs -> autoscaling/launch-configuration by name"
+"DescribeAutoScalingGroups.LaunchTemplate.LaunchTemplateId" = "runs -> ec2/launch-template by id"
+"DescribeAutoScalingGroups.MixedInstancesPolicy.LaunchTemplate.LaunchTemplateSpecification.LaunchTemplateId" = "runs -> ec2/launch-template by id"
+"DescribeAutoScalingGroups.MixedInstancesPolicy.LaunchTemplate.Overrides.LaunchTemplateSpecification.LaunchTemplateId" = "runs -> ec2/launch-template by id"
+"DescribeAutoScalingGroups.TargetGroupARNs" = "routes_to <- elbv2/target-group by arn"
+"DescribeAutoScalingGroups.ServiceLinkedRoleARN" = "assumes_role -> iam/role by arn"
+"DescribeLifecycleHooks.LifecycleHooks.RoleARN" = "assumes_role -> iam/role by arn"
+
+[links."autoscaling/launch-configuration"]
+"DescribeLaunchConfigurations.IamInstanceProfile" = "assumes_role -> iam/instance-profile by name"
+"DescribeLaunchConfigurations.SecurityGroups" = "protected_by -> ec2/security-group by id"
+"DescribeLaunchConfigurations.ClassicLinkVPCSecurityGroups" = "protected_by -> ec2/security-group by id"
+
+[links."cloudformation/stack"]
+"DescribeStacks.RoleARN" = "assumes_role -> iam/role by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGateway::RestApi].PhysicalResourceId" = "contains -> apigateway/rest-api by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGateway::VpcLink].PhysicalResourceId" = "contains -> apigateway/vpc-link by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGatewayV2::Api].PhysicalResourceId" = "contains -> apigatewayv2/api by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGatewayV2::VpcLink].PhysicalResourceId" = "contains -> apigatewayv2/vpc-link by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::CertificateManager::Certificate].PhysicalResourceId" = "contains -> acm/certificate by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::CloudFormation::Stack].PhysicalResourceId" = "contains -> cloudformation/stack by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::CloudFront::Distribution].PhysicalResourceId" = "contains -> cloudfront/distribution by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::EIP].PhysicalResourceId" = "contains -> ec2/address by ip"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::Instance].PhysicalResourceId" = "contains -> ec2/instance by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::InternetGateway].PhysicalResourceId" = "contains -> ec2/internet-gateway by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::LaunchTemplate].PhysicalResourceId" = "contains -> ec2/launch-template by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::NatGateway].PhysicalResourceId" = "contains -> ec2/nat-gateway by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::NetworkAcl].PhysicalResourceId" = "contains -> ec2/network-acl by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::NetworkInterface].PhysicalResourceId" = "contains -> ec2/network-interface by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::RouteTable].PhysicalResourceId" = "contains -> ec2/route-table by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::SecurityGroup].PhysicalResourceId" = "contains -> ec2/security-group by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::Subnet].PhysicalResourceId" = "contains -> ec2/subnet by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::VPC].PhysicalResourceId" = "contains -> ec2/vpc by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::VPCEndpoint].PhysicalResourceId" = "contains -> ec2/vpc-endpoint by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::Volume].PhysicalResourceId" = "contains -> ec2/volume by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ECS::Service].PhysicalResourceId" = "contains -> ecs/service by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ECS::TaskDefinition].PhysicalResourceId" = "contains -> ecs/task-definition by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ElasticLoadBalancingV2::Listener].PhysicalResourceId" = "contains -> elbv2/listener by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ElasticLoadBalancingV2::ListenerRule].PhysicalResourceId" = "contains -> elbv2/listener-rule by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ElasticLoadBalancingV2::LoadBalancer].PhysicalResourceId" = "contains -> elbv2/load-balancer by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ElasticLoadBalancingV2::TargetGroup].PhysicalResourceId" = "contains -> elbv2/target-group by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::IAM::ManagedPolicy].PhysicalResourceId" = "contains -> iam/policy by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::KMS::Key].PhysicalResourceId" = "contains -> kms/key by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::KMS::ReplicaKey].PhysicalResourceId" = "contains -> kms/key by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::Route53::HostedZone].PhysicalResourceId" = "contains -> route53/hosted-zone by id"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::SNS::Topic].PhysicalResourceId" = "contains -> sns/topic by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::SQS::Queue].PhysicalResourceId" = "contains -> sqs/queue by address"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::SecretsManager::Secret].PhysicalResourceId" = "contains -> secretsmanager/secret by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::StepFunctions::StateMachine].PhysicalResourceId" = "contains -> sfn/state-machine by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::AutoScaling::AutoScalingGroup].PhysicalResourceId" = "contains -> autoscaling/group by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::AutoScaling::LaunchConfiguration].PhysicalResourceId" = "contains -> autoscaling/launch-configuration by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::DynamoDB::GlobalTable].PhysicalResourceId" = "contains -> dynamodb/table by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::DynamoDB::Table].PhysicalResourceId" = "contains -> dynamodb/table by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ECR::Repository].PhysicalResourceId" = "contains -> ecr/repository by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ECS::Cluster].PhysicalResourceId" = "contains -> ecs/cluster by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EKS::Cluster].PhysicalResourceId" = "contains -> eks/cluster by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ElastiCache::CacheCluster].PhysicalResourceId" = "contains -> elasticache/cluster by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ElastiCache::ReplicationGroup].PhysicalResourceId" = "contains -> elasticache/replication-group by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ElastiCache::ServerlessCache].PhysicalResourceId" = "contains -> elasticache/serverless-cache by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ElastiCache::SubnetGroup].PhysicalResourceId" = "contains -> elasticache/subnet-group by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::IAM::Group].PhysicalResourceId" = "contains -> iam/group by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::IAM::InstanceProfile].PhysicalResourceId" = "contains -> iam/instance-profile by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::IAM::Role].PhysicalResourceId" = "contains -> iam/role by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::IAM::User].PhysicalResourceId" = "contains -> iam/user by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::Lambda::Function].PhysicalResourceId" = "contains -> lambda/function by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::Logs::LogGroup].PhysicalResourceId" = "contains -> logs/log-group by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::RDS::DBCluster].PhysicalResourceId" = "contains -> rds/db-cluster by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::RDS::DBInstance].PhysicalResourceId" = "contains -> rds/db-instance by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::RDS::DBSubnetGroup].PhysicalResourceId" = "contains -> rds/subnet-group by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::S3::Bucket].PhysicalResourceId" = "contains -> s3/bucket by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::SSM::Parameter].PhysicalResourceId" = "contains -> ssm/parameter by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGateway::DomainName].PhysicalResourceId" = "contains -> apigatewayv2/domain-name by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGatewayV2::DomainName].PhysicalResourceId" = "contains -> apigatewayv2/domain-name by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::Events::EventBus].PhysicalResourceId" = "contains -> events/event-bus by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::Events::Connection].PhysicalResourceId" = "contains -> events/connection by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::Events::ApiDestination].PhysicalResourceId" = "contains -> events/api-destination by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::Logs::ResourcePolicy].PhysicalResourceId" = "contains -> logs/resource-policy by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGateway::Stage].PhysicalResourceId" = { link = "contains -> apigateway/stage by name", if_found = true }
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGatewayV2::Stage].PhysicalResourceId" = { link = "contains -> apigatewayv2/stage by name", if_found = true }
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::ECR::PullThroughCacheRule].PhysicalResourceId" = { link = "contains -> ecr/pull-through-cache-rule by name", if_found = true }
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::StepFunctions::Activity].PhysicalResourceId" = "contains -> sfn/activity by arn"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EKS::AccessEntry].PhysicalResourceId" = { link = "contains -> eks/access-entry by arn", if_found = true }
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EKS::Nodegroup].PhysicalResourceId" = "contains -> eks/node-group by path"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EKS::FargateProfile].PhysicalResourceId" = "contains -> eks/fargate-profile by path"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EKS::Addon].PhysicalResourceId" = "contains -> eks/addon by path"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::EKS::PodIdentityAssociation].PhysicalResourceId" = "contains -> eks/pod-identity by name"
+"ListStackResources.StackResourceSummaries[ResourceType=AWS::Events::Rule].PhysicalResourceId" = "contains -> events/rule by path"
+
+[links."cloudfront/distribution"]
+"ListDistributions.Origins.Items.Origin.DomainName" = "routes_to -> s3/bucket by address"
+"ListDistributions.ViewerCertificate.ACMCertificateArn" = "uses_certificate -> acm/certificate by arn"
+"ListDistributions.DefaultCacheBehavior.LambdaFunctionAssociations.Items.LambdaFunctionAssociation.LambdaFunctionARN" = { link = "invokes -> lambda/function by arn", value = "{}:7" }
+"ListDistributions.CacheBehaviors.Items.CacheBehavior.LambdaFunctionAssociations.Items.LambdaFunctionAssociation.LambdaFunctionARN" = { link = "invokes -> lambda/function by arn", value = "{}:7" }
+
+[links."dynamodb/table"]
+"DescribeTable.Table.SSEDescription.KMSMasterKeyArn" = "encrypted_by -> kms/key by arn"
+"DescribeTable.Table.Replicas.KMSMasterKeyId" = "encrypted_by -> kms/key by id"
+
+[links."ec2/instance"]
+"DescribeInstances.iamInstanceProfile.arn" = "assumes_role -> iam/instance-profile by arn"
+"DescribeInstances.groupSet.groupId" = "protected_by -> ec2/security-group by id"
+"DescribeInstances.subnetId" = "in_network -> ec2/subnet by id"
+
+[links."ec2/subnet"]
+"DescribeSubnets.vpcId" = "in_network -> ec2/vpc by id"
+
+[links."ec2/internet-gateway"]
+"DescribeInternetGateways.attachmentSet.vpcId" = "attached_to -> ec2/vpc by id"
+
+[links."ec2/nat-gateway"]
+"DescribeNatGateways.subnetId" = "in_network -> ec2/subnet by id"
+"DescribeNatGateways.vpcId" = "in_network -> ec2/vpc by id"
+"DescribeNatGateways.natGatewayAddressSet.allocationId" = "attached_to <- ec2/address by id"
+"DescribeNatGateways.natGatewayAddressSet.networkInterfaceId" = "attached_to <- ec2/network-interface by id"
+
+[links."ec2/vpc-endpoint"]
+"DescribeVpcEndpoints.vpcId" = "in_network -> ec2/vpc by id"
+"DescribeVpcEndpoints.subnetIdSet" = "in_network -> ec2/subnet by id"
+"DescribeVpcEndpoints.groupSet.groupId" = "protected_by -> ec2/security-group by id"
+"DescribeVpcEndpoints.routeTableIdSet" = "routes_to <- ec2/route-table by id"
+"DescribeVpcEndpoints.networkInterfaceIdSet" = "attached_to <- ec2/network-interface by id"
+
+[links."ec2/network-acl"]
+"DescribeNetworkAcls.vpcId" = "in_network -> ec2/vpc by id"
+"DescribeNetworkAcls.associationSet.subnetId" = "attached_to -> ec2/subnet by id"
+
+[links."ec2/route-table"]
+"DescribeRouteTables.vpcId" = [
+    { link = "in_network -> ec2/vpc by id" },
+    { link = "attached_to -> ec2/vpc by id", only_if = "DescribeRouteTables.associationSet[main=true]", detail = "main route table, for all subnets without one of their own", others = 1 },
+]
+"DescribeRouteTables.associationSet.subnetId" = "attached_to -> ec2/subnet by id"
+"DescribeRouteTables.associationSet.gatewayId" = "attached_to -> ec2/internet-gateway by id"
+"DescribeRouteTables.routeSet.gatewayId" = { link = "routes_to -> ec2/internet-gateway by id", ignores = "local" }
+"DescribeRouteTables.routeSet.natGatewayId" = "routes_to -> ec2/nat-gateway by id"
+"DescribeRouteTables.routeSet.instanceId" = "routes_to -> ec2/instance by id"
+"DescribeRouteTables.routeSet.networkInterfaceId" = "routes_to -> ec2/network-interface by id"
+"DescribeRouteTables.routeSet.egressOnlyInternetGatewayId" = "routes_to -> eigw-1"
+"DescribeRouteTables.routeSet.transitGatewayId" = "routes_to -> tgw-1"
+"DescribeRouteTables.routeSet.vpcPeeringConnectionId" = "routes_to -> pcx-1"
+"DescribeRouteTables.routeSet.localGatewayId" = "routes_to -> lgw-1"
+"DescribeRouteTables.routeSet.carrierGatewayId" = "routes_to -> cagw-1"
+"DescribeRouteTables.routeSet.coreNetworkArn" = "routes_to -> arn:aws:networkmanager::111122223333:core-network/core-network-1"
+"DescribeRouteTables.routeSet.odbNetworkArn" = "routes_to -> arn:aws:odb:us-east-1:111122223333:odb-network/odbnet-1"
+
+[links."ec2/network-interface"]
+"DescribeNetworkInterfaces.subnetId" = "in_network -> ec2/subnet by id"
+"DescribeNetworkInterfaces.groupSet.groupId" = "protected_by -> ec2/security-group by id"
+"DescribeNetworkInterfaces.attachment.instanceId" = "attached_to -> ec2/instance by id"
+
+[links."ec2/security-group"]
+"DescribeSecurityGroups.vpcId" = "in_network -> ec2/vpc by id"
+"DescribeSecurityGroups.ipPermissions.groups.groupId" = "allows_from -> ec2/security-group by id"
+"DescribeSecurityGroups.ipPermissionsEgress.groups.groupId" = "mentions -> ec2/security-group by id"
+
+[links."ec2/volume"]
+"DescribeVolumes.attachmentSet.instanceId" = "attached_to -> ec2/instance by id"
+"DescribeVolumes.kmsKeyId" = "encrypted_by -> kms/key by arn"
+
+[links."ec2/address"]
+"DescribeAddresses.instanceId" = "attached_to -> ec2/instance by id"
+"DescribeAddresses.networkInterfaceId" = "attached_to -> ec2/network-interface by id"
+
+[links."ec2/launch-template"]
+"DescribeLaunchTemplateVersions.launchTemplateData.iamInstanceProfile.arn" = "assumes_role -> iam/instance-profile by arn"
+"DescribeLaunchTemplateVersions.launchTemplateData.iamInstanceProfile.name" = "assumes_role -> iam/instance-profile by name"
+"DescribeLaunchTemplateVersions.launchTemplateData.securityGroupIdSet" = "protected_by -> ec2/security-group by id"
+"DescribeLaunchTemplateVersions.launchTemplateData.securityGroupSet" = "protected_by -> ec2/security-group by name"
+"DescribeLaunchTemplateVersions.launchTemplateData.networkInterfaceSet.groupSet.groupId" = "protected_by -> ec2/security-group by id"
+"DescribeLaunchTemplateVersions.launchTemplateData.networkInterfaceSet.subnetId" = "in_network -> ec2/subnet by id"
+"DescribeLaunchTemplateVersions.launchTemplateData.networkInterfaceSet.networkInterfaceId" = "mentions -> ec2/network-interface by id"
+"DescribeLaunchTemplateVersions.launchTemplateData.blockDeviceMappingSet.ebs.kmsKeyId" = "encrypted_by -> kms/key by alias"
+
+[links."ecr/repository"]
+"DescribeRepositories.encryptionConfiguration.kmsKey" = "encrypted_by -> kms/key by arn"
+
+[links."ecr/pull-through-cache-rule"]
+"DescribePullThroughCacheRules.credentialArn" = "reads_from -> secretsmanager/secret by arn"
+"DescribePullThroughCacheRules.customRoleArn" = "assumes_role -> iam/role by arn"
+"DescribePullThroughCacheRules.upstreamRoleArn" = "assumes_role -> iam/role by arn"
+
+[links."ecs/cluster"]
+"DescribeClusters.configuration.executeCommandConfiguration.kmsKeyId" = "encrypted_by -> kms/key by id"
+"DescribeClusters.configuration.managedStorageConfiguration.kmsKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeClusters.configuration.managedStorageConfiguration.fargateEphemeralStorageKmsKeyId" = "encrypted_by -> kms/key by arn"
+
+[links."ecs/service"]
+"DescribeServices.clusterArn" = "runs_on -> ecs/cluster by arn"
+"DescribeServices.taskDefinition" = "runs -> ecs/task-definition by arn"
+"DescribeServices.deployments.taskDefinition" = "runs -> ecs/task-definition by arn"
+"DescribeServices.networkConfiguration.awsvpcConfiguration.securityGroups" = "protected_by -> ec2/security-group by id"
+"DescribeServices.networkConfiguration.awsvpcConfiguration.subnets" = "in_network -> ec2/subnet by id"
+"DescribeServices.loadBalancers.targetGroupArn" = "routes_to <- elbv2/target-group by arn"
+"DescribeServices.loadBalancers.advancedConfiguration.alternateTargetGroupArn" = "routes_to <- elbv2/target-group by arn"
+"DescribeServices.taskSets.taskDefinition" = "runs -> ecs/task-definition by arn"
+"DescribeServices.taskSets.networkConfiguration.awsvpcConfiguration.securityGroups" = "protected_by -> ec2/security-group by id"
+"DescribeServices.taskSets.networkConfiguration.awsvpcConfiguration.subnets" = "in_network -> ec2/subnet by id"
+"DescribeServices.taskSets.loadBalancers.targetGroupArn" = "routes_to <- elbv2/target-group by arn"
+"DescribeServices.roleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS itself" }
+"DescribeServices.loadBalancers.advancedConfiguration.roleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS itself" }
+"DescribeServices.deploymentConfiguration.lifecycleHooks.roleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS itself" }
+"DescribeServices.deployments.volumeConfigurations.managedEBSVolume.roleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS itself" }
+"DescribeServices.deployments.serviceConnectConfiguration.services.tls.roleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS itself" }
+"DescribeServices.deployments.vpcLatticeConfigurations.roleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS itself" }
+"DescribeServices.deployments.volumeConfigurations.managedEBSVolume.kmsKeyId" = "encrypted_by -> kms/key by alias"
+"DescribeServices.deployments.serviceConnectConfiguration.services.tls.kmsKey" = "encrypted_by -> kms/key by arn"
+"DescribeServices.deployments.fargateEphemeralStorage.kmsKeyId" = "encrypted_by -> kms/key by id"
+
+[links."ecs/task-definition"]
+"DescribeTaskDefinition.taskDefinition.taskRoleArn" = { link = "assumes_role -> iam/role by arn", detail = "for the containers" }
+"DescribeTaskDefinition.taskDefinition.executionRoleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS, to start the containers" }
+"DescribeTaskDefinition.taskDefinition.containerDefinitions.image" = { link = "runs -> ecr/repository by address", value = "{}:1.2" }
+"DescribeTaskDefinition.taskDefinition.containerDefinitions.secrets.valueFrom" = { link = "mentions -> ssm/parameter by name", if_found = true }
+
+[links."eks/cluster"]
+"DescribeCluster.cluster.roleArn" = "assumes_role -> iam/role by arn"
+"DescribeCluster.cluster.computeConfig.nodeRoleArn" = "assumes_role -> iam/role by arn"
+"DescribeCluster.cluster.connectorConfig.roleArn" = "assumes_role -> iam/role by arn"
+"DescribeCluster.cluster.resourcesVpcConfig.vpcId" = "in_network -> ec2/vpc by id"
+"DescribeCluster.cluster.resourcesVpcConfig.subnetIds" = "in_network -> ec2/subnet by id"
+"DescribeCluster.cluster.resourcesVpcConfig.securityGroupIds" = "protected_by -> ec2/security-group by id"
+"DescribeCluster.cluster.resourcesVpcConfig.clusterSecurityGroupId" = "protected_by -> ec2/security-group by id"
+"DescribeCluster.cluster.encryptionConfig.provider.keyArn" = "encrypted_by -> kms/key by arn"
+
+[links."eks/node-group"]
+"DescribeNodegroup.nodegroup.clusterName" = "member_of -> eks/cluster by name"
+"DescribeNodegroup.nodegroup.nodeRole" = "assumes_role -> iam/role by arn"
+"DescribeNodegroup.nodegroup.subnets" = "in_network -> ec2/subnet by id"
+"DescribeNodegroup.nodegroup.resources.autoScalingGroups.name" = "contains -> autoscaling/group by name"
+"DescribeNodegroup.nodegroup.launchTemplate.id" = "runs -> ec2/launch-template by id"
+"DescribeNodegroup.nodegroup.resources.remoteAccessSecurityGroup" = "protected_by -> ec2/security-group by id"
+"DescribeNodegroup.nodegroup.remoteAccess.sourceSecurityGroups" = "allows_from -> ec2/security-group by id"
+
+[links."eks/addon"]
+"DescribeAddon.addon.clusterName" = "runs_on -> eks/cluster by name"
+"DescribeAddon.addon.serviceAccountRoleArn" = "assumes_role -> iam/role by arn"
+"DescribeAddon.addon.podIdentityAssociations" = "mentions -> eks/pod-identity by arn"
+
+[links."eks/fargate-profile"]
+"DescribeFargateProfile.fargateProfile.clusterName" = "member_of -> eks/cluster by name"
+"DescribeFargateProfile.fargateProfile.podExecutionRoleArn" = "assumes_role -> iam/role by arn"
+"DescribeFargateProfile.fargateProfile.subnets" = "in_network -> ec2/subnet by id"
+
+[links."eks/access-entry"]
+"DescribeAccessEntry.accessEntry.clusterName" = "grants_access_to -> eks/cluster by name"
+"DescribeAccessEntry.accessEntry.principalArn" = "attached_to -> iam/role by arn"
+"ListAssociatedAccessPolicies.associatedAccessPolicies.policyArn" = "has_policy -> arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy"
+
+[links."eks/pod-identity"]
+"DescribePodIdentityAssociation.association.clusterName" = "runs_on -> eks/cluster by name"
+"DescribePodIdentityAssociation.association.roleArn" = "assumes_role -> iam/role by arn"
+"DescribePodIdentityAssociation.association.targetRoleArn" = "assumes_role -> iam/role by arn"
+
+[links."elasticache/cluster"]
+"DescribeCacheClusters.SecurityGroups.SecurityGroupId" = "protected_by -> ec2/security-group by id"
+"DescribeCacheClusters.CacheSubnetGroupName" = "in_network -> elasticache/subnet-group by name"
+"DescribeCacheClusters.ReplicationGroupId" = "member_of -> elasticache/replication-group by name"
+"DescribeCacheClusters.LogDeliveryConfigurations.DestinationDetails.CloudWatchLogsDetails.LogGroup" = "mentions -> logs/log-group by name"
+
+[links."elasticache/replication-group"]
+"DescribeReplicationGroups.KmsKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeReplicationGroups.LogDeliveryConfigurations.DestinationDetails.CloudWatchLogsDetails.LogGroup" = "mentions -> logs/log-group by name"
+
+[links."elasticache/serverless-cache"]
+"DescribeServerlessCaches.SecurityGroupIds" = "protected_by -> ec2/security-group by id"
+"DescribeServerlessCaches.SubnetIds" = "in_network -> ec2/subnet by id"
+"DescribeServerlessCaches.KmsKeyId" = "encrypted_by -> kms/key by arn"
+
+[links."elasticache/subnet-group"]
+"DescribeCacheSubnetGroups.Subnets.SubnetIdentifier" = "in_network -> ec2/subnet by id"
+"DescribeCacheSubnetGroups.VpcId" = "in_network -> ec2/vpc by id"
+
+[links."elbv2/load-balancer"]
+"DescribeLoadBalancers.SecurityGroups" = "protected_by -> ec2/security-group by id"
+"DescribeLoadBalancers.AvailabilityZones.SubnetId" = "in_network -> ec2/subnet by id"
+"DescribeLoadBalancers.AvailabilityZones.LoadBalancerAddresses.AllocationId" = "attached_to <- ec2/address by id"
+
+[links."elbv2/listener"]
+"DescribeListeners.LoadBalancerArn" = "attached_to -> elbv2/load-balancer by arn"
+"DescribeListeners.DefaultActions.TargetGroupArn" = "routes_to -> elbv2/target-group by arn"
+"DescribeListeners.DefaultActions.ForwardConfig.TargetGroups.TargetGroupArn" = "routes_to -> elbv2/target-group by arn"
+"DescribeListeners.Certificates.CertificateArn" = "uses_certificate -> acm/certificate by arn"
+
+[links."elbv2/listener-rule"]
+"DescribeRules.Actions.TargetGroupArn" = "routes_to -> elbv2/target-group by arn"
+"DescribeRules.Actions.ForwardConfig.TargetGroups.TargetGroupArn" = "routes_to -> elbv2/target-group by arn"
+
+[links."elbv2/target-group"]
+"DescribeTargetGroups.LoadBalancerArns" = "routes_to <- elbv2/load-balancer by arn"
+"DescribeTargetGroups.VpcId" = "in_network -> ec2/vpc by id"
+"DescribeTargetHealth.TargetHealthDescriptions.Target.Id" = "routes_to -> ec2/instance by id"
+
+[links."events/event-bus"]
+"DescribeEventBus.KmsKeyIdentifier" = "encrypted_by -> kms/key by arn"
+"DescribeEventBus.DeadLetterConfig.Arn" = "sends_failures_to -> sqs/queue by arn"
+
+[links."events/rule"]
+"ListRules.EventBusName" = "member_of -> events/event-bus by name"
+"ListTargetsByRule.Targets.Arn" = "invokes -> lambda/function by arn"
+"ListTargetsByRule.Targets.DeadLetterConfig.Arn" = "sends_failures_to -> sqs/queue by arn"
+"ListTargetsByRule.Targets.RoleArn" = "assumes_role -> iam/role by arn"
+"ListRules.RoleArn" = "assumes_role -> iam/role by arn"
+"ListTargetsByRule.Targets.EcsParameters.TaskDefinitionArn" = "runs -> ecs/task-definition by arn"
+"ListTargetsByRule.Targets.EcsParameters.NetworkConfiguration.awsvpcConfiguration.Subnets" = "in_network -> ec2/subnet by id"
+"ListTargetsByRule.Targets.EcsParameters.NetworkConfiguration.awsvpcConfiguration.SecurityGroups" = "protected_by -> ec2/security-group by id"
+
+[links."events/api-destination"]
+"ListApiDestinations.ConnectionArn" = "attached_to -> events/connection by arn"
+
+[links."iam/user"]
+"GetAccountAuthorizationDetails.AttachedManagedPolicies.PolicyArn" = "has_policy -> iam/policy by arn"
+"GetAccountAuthorizationDetails.GroupList" = "member_of -> iam/group by name"
+"GetAccountAuthorizationDetails.UserPolicyList.PolicyDocument.Statement[Effect=Allow].Resource" = [
+    { link = "grants_access_to -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} only on /public/*" },
+    { link = "grants_access_to -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole" },
+]
+"GetAccountAuthorizationDetails.UserPolicyList.PolicyDocument.Statement[Effect=Allow].NotResource" = [
+    { link = "grants_access_to_all_except -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} NotResource: arn:aws:s3:::shop-data/public/*" },
+    { link = "grants_access_to_all_except -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole NotResource: {own}" },
+]
+"GetAccountAuthorizationDetails.UserPolicyList.PolicyDocument.Statement[Effect=Deny].Resource" = [
+    { link = "denies_access_to -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} only on /public/*" },
+    { link = "denies_access_to -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole" },
+]
+"GetAccountAuthorizationDetails.UserPolicyList.PolicyDocument.Statement[Effect=Deny].NotResource" = [
+    { link = "denies_access_to_all_except -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} NotResource: arn:aws:s3:::shop-data/public/*" },
+    { link = "denies_access_to_all_except -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole NotResource: {own}" },
+]
+
+[links."iam/group"]
+"GetAccountAuthorizationDetails.AttachedManagedPolicies.PolicyArn" = "has_policy -> iam/policy by arn"
+"GetAccountAuthorizationDetails.GroupPolicyList.PolicyDocument.Statement[Effect=Allow].Resource" = [
+    { link = "grants_access_to -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} only on /public/*" },
+    { link = "grants_access_to -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole" },
+]
+"GetAccountAuthorizationDetails.GroupPolicyList.PolicyDocument.Statement[Effect=Allow].NotResource" = [
+    { link = "grants_access_to_all_except -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} NotResource: arn:aws:s3:::shop-data/public/*" },
+    { link = "grants_access_to_all_except -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole NotResource: {own}" },
+]
+"GetAccountAuthorizationDetails.GroupPolicyList.PolicyDocument.Statement[Effect=Deny].Resource" = [
+    { link = "denies_access_to -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} only on /public/*" },
+    { link = "denies_access_to -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole" },
+]
+"GetAccountAuthorizationDetails.GroupPolicyList.PolicyDocument.Statement[Effect=Deny].NotResource" = [
+    { link = "denies_access_to_all_except -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} NotResource: arn:aws:s3:::shop-data/public/*" },
+    { link = "denies_access_to_all_except -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole NotResource: {own}" },
+]
+
+[links."iam/role"]
+"GetAccountAuthorizationDetails.AttachedManagedPolicies.PolicyArn" = "has_policy -> iam/policy by arn"
+"GetAccountAuthorizationDetails.RolePolicyList.PolicyDocument.Statement[Effect=Allow].Resource" = [
+    { link = "grants_access_to -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} only on /public/*" },
+    { link = "grants_access_to -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole" },
+]
+"GetAccountAuthorizationDetails.RolePolicyList.PolicyDocument.Statement[Effect=Allow].NotResource" = [
+    { link = "grants_access_to_all_except -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} NotResource: arn:aws:s3:::shop-data/public/*" },
+    { link = "grants_access_to_all_except -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole NotResource: {own}" },
+]
+"GetAccountAuthorizationDetails.RolePolicyList.PolicyDocument.Statement[Effect=Deny].Resource" = [
+    { link = "denies_access_to -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} only on /public/*" },
+    { link = "denies_access_to -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole" },
+]
+"GetAccountAuthorizationDetails.RolePolicyList.PolicyDocument.Statement[Effect=Deny].NotResource" = [
+    { link = "denies_access_to_all_except -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} NotResource: arn:aws:s3:::shop-data/public/*" },
+    { link = "denies_access_to_all_except -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole NotResource: {own}" },
+]
+
+[links."iam/policy"]
+"GetAccountAuthorizationDetails.PolicyVersionList[IsDefaultVersion=true].Document.Statement[Effect=Allow].Resource" = [
+    { link = "grants_access_to -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} only on /public/*" },
+    { link = "grants_access_to -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole" },
+]
+"GetAccountAuthorizationDetails.PolicyVersionList[IsDefaultVersion=true].Document.Statement[Effect=Allow].NotResource" = [
+    { link = "grants_access_to_all_except -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} NotResource: arn:aws:s3:::shop-data/public/*" },
+    { link = "grants_access_to_all_except -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole NotResource: {own}" },
+]
+"GetAccountAuthorizationDetails.PolicyVersionList[IsDefaultVersion=true].Document.Statement[Effect=Deny].Resource" = [
+    { link = "denies_access_to -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} only on /public/*" },
+    { link = "denies_access_to -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole" },
+]
+"GetAccountAuthorizationDetails.PolicyVersionList[IsDefaultVersion=true].Document.Statement[Effect=Deny].NotResource" = [
+    { link = "denies_access_to_all_except -> s3/bucket by arn", value = "{}/public/*", beside = { Action = "s3:GetObject", Condition = { Bool = { "aws:SecureTransport" = "true" } } }, detail = "s3:GetObject Condition: {\"Bool\":{\"aws:SecureTransport\":\"true\"}} NotResource: arn:aws:s3:::shop-data/public/*" },
+    { link = "denies_access_to_all_except -> itself", beside = { NotAction = "iam:PassRole" }, detail = "NotAction: iam:PassRole NotResource: {own}" },
+]
+
+[links."iam/instance-profile"]
+"ListInstanceProfiles.Roles.Arn" = "assumes_role -> iam/role by arn"
+
+[links."lambda/function"]
+"ListFunctions.Role" = "assumes_role -> iam/role by arn"
+"ListFunctions.KMSKeyArn" = "encrypted_by -> kms/key by arn"
+"ListFunctions.DeadLetterConfig.TargetArn" = "sends_failures_to -> sqs/queue by arn"
+"ListFunctionEventInvokeConfigs.FunctionEventInvokeConfigs.DestinationConfig.OnFailure.Destination" = "sends_failures_to -> sqs/queue by arn"
+"ListEventSourceMappings.EventSourceArn" = { link = "reads_from -> dynamodb/table by arn", value = "{}/stream/2026-01-01T00:00:00.000" }
+"ListEventSourceMappings.DestinationConfig.OnFailure.Destination" = "sends_failures_to -> sqs/queue by arn"
+"ListFunctions.VpcConfig.SecurityGroupIds" = "protected_by -> ec2/security-group by id"
+"ListFunctions.VpcConfig.SubnetIds" = "in_network -> ec2/subnet by id"
+"ListFunctions.LoggingConfig.LogGroup" = { link = "logs_to -> logs/log-group by name", if_found = true }
+"ListEventSourceMappings.SourceAccessConfigurations[Type=VPC_SUBNET].URI" = { link = "in_network -> ec2/subnet by id", value = "subnet:{}" }
+"ListEventSourceMappings.SourceAccessConfigurations[Type=VPC_SECURITY_GROUP].URI" = { link = "protected_by -> ec2/security-group by id", value = "security_group:{}" }
+
+[links."logs/log-group"]
+"DescribeLogGroups.kmsKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeSubscriptionFilters.subscriptionFilters.destinationArn" = "invokes -> lambda/function by arn"
+"DescribeSubscriptionFilters.subscriptionFilters.roleArn" = "assumes_role -> iam/role by arn"
+
+[links."rds/db-instance"]
+"DescribeDBInstances.VpcSecurityGroups.VpcSecurityGroupId" = "protected_by -> ec2/security-group by id"
+"DescribeDBInstances.KmsKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeDBInstances.PerformanceInsightsKMSKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeDBInstances.ActivityStreamKmsKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeDBInstances.MasterUserSecret.KmsKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeDBInstances.MonitoringRoleArn" = "assumes_role -> iam/role by arn"
+"DescribeDBInstances.AssociatedRoles.RoleArn" = "assumes_role -> iam/role by arn"
+"DescribeDBInstances.DBSubnetGroup.DBSubnetGroupName" = "in_network -> rds/subnet-group by name"
+"DescribeDBInstances.DBClusterIdentifier" = "member_of -> rds/db-cluster by name"
+"DescribeDBInstances.ReadReplicaSourceDBInstanceIdentifier" = "reads_from -> rds/db-instance by name"
+"DescribeDBInstances.ReadReplicaSourceDBClusterIdentifier" = "reads_from -> rds/db-cluster by name"
+"DescribeDBInstances.DomainMemberships.IAMRoleName" = "assumes_role -> iam/role by name"
+"DescribeDBInstances.CustomIamInstanceProfile" = "assumes_role -> iam/instance-profile by name"
+
+[links."rds/db-cluster"]
+"DescribeDBClusters.VpcSecurityGroups.VpcSecurityGroupId" = "protected_by -> ec2/security-group by id"
+"DescribeDBClusters.KmsKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeDBClusters.PerformanceInsightsKMSKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeDBClusters.ActivityStreamKmsKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeDBClusters.MasterUserSecret.KmsKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeDBClusters.MonitoringRoleArn" = "assumes_role -> iam/role by arn"
+"DescribeDBClusters.AssociatedRoles.DBClusterRole.RoleArn" = "assumes_role -> iam/role by arn"
+"DescribeDBClusters.DBSubnetGroup" = "in_network -> rds/subnet-group by name"
+"DescribeDBClusters.ReplicationSourceIdentifier" = "reads_from -> rds/db-instance by arn"
+"DescribeDBClusters.DomainMemberships.IAMRoleName" = "assumes_role -> iam/role by name"
+
+[links."rds/subnet-group"]
+"DescribeDBSubnetGroups.Subnets.SubnetIdentifier" = "in_network -> ec2/subnet by id"
+
+[links."route53/hosted-zone"]
+"ListResourceRecordSets.ResourceRecordSets.AliasTarget.DNSName" = { link = "routes_to -> elbv2/load-balancer by address", value = "dualstack.{}." }
+"GetHostedZone.VPCs.VPCId" = "attached_to -> ec2/vpc by id"
+"ListResourceRecordSets.ResourceRecordSets.Name" = { link = "mentions -> s3/bucket by name", value = "{}.", if_found = true }
+
+[links."s3/bucket"]
+"GetBucketEncryption.Rule.ApplyServerSideEncryptionByDefault.KMSMasterKeyID" = "encrypted_by -> kms/key by alias"
+"GetBucketReplication.Role" = "assumes_role -> iam/role by arn"
+"GetBucketReplication.Rule.Destination.EncryptionConfiguration.ReplicaKmsKeyID" = "encrypted_by -> kms/key by arn"
+"GetBucketLogging.LoggingEnabled.TargetBucket" = "mentions -> s3/bucket by name"
+
+[links."secretsmanager/secret"]
+"ListSecrets.KmsKeyId" = "encrypted_by -> kms/key by alias"
+"ListSecrets.RotationLambdaARN" = "invokes -> lambda/function by arn"
+"ListSecrets.ExternalSecretRotationRoleArn" = "assumes_role -> iam/role by arn"
+
+[links."sfn/state-machine"]
+"DescribeStateMachine.roleArn" = "assumes_role -> iam/role by arn"
+"DescribeStateMachine.encryptionConfiguration.kmsKeyId" = "encrypted_by -> kms/key by alias"
+
+[links."sns/topic"]
+"GetTopicAttributes.Attributes.KmsMasterKeyId" = "encrypted_by -> kms/key by alias"
+"GetTopicAttributes.Attributes.ApplicationSuccessFeedbackRoleArn" = "assumes_role -> iam/role by arn"
+"GetTopicAttributes.Attributes.ApplicationFailureFeedbackRoleArn" = "assumes_role -> iam/role by arn"
+"GetTopicAttributes.Attributes.FirehoseSuccessFeedbackRoleArn" = "assumes_role -> iam/role by arn"
+"GetTopicAttributes.Attributes.FirehoseFailureFeedbackRoleArn" = "assumes_role -> iam/role by arn"
+"GetTopicAttributes.Attributes.HTTPSuccessFeedbackRoleArn" = "assumes_role -> iam/role by arn"
+"GetTopicAttributes.Attributes.HTTPFailureFeedbackRoleArn" = "assumes_role -> iam/role by arn"
+"GetTopicAttributes.Attributes.LambdaSuccessFeedbackRoleArn" = "assumes_role -> iam/role by arn"
+"GetTopicAttributes.Attributes.LambdaFailureFeedbackRoleArn" = "assumes_role -> iam/role by arn"
+"GetTopicAttributes.Attributes.SQSSuccessFeedbackRoleArn" = "assumes_role -> iam/role by arn"
+"GetTopicAttributes.Attributes.SQSFailureFeedbackRoleArn" = "assumes_role -> iam/role by arn"
+
+[links."sqs/queue"]
+"GetQueueAttributes.Attributes.RedrivePolicy.deadLetterTargetArn" = "sends_failures_to -> sqs/queue by arn"
+"GetQueueAttributes.Attributes.KmsMasterKeyId" = "encrypted_by -> kms/key by alias"
+
+[links."ssm/parameter"]
+"DescribeParameters.KeyId" = "encrypted_by -> kms/key by alias"
+
+# Other ways that AWS writes a resource of this type, next to its ARN. Without one of them, links
+# that use it lead nowhere. `{name}` stands for the name in the plan,
+# which can be an ID. These are the fields of the plans. scripts/check-plan.sh checks that they exist.
+[refs]
+"apigateway/rest-api" = ["id", "{name}.execute-api.{region}.amazonaws.com"]
+"apigateway/vpc-link" = ["id"]
+"apigatewayv2/api" = ["apiId", "apiEndpoint", "{name}.execute-api.{region}.amazonaws.com"]
+"apigatewayv2/domain-name" = ["domainName", "domainNameConfigurations.apiGatewayDomainName"]
+"apigatewayv2/vpc-link" = ["vpcLinkId"]
+"cloudfront/distribution" = ["Id", "DomainName", "Aliases.Items.CNAME"]
+"ec2/instance" = ["instanceId", "dnsName"]
+"ec2/vpc" = ["vpcId"]
+"ec2/subnet" = ["subnetId"]
+"ec2/route-table" = ["routeTableId"]
+"ec2/internet-gateway" = ["internetGatewayId"]
+"ec2/nat-gateway" = ["natGatewayId"]
+"ec2/security-group" = ["groupId"]
+"ec2/volume" = ["volumeId"]
+"ec2/address" = ["allocationId", "publicIp"]
+"ec2/launch-template" = ["launchTemplateId"]
+"ec2/network-interface" = ["networkInterfaceId"]
+"ec2/network-acl" = ["networkAclId"]
+"ec2/vpc-endpoint" = ["vpcEndpointId", "dnsEntrySet.dnsName"]
+"ecr/repository" = ["repositoryUri"]
+"ecs/task-definition" = ["arn:aws:ecs:{region}:{account}:task-definition/{name}"]
+"elasticache/replication-group" = ["ConfigurationEndpoint.Address", "NodeGroups.PrimaryEndpoint.Address", "NodeGroups.ReaderEndpoint.Address"]
+"elasticache/cluster" = ["ConfigurationEndpoint.Address", "CacheNodes.Endpoint.Address"]
+"elasticache/serverless-cache" = ["Endpoint.Address", "ReaderEndpoint.Address"]
+"elbv2/load-balancer" = ["DNSName"]
+"kms/key" = ["KeyId", "AliasName", "AliasArn"]
+"rds/db-instance" = ["Endpoint.Address", "ListenerEndpoint.Address", "DbiResourceId"]
+"rds/db-cluster" = ["Endpoint", "ReaderEndpoint", "CustomEndpoints", "DbClusterResourceId"]
+"route53/hosted-zone" = ["{name}"]
+"s3/bucket" = [
+    "{name}.s3.amazonaws.com",
+    "{name}.s3.{region}.amazonaws.com",
+    "{name}.s3-{region}.amazonaws.com",
+    "{name}.s3.dualstack.{region}.amazonaws.com",
+    "{name}.s3-accelerate.amazonaws.com",
+    "{name}.s3-accelerate.dualstack.amazonaws.com",
+    "{name}.s3-website-{region}.amazonaws.com",
+    "{name}.s3-website.{region}.amazonaws.com",
+]
+"sqs/queue" = ["."]

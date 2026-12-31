@@ -1,0 +1,142 @@
+[[link]]
+type = "cluster"
+field = "DescribeCluster.cluster.roleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "cluster"
+field = "DescribeCluster.cluster.computeConfig.nodeRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "cluster"
+field = "DescribeCluster.cluster.connectorConfig.roleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "cluster"
+field = "DescribeCluster.cluster.resourcesVpcConfig.vpcId"
+kind = "in_network"
+
+[[link]]
+type = "cluster"
+field = "DescribeCluster.cluster.resourcesVpcConfig.subnetIds"
+kind = "in_network"
+
+[[link]]
+type = "cluster"
+field = "DescribeCluster.cluster.resourcesVpcConfig.securityGroupIds"
+kind = "protected_by"
+
+[[link]]
+type = "cluster"
+field = "DescribeCluster.cluster.resourcesVpcConfig.clusterSecurityGroupId"
+kind = "protected_by"
+
+[[link]]
+type = "cluster"
+field = "DescribeCluster.cluster.encryptionConfig.provider.keyArn"
+kind = "encrypted_by"
+
+[[link]]
+type = "node-group"
+field = "DescribeNodegroup.nodegroup.clusterName"
+kind = "member_of"
+names = "cluster"
+
+[[link]]
+type = "node-group"
+field = "DescribeNodegroup.nodegroup.nodeRole"
+kind = "assumes_role"
+
+[[link]]
+type = "node-group"
+field = "DescribeNodegroup.nodegroup.subnets"
+kind = "in_network"
+
+# The servers themselves belong to an Auto Scaling group that EKS makes.
+[[link]]
+type = "node-group"
+field = "DescribeNodegroup.nodegroup.resources.autoScalingGroups.name"
+kind = "contains"
+names = "autoscaling/group"
+
+[[link]]
+type = "node-group"
+field = "DescribeNodegroup.nodegroup.launchTemplate.id"
+kind = "runs"
+
+[[link]]
+type = "node-group"
+field = "DescribeNodegroup.nodegroup.resources.remoteAccessSecurityGroup"
+kind = "protected_by"
+
+# Who may log in to the servers with SSH.
+[[link]]
+type = "node-group"
+field = "DescribeNodegroup.nodegroup.remoteAccess.sourceSecurityGroups"
+kind = "allows_from"
+
+[[link]]
+type = "addon"
+field = "DescribeAddon.addon.clusterName"
+kind = "runs_on"
+names = "cluster"
+
+[[link]]
+type = "addon"
+field = "DescribeAddon.addon.serviceAccountRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "addon"
+field = "DescribeAddon.addon.podIdentityAssociations"
+kind = "mentions"
+
+[[link]]
+type = "fargate-profile"
+field = "DescribeFargateProfile.fargateProfile.clusterName"
+kind = "member_of"
+names = "cluster"
+
+[[link]]
+type = "fargate-profile"
+field = "DescribeFargateProfile.fargateProfile.podExecutionRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "fargate-profile"
+field = "DescribeFargateProfile.fargateProfile.subnets"
+kind = "in_network"
+
+[[link]]
+type = "access-entry"
+field = "DescribeAccessEntry.accessEntry.clusterName"
+kind = "grants_access_to"
+names = "cluster"
+
+[[link]]
+type = "access-entry"
+field = "DescribeAccessEntry.accessEntry.principalArn"
+kind = "attached_to"
+
+[[link]]
+type = "access-entry"
+field = "ListAssociatedAccessPolicies.associatedAccessPolicies.policyArn"
+kind = "has_policy"
+
+[[link]]
+type = "pod-identity"
+field = "DescribePodIdentityAssociation.association.clusterName"
+kind = "runs_on"
+names = "cluster"
+
+[[link]]
+type = "pod-identity"
+field = "DescribePodIdentityAssociation.association.roleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "pod-identity"
+field = "DescribePodIdentityAssociation.association.targetRoleArn"
+kind = "assumes_role"

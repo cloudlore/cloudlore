@@ -1,0 +1,22 @@
+note = "Checked against the Lambda model on 2026-12-27. The names of environment variables are kept and their values are hidden."
+
+[[hide]]
+type = "function"
+field = "ListFunctions.Environment.Variables.*"
+
+# AWS marks these error texts as sensitive.
+[[hide]]
+type = "function"
+field = "ListFunctions.Environment.Error.Message"
+
+[[hide]]
+type = "function"
+field = "ListFunctions.ImageConfigResponse.Error.Message"
+
+[[hide]]
+type = "function"
+field = "ListFunctions.RuntimeVersionConfig.Error.Message"
+
+[[keep]]
+field = "ListFunctions.Environment.Variables"
+reason = "Only the names of the variables stay. The first rule above hides every value."

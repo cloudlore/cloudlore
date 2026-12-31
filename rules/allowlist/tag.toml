@@ -1,0 +1,7 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "tag:GetResources"
+approved = true
+returns = "The ARNs and tags of all resources in the region, of nearly every service. Free text, scanned before saving. Resources that never had tags are left out."

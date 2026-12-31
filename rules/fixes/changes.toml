@@ -1,0 +1,64 @@
+# For `cloudlore diff`. The names are the same in any case, and count at any depth.
+
+# These lists have an order that means something. AWS can return others in any order, so a list with
+# the same items is the same.
+ordered = [
+    "Command", "EntryPoint", "TerminationPolicies", "Layers", "CacheBehavior", "OriginGroupMember",
+    "placementStrategy", "Overrides",
+]
+
+# The ARN ends in a version, and only the newest one and those in use are read. So a new version is
+# a change of the same thing, and an old one that is not read any more still exists.
+versions = ["ecs/task-definition"]
+
+# Policies of AWS itself are only read while a user, group or role has them. The start of the ARN.
+only_in_use = ["arn:aws:iam::aws:policy/"]
+
+# These change without anybody changing a setting. `cloudlore diff` counts them and names the fields,
+# but does not show the values.
+[live]
+# PredictedCapacity comes from the forecast, WarmPoolSize counts the instances that wait, and
+# HealthStatus is what the last health check of an instance found.
+autoscaling = ["LastLaunchTime", "PredictedCapacity", "WarmPoolSize", "HealthStatus"]
+cloudformation = ["LastCheckTimestamp"]
+cloudfront = ["InProgressInvalidationBatches"]
+# AWS raises WarmThroughput by itself as a table is used more. Someone can also raise it by hand,
+# and `diff` cannot tell which. With provisioned capacity, auto scaling moves the three about
+# increases and decreases, and the number starts at zero every day.
+dynamodb = [
+    "ItemCount", "TableSizeBytes", "IndexSizeBytes", "EarliestRestorableDateTime",
+    "LatestRestorableDateTime", "WarmThroughput", "NumberOfDecreasesToday", "LastDecreaseDateTime",
+    "LastIncreaseDateTime", "ReplicaStatusPercentProgress",
+]
+ec2 = ["availableIpAddressCount"]
+ecr = ["lastRecordedPullTime", "lastEvaluatedAt"]
+ecs = [
+    "events", "runningCount", "pendingCount", "runningTasksCount", "pendingTasksCount",
+    "runningTaskCount", "pendingTaskCount",
+    "activeServicesCount", "registeredContainerInstancesCount", "statistics", "failedTasks",
+    "stabilityStatus", "stabilityStatusAt",
+]
+# What AWS found in its last check of a cluster, a node group or an add-on.
+eks = ["health"]
+# ProgressPercentage is how far a move of data between shards is.
+elasticache = ["BytesUsedForCache", "ProgressPercentage"]
+elbv2 = ["TargetHealth"]
+events = ["LastAuthorizedTime"]
+iam = ["RoleLastUsed", "PasswordLastUsed"]
+# It moves on after every rotation.
+kms = ["NextRotationDate"]
+lambda = ["LastProcessingResult"]
+logs = ["storedBytes"]
+# The backtrack window moves with the time, and Aurora Serverless v1 changes Capacity with the load.
+# The two about progress are how far a change of the storage is.
+rds = [
+    "LatestRestorableTime", "EarliestRestorableTime", "PercentProgress",
+    "StorageOperationPercentProgress", "EarliestBacktrackTime", "BacktrackConsumedChangeRecords",
+    "Capacity",
+]
+# NextRotationDate moves on after every rotation.
+secretsmanager = ["LastAccessedDate", "NextRotationDate"]
+sqs = [
+    "ApproximateNumberOfMessages", "ApproximateNumberOfMessagesDelayed",
+    "ApproximateNumberOfMessagesNotVisible",
+]

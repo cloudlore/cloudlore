@@ -1,0 +1,36 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+
+[[call]]
+name = "kms:ListKeys"
+approved = true
+returns = "The ID of every key. No key material."
+
+[[call]]
+name = "kms:ListAliases"
+approved = true
+returns = "The names of keys."
+
+[[call]]
+name = "kms:DescribeKey"
+approved = true
+returns = "A key's settings, such as its state and purpose. No key material."
+
+[[call]]
+name = "kms:GetKeyPolicy"
+approved = true
+returns = "Who may use a key. Access policy written by the user."
+
+[[call]]
+name = "kms:GetKeyRotationStatus"
+approved = true
+returns = "Whether a key is rotated each year."
+
+[[call]]
+name = "kms:ListGrants"
+approved = true
+returns = "Who was given temporary use of a key. No grant tokens."
+
+[[call]]
+name = "kms:ListResourceTags"
+approved = true
+returns = "A key's tags. Free text, scanned before saving."

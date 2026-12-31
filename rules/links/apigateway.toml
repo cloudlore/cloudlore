@@ -1,0 +1,50 @@
+# A private API is reached through these.
+[[link]]
+type = "rest-api"
+field = "GetRestApis.endpointConfiguration.vpcEndpointIds"
+kind = "routes_to"
+reverse = true
+
+[[link]]
+type = "rest-api"
+field = "GetResources.item.resourceMethods.*.methodIntegration.uri"
+kind = "invokes"
+
+# Another way to write the target, for load balancers behind a VPC link.
+[[link]]
+type = "rest-api"
+field = "GetResources.item.resourceMethods.*.methodIntegration.integrationTarget"
+kind = "invokes"
+
+[[link]]
+type = "rest-api"
+field = "GetResources.item.resourceMethods.*.methodIntegration.credentials"
+kind = "assumes_role"
+# The role of the caller, not a role of ours.
+ignore = ["arn:aws:iam::*:user/*"]
+
+[[link]]
+type = "rest-api"
+field = "GetResources.item.resourceMethods.*.methodIntegration.connectionId"
+kind = "routes_to"
+
+# A function or user pool that decides who gets in.
+[[link]]
+type = "rest-api"
+field = "GetAuthorizers.item.authorizerUri"
+kind = "invokes"
+
+[[link]]
+type = "rest-api"
+field = "GetAuthorizers.item.authorizerCredentials"
+kind = "assumes_role"
+
+[[link]]
+type = "vpc-link"
+field = "GetVpcLinks.targetArns"
+kind = "routes_to"
+
+[[link]]
+type = "account"
+field = "GetAccount.cloudwatchRoleArn"
+kind = "assumes_role"

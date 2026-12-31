@@ -1,0 +1,56 @@
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.KmsMasterKeyId"
+kind = "encrypted_by"
+
+# Who receives the messages is hidden, see rules/sensitive. A queue or function in it still gives
+# mentions. Roles that write delivery logs:
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.ApplicationSuccessFeedbackRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.ApplicationFailureFeedbackRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.FirehoseSuccessFeedbackRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.FirehoseFailureFeedbackRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.HTTPSuccessFeedbackRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.HTTPFailureFeedbackRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.LambdaSuccessFeedbackRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.LambdaFailureFeedbackRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.SQSSuccessFeedbackRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.SQSFailureFeedbackRoleArn"
+kind = "assumes_role"

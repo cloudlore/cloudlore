@@ -1,0 +1,129 @@
+//! Paths into the answers: in the plan, its links, summaries and `[[also]]`.
+
+use super::*;
+
+#[test]
+fn wrong_paths_in_the_plan_are_problems() {
+    for (from, to, expected) in [
+        (
+            "items = \"Things\"",
+            "items = \"Thing\"",
+            "ListThings: items: the answer has no `Thing`",
+        ),
+        (
+            "name = \"ThingId\"",
+            "name = \"Id\"",
+            "ListThings: name: `Things` has no `Id`",
+        ),
+        (
+            "name = \"ThingId\"",
+            "name = \"Env\"",
+            "ListThings: name: `Things.Env` is not a text",
+        ),
+        (
+            "arn = \"Arn\"",
+            "arn = \"ARN\"",
+            "ListThings: arn: `Things` has no `ARN`",
+        ),
+        (
+            "refs = [\"ThingId\"]",
+            "gaps = [\"Error\"]",
+            "ListThings: gaps: `Things` has no `Error`",
+        ),
+        (
+            "refs = [\"ThingId\"]",
+            "left_behind = [\"Error\"]",
+            "ListThings: left_behind: `Things` has no `Error`",
+        ),
+        (
+            "refs = [\"ThingId\"]",
+            "tags = \"Tags\"",
+            "ListThings: tags: `Things` has no `Tags`",
+        ),
+        (
+            "refs = [\"ThingId\"]",
+            "title = \"Rules[Key=Name]\"",
+            "ListThings: title: nothing can match `Rules[Key=Name]`",
+        ),
+        (
+            "json = [\"Things.Doc\"]",
+            "json = [\"Doc\"]",
+            "ListThings: json: the answer has no `Doc`",
+        ),
+        (
+            "ThingId = \"ThingId\"",
+            "ThingId = \"Id\"",
+            "GetThing: input ThingId, from type `thing`: `Things` has no `Id`",
+        ),
+        (
+            "more = \"More\"",
+            "more = \"IsMore\"",
+            "ListThings: paging: the answer has no field IsMore at the top",
+        ),
+    ] {
+        assert_eq!(changed(from, to), [expected], "{to}");
+    }
+}
+
+#[test]
+fn templates_and_the_item_itself_are_not_looked_up() {
+    let nothing: [&str; 0] = [];
+    let template = "arn = \"arn:aws:x:{region}:{account}:thing/{name}\"";
+    assert_eq!(changed("arn = \"Arn\"", template), nothing);
+    assert_eq!(changed("arn = \"Arn\"", "gaps = [\".\"]"), nothing);
+}
+
+#[test]
+fn a_type_that_nothing_finds_is_a_problem() {
+    let found = changed("type = \"thing\"\nbind", "type = \"thingy\"\nbind");
+    assert!(
+        found.contains(&"GetThing: no call finds resources of type `thingy`".to_string()),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn link_and_summary_paths_start_with_a_call_and_go_on_in_the_item() {
+    let link = |field: &str| {
+        let text = format!("[[link]]\ntype = 'thing'\nkind = 'mentions'\nfield = '{field}'");
+        with_rules(|rules| rules.links = toml::from_str(&text).unwrap())
+    };
+    for good in [
+        "ListThings.ThingId",
+        "GetThing.Rules",
+        "ListThings.Doc.Statement[Effect=Allow].Resource",
+    ] {
+        assert!(link(good).is_empty(), "{good}");
+    }
+    assert_eq!(
+        link("ListThings.Things.ThingId"),
+        ["links: ListThings.Things.ThingId: `Things` has no `Things`"]
+    );
+    // Only the entry for the list says that `Doc` holds JSON.
+    assert_eq!(
+        link("GetThing.Doc.Statement"),
+        ["links: GetThing.Doc.Statement: `Doc` has no `Statement`"]
+    );
+    assert_eq!(
+        link("GetThings.ThingId"),
+        ["links: GetThings.ThingId: the plan has no call GetThings for type `thing`"]
+    );
+    let summary = "[[summary]]\ntype = 'thing'\nfields = ['ListThings.ThingId', 'ListThings.Id']";
+    assert_eq!(
+        with_rules(|rules| rules.summary = toml::from_str(summary).unwrap()),
+        ["summary: ListThings.Id: `Things` has no `Id`"]
+    );
+}
+
+#[test]
+fn also_needs_a_field_that_exists() {
+    let check = |field: &str| {
+        let also = format!("[[also]]\ntype = 'other'\nfrom = 'thing'\nfield = '{field}'");
+        with_rules(|rules| rules.plan = toml::from_str(&(plan() + &also)).unwrap())
+    };
+    assert!(check("ListThings.Arn").is_empty());
+    assert_eq!(
+        check("ListThings.OtherArn"),
+        ["[[also]] ListThings.OtherArn: `Things` has no `OtherArn`"]
+    );
+}

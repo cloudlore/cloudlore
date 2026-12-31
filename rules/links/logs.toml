@@ -1,0 +1,15 @@
+[[link]]
+type = "log-group"
+field = "DescribeLogGroups.kmsKeyId"
+kind = "encrypted_by"
+
+# A function, stream or destination that gets every matching message.
+[[link]]
+type = "log-group"
+field = "DescribeSubscriptionFilters.subscriptionFilters.destinationArn"
+kind = "invokes"
+
+[[link]]
+type = "log-group"
+field = "DescribeSubscriptionFilters.subscriptionFilters.roleArn"
+kind = "assumes_role"

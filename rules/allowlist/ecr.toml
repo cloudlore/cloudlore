@@ -1,0 +1,27 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "ecr:GetRepositoryPolicy"
+approved = true
+returns = "RISKIEST CALL. Who may use a repository. Access policy written by the user, scanned before saving. No images."
+
+[[call]]
+name = "ecr:ListTagsForResource"
+approved = true
+returns = "A repository's tags. Free text, scanned before saving."
+
+[[call]]
+name = "ecr:DescribePullThroughCacheRules"
+approved = true
+returns = "From which other registries images are copied. Names the secret that holds the login, not the login."
+
+[[call]]
+name = "ecr:GetLifecyclePolicy"
+approved = true
+returns = "When images are deleted. No images."
+
+[[call]]
+name = "ecr:DescribeRepositories"
+approved = true
+returns = "The names, addresses and encryption of all repositories. No images."

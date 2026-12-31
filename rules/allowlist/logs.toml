@@ -1,0 +1,27 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "logs:DescribeSubscriptionFilters"
+approved = true
+returns = "RISKIEST CALL. Where the messages of a log group are sent, such as a function. No messages. For receivers outside AWS it can hold headers and addresses with a key in them, which are hidden."
+
+[[call]]
+name = "logs:DescribeResourcePolicies"
+approved = true
+returns = "Who may write to log groups. Access policy written by the user, scanned before saving."
+
+[[call]]
+name = "logs:DescribeMetricFilters"
+approved = true
+returns = "Which messages are counted, as a search pattern written by the user. No messages."
+
+[[call]]
+name = "logs:ListTagsForResource"
+approved = true
+returns = "A log group's tags. Free text, scanned before saving."
+
+[[call]]
+name = "logs:DescribeLogGroups"
+approved = true
+returns = "The names, size, key and retention of all log groups. No messages."

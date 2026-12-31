@@ -1,0 +1,91 @@
+# What scripts/seed/a.sh creates. Written by hand from that script, in the format of ../answers.toml.
+# Never generate it from cloudlore's own output.
+
+resource = [
+  { id = "kms/key/events" },
+  { id = "iam/role/flow-role" },
+  { id = "sns/topic/alerts" },
+  # AWS makes this one, but "nightly" is on it.
+  { id = "events/event-bus/default" },
+  { id = "events/event-bus/orders" },
+  { id = "events/rule/nightly" },
+  { id = "events/rule/order-created" },
+  { id = "events/connection/chat" },
+  { id = "events/api-destination/chat" },
+  { id = "sfn/state-machine/order-flow" },
+  { id = "sfn/activity/approve" },
+  { id = "acm/certificate/www.example.com" },
+  { id = "apigateway/rest-api/shop" },
+  { id = "apigateway/stage/prod" },
+  { id = "apigatewayv2/api/orders-api" },
+  { id = "apigatewayv2/stage/prod" },
+  { id = "apigatewayv2/domain-name/api.example.com" },
+  { id = "apigatewayv2/vpc-link/inside" },
+  { id = "cloudfront/distribution/www.example.com" },
+  # Route 53 writes names with a dot at the end.
+  { id = "route53/hosted-zone/example.com." },
+  { id = "route53/hosted-zone/inside.example." },
+]
+
+link = [
+  { from = "sns/topic/alerts", kind = "encrypted_by", to = "kms/key/events" },
+  # The addresses of subscriptions are hidden, because some are e-mail addresses or hold a token.
+  { from = "sns/topic/alerts", kind = "mentions", to = "sqs/queue/jobs" },
+  { from = "sns/topic/alerts", kind = "mentions", to = "lambda/function/worker" },
+  { from = "events/event-bus/orders", kind = "encrypted_by", to = "kms/key/events" },
+  { from = "events/event-bus/orders", kind = "sends_failures_to", to = "sqs/queue/jobs-dlq" },
+  { from = "events/rule/nightly", kind = "member_of", to = "events/event-bus/default" },
+  { from = "events/rule/nightly", kind = "invokes", to = "lambda/function/worker" },
+  { from = "events/rule/order-created", kind = "member_of", to = "events/event-bus/orders" },
+  { from = "events/rule/order-created", kind = "invokes", to = "sqs/queue/jobs" },
+  { from = "events/rule/order-created", kind = "invokes", to = "events/api-destination/chat" },
+  { from = "events/rule/order-created", kind = "sends_failures_to", to = "sqs/queue/jobs-dlq" },
+  { from = "events/rule/order-created", kind = "assumes_role", to = "iam/role/flow-role" },
+  { from = "events/api-destination/chat", kind = "attached_to", to = "events/connection/chat" },
+  { from = "sfn/state-machine/order-flow", kind = "assumes_role", to = "iam/role/flow-role" },
+  # Both found inside the definition, which is hidden.
+  { from = "sfn/state-machine/order-flow", kind = "mentions", to = "lambda/function/worker" },
+  { from = "sfn/state-machine/order-flow", kind = "mentions", to = "sqs/queue/jobs" },
+  { from = "apigatewayv2/domain-name/api.example.com", kind = "uses_certificate", to = "acm/certificate/www.example.com" },
+  { from = "cloudfront/distribution/www.example.com", kind = "uses_certificate", to = "acm/certificate/www.example.com" },
+  # The names in the certificate are the addresses of these two.
+  { from = "acm/certificate/www.example.com", kind = "mentions", to = "cloudfront/distribution/www.example.com" },
+  # The function is inside a longer ARN, which ends in /invocations.
+  { from = "apigateway/rest-api/shop", kind = "invokes", to = "lambda/function/worker" },
+  { from = "apigateway/stage/prod", kind = "member_of", to = "apigateway/rest-api/shop" },
+  { from = "apigatewayv2/stage/prod", kind = "member_of", to = "apigatewayv2/api/orders-api" },
+  { from = "apigatewayv2/api/orders-api", kind = "invokes", to = "lambda/function/worker" },
+  { from = "apigatewayv2/domain-name/api.example.com", kind = "routes_to", to = "apigatewayv2/api/orders-api" },
+  { from = "apigatewayv2/vpc-link/inside", kind = "in_network", to = "ec2/subnet/public-a" },
+  { from = "apigatewayv2/vpc-link/inside", kind = "protected_by", to = "ec2/security-group/lb-sg" },
+  { from = "cloudfront/distribution/www.example.com", kind = "routes_to", to = "s3/bucket/website-cloudlore" },
+  { from = "cloudfront/distribution/www.example.com", kind = "routes_to", to = "elbv2/load-balancer/web" },
+  { from = "route53/hosted-zone/example.com.", kind = "routes_to", to = "elbv2/load-balancer/web" },
+  { from = "route53/hosted-zone/example.com.", kind = "routes_to", to = "cloudfront/distribution/www.example.com" },
+  # A CNAME record, whose value is hidden.
+  { from = "route53/hosted-zone/example.com.", kind = "mentions", to = "apigatewayv2/domain-name/api.example.com" },
+  { from = "route53/hosted-zone/inside.example.", kind = "attached_to", to = "ec2/vpc/main" },
+]
+
+secret = [
+  { marker = "CANARY-20-f4Wn7", rule = "hide", place = "E-mail address of an SNS subscription" },
+  { marker = "CANARY-21-k8Zr2", rule = "hide", place = "Web address of an SNS subscription" },
+  { marker = "CANARY-22-b6Xt3", rule = "hide", place = "Input of an EventBridge target" },
+  { marker = "CANARY-23-j9Lp5", rule = "never_request", place = "API key of an EventBridge connection. AWS keeps it in Secrets Manager." },
+  { marker = "CANARY-24-d2Vm8", rule = "hide", place = "Address of an EventBridge API destination" },
+  { marker = "CANARY-25-s7Hc4", rule = "hide", place = "Input template of an EventBridge target" },
+  { marker = "CANARY-26-y3Qk9", rule = "hide", place = "Header of an EventBridge target" },
+  { marker = "CANARY-27-g5Rd6", rule = "hide", place = "Step Functions definition" },
+  { marker = "CANARY-28-m1Tb7", rule = "never_request", place = "Input of a Step Functions run" },
+  { marker = "CANARY-29-w8Fs3", rule = "hide", place = "Fixed header of a REST API integration" },
+  { marker = "CANARY-30-c4Jv2", rule = "hide", place = "Request template of a REST API integration" },
+  { marker = "CANARY-31-n6Yg9", rule = "hide", place = "Stage variable of a REST API" },
+  { marker = "CANARY-32-r2Dk5", rule = "never_request", place = "API Gateway API key" },
+  { marker = "CANARY-33-h7Bn4", rule = "hide", place = "Fixed header of an HTTP API integration" },
+  { marker = "CANARY-34-z5Pw8", rule = "hide", place = "Stage variable of an HTTP API" },
+  { marker = "CANARY-35-l8Ck2", rule = "hide", place = "TXT record in Route 53" },
+  { marker = "CANARY-36-q9Mz1", rule = "hide", place = "Custom header of a CloudFront origin" },
+  { marker = "CANARY-37-t3Gx6", rule = "hide", place = "Comment of a CloudFront distribution" },
+  { marker = "CANARY38A7Q2M9XK", rule = "scan", place = "Route 53 zone tag" },
+  { marker = "CANARY39A7Q2M9XK", rule = "scan", place = "SNS topic tag" },
+]

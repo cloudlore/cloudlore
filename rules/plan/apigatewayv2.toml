@@ -1,0 +1,220 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+# HTTP and WebSocket APIs, and the custom domains of all APIs. REST APIs are in apigateway.toml.
+name = "apigatewayv2"
+signing_name = "apigateway"
+host = "apigateway.{region}.amazonaws.com"
+
+[protocol]
+format = "rest_json"
+
+[[list]]
+call = "GetApis"
+http = "GET /v2/apis"
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "api"
+items = "items"
+name = "apiId"
+title = "name"
+arn = "arn:aws:apigateway:{region}::/apis/{name}"
+refs = ["apiId", "apiEndpoint", "{name}.execute-api.{region}.amazonaws.com"]
+tags = "tags"
+
+[[list]]
+call = "GetStages"
+http = "GET /v2/apis/{ApiId}/stages"
+for_each = "api"
+parent_link = "member_of"
+bind = { ApiId = "apiId" }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "stage"
+items = "items"
+name = "stageName"
+arn = "arn:aws:apigateway:{region}::/apis/{ApiId}/stages/{name}"
+tags = "tags"
+
+# Also returns the domains of REST APIs, except private ones.
+[[list]]
+call = "GetDomainNames"
+http = "GET /v2/domainnames"
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "domain-name"
+items = "items"
+name = "domainName"
+arn = "arn:aws:apigateway:{region}::/domainnames/{name}"
+# A DNS record points to the second one.
+refs = ["domainName", "domainNameConfigurations.apiGatewayDomainName"]
+tags = "tags"
+
+[[list]]
+call = "GetVpcLinks"
+http = "GET /v2/vpclinks"
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "vpc-link"
+items = "items"
+name = "vpcLinkId"
+title = "name"
+arn = "arn:aws:apigateway:{region}::/vpclinks/{name}"
+refs = ["vpcLinkId"]
+tags = "tags"
+
+[[detail]]
+call = "GetIntegrations"
+list = "items"
+http = "GET /v2/apis/{ApiId}/integrations"
+type = "api"
+bind = { ApiId = "apiId" }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[detail]]
+call = "GetRoutes"
+list = "items"
+http = "GET /v2/apis/{ApiId}/routes"
+type = "api"
+bind = { ApiId = "apiId" }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[detail]]
+call = "GetAuthorizers"
+list = "items"
+http = "GET /v2/apis/{ApiId}/authorizers"
+type = "api"
+bind = { ApiId = "apiId" }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[detail]]
+call = "GetApiMappings"
+list = "items"
+http = "GET /v2/domainnames/{DomainName}/apimappings"
+type = "domain-name"
+bind = { DomainName = "domainName" }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[skip]]
+call = "GetApi"
+reason = "Adds nothing. GetApis already returns it."
+
+[[skip]]
+call = "GetApiMapping"
+reason = "Adds nothing. GetApiMappings already returns it."
+
+[[skip]]
+call = "GetAuthorizer"
+reason = "Adds nothing. GetAuthorizers already returns it."
+
+[[skip]]
+call = "GetDeployment"
+reason = "Not collected yet. Past deployments are not shown. Stages show the ID of theirs."
+
+[[skip]]
+call = "GetDeployments"
+reason = "Not collected yet. Past deployments are not shown. Stages show the ID of theirs."
+
+[[skip]]
+call = "GetDomainName"
+reason = "Adds nothing. GetDomainNames already returns it."
+
+[[skip]]
+call = "GetIntegration"
+reason = "Adds nothing. GetIntegrations already returns it."
+
+[[skip]]
+call = "GetIntegrationResponse"
+reason = "Not collected yet. How WebSocket APIs change answers is not shown. This can hold fixed values, so they must be hidden first."
+
+[[skip]]
+call = "GetIntegrationResponses"
+reason = "Not collected yet. How WebSocket APIs change answers is not shown. This can hold fixed values, so they must be hidden first."
+
+[[skip]]
+call = "GetModel"
+reason = "Not collected yet. The format of requests and answers is not shown."
+
+[[skip]]
+call = "GetModelTemplate"
+reason = "Returns an example made from a model, not configuration."
+
+[[skip]]
+call = "GetModels"
+reason = "Not collected yet. The format of requests and answers is not shown."
+
+[[skip]]
+call = "GetPortal"
+reason = "Not collected yet. Portals, which are websites that document APIs, are not shown. A portal with its own domain has a certificate."
+hides_use = ["acm/certificate"]
+
+[[skip]]
+call = "GetPortalProduct"
+reason = "Not collected yet. Portals, which are websites that document APIs, are not shown."
+
+[[skip]]
+call = "GetPortalProductSharingPolicy"
+reason = "Not collected yet. Portals, which are websites that document APIs, are not shown."
+
+[[skip]]
+call = "GetProductPage"
+reason = "Not collected yet. Portals, which are websites that document APIs, are not shown."
+
+[[skip]]
+call = "GetProductRestEndpointPage"
+reason = "Not collected yet. The pages of a portal are not shown. They describe REST APIs and their stages."
+hides_use = ["apigateway/rest-api", "apigateway/stage"]
+
+[[skip]]
+call = "GetRoute"
+reason = "Adds nothing. GetRoutes already returns it."
+
+[[skip]]
+call = "GetRouteResponse"
+reason = "Not collected yet. How WebSocket APIs change answers is not shown. This can hold fixed values, so they must be hidden first."
+
+[[skip]]
+call = "GetRouteResponses"
+reason = "Not collected yet. How WebSocket APIs change answers is not shown. This can hold fixed values, so they must be hidden first."
+
+[[skip]]
+call = "GetRoutingRule"
+reason = "Not collected yet. Rules that pick an API by header or path are not shown, so an API that only such a rule leads to can look unused. Domains show whether they use them, as routingMode."
+hides_use = ["apigateway/rest-api", "apigateway/stage", "apigatewayv2/api", "apigatewayv2/stage"]
+
+[[skip]]
+call = "GetStage"
+reason = "Adds nothing. GetStages already returns it."
+
+[[skip]]
+call = "GetTags"
+reason = "Adds nothing. The list calls already return the tags."
+
+[[skip]]
+call = "GetVpcLink"
+reason = "Adds nothing. GetVpcLinks already returns it."
+
+[[skip]]
+call = "ListPortalProducts"
+reason = "Not collected yet. Portals, which are websites that document APIs, are not shown."
+
+[[skip]]
+call = "ListPortals"
+reason = "Not collected yet. Portals, which are websites that document APIs, are not shown. A portal with its own domain has a certificate."
+hides_use = ["acm/certificate"]
+
+[[skip]]
+call = "ListProductPages"
+reason = "Not collected yet. Portals, which are websites that document APIs, are not shown."
+
+[[skip]]
+call = "ListProductRestEndpointPages"
+reason = "Not collected yet. The pages of a portal are not shown. They describe REST APIs and their stages."
+hides_use = ["apigateway/rest-api", "apigateway/stage"]
+
+[[skip]]
+call = "ListRoutingRules"
+reason = "Not collected yet. Rules that pick an API by header or path are not shown, so an API that only such a rule leads to can look unused. Domains show whether they use them, as routingMode."
+hides_use = ["apigateway/rest-api", "apigateway/stage", "apigatewayv2/api", "apigatewayv2/stage"]

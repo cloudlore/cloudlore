@@ -1,0 +1,414 @@
+[[link]]
+type = "stack"
+field = "DescribeStacks.RoleARN"
+kind = "assumes_role"
+
+# What the stack made. These types are identified by an ID, an ARN or an address.
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGateway::RestApi].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGateway::VpcLink].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGatewayV2::Api].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGatewayV2::VpcLink].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::CertificateManager::Certificate].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::CloudFormation::Stack].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::CloudFront::Distribution].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::EIP].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::Instance].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::InternetGateway].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::LaunchTemplate].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::NatGateway].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::NetworkAcl].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::NetworkInterface].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::RouteTable].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::SecurityGroup].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::Subnet].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::VPC].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::VPCEndpoint].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EC2::Volume].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ECS::Service].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ECS::TaskDefinition].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ElasticLoadBalancingV2::Listener].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ElasticLoadBalancingV2::ListenerRule].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ElasticLoadBalancingV2::LoadBalancer].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ElasticLoadBalancingV2::TargetGroup].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::IAM::ManagedPolicy].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::KMS::Key].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::KMS::ReplicaKey].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Route53::HostedZone].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::SNS::Topic].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::SQS::Queue].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::SecretsManager::Secret].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::StepFunctions::StateMachine].PhysicalResourceId"
+kind = "contains"
+
+# These are identified by their name. Other types only appear in config.json, also
+# AWS::ApiGateway::Account, whose ID says nothing about the account.
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::AutoScaling::AutoScalingGroup].PhysicalResourceId"
+kind = "contains"
+names = "autoscaling/group"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::AutoScaling::LaunchConfiguration].PhysicalResourceId"
+kind = "contains"
+names = "autoscaling/launch-configuration"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::DynamoDB::GlobalTable].PhysicalResourceId"
+kind = "contains"
+names = "dynamodb/table"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::DynamoDB::Table].PhysicalResourceId"
+kind = "contains"
+names = "dynamodb/table"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ECR::Repository].PhysicalResourceId"
+kind = "contains"
+names = "ecr/repository"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ECS::Cluster].PhysicalResourceId"
+kind = "contains"
+names = "ecs/cluster"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EKS::Cluster].PhysicalResourceId"
+kind = "contains"
+names = "eks/cluster"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ElastiCache::CacheCluster].PhysicalResourceId"
+kind = "contains"
+names = "elasticache/cluster"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ElastiCache::ReplicationGroup].PhysicalResourceId"
+kind = "contains"
+names = "elasticache/replication-group"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ElastiCache::ServerlessCache].PhysicalResourceId"
+kind = "contains"
+names = "elasticache/serverless-cache"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ElastiCache::SubnetGroup].PhysicalResourceId"
+kind = "contains"
+names = "elasticache/subnet-group"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::IAM::Group].PhysicalResourceId"
+kind = "contains"
+names = "iam/group"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::IAM::InstanceProfile].PhysicalResourceId"
+kind = "contains"
+names = "iam/instance-profile"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::IAM::Role].PhysicalResourceId"
+kind = "contains"
+names = "iam/role"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::IAM::User].PhysicalResourceId"
+kind = "contains"
+names = "iam/user"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Lambda::Function].PhysicalResourceId"
+kind = "contains"
+names = "lambda/function"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Logs::LogGroup].PhysicalResourceId"
+kind = "contains"
+names = "logs/log-group"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::RDS::DBCluster].PhysicalResourceId"
+kind = "contains"
+names = "rds/db-cluster"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::RDS::DBInstance].PhysicalResourceId"
+kind = "contains"
+names = "rds/db-instance"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::RDS::DBSubnetGroup].PhysicalResourceId"
+kind = "contains"
+names = "rds/subnet-group"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::S3::Bucket].PhysicalResourceId"
+kind = "contains"
+names = "s3/bucket"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::SSM::Parameter].PhysicalResourceId"
+kind = "contains"
+names = "ssm/parameter"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGateway::DomainName].PhysicalResourceId"
+kind = "contains"
+names = "apigatewayv2/domain-name"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGatewayV2::DomainName].PhysicalResourceId"
+kind = "contains"
+names = "apigatewayv2/domain-name"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Events::EventBus].PhysicalResourceId"
+kind = "contains"
+names = "events/event-bus"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Events::Connection].PhysicalResourceId"
+kind = "contains"
+names = "events/connection"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Events::ApiDestination].PhysicalResourceId"
+kind = "contains"
+names = "events/api-destination"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Logs::ResourcePolicy].PhysicalResourceId"
+kind = "contains"
+names = "logs/resource-policy"
+
+# Several APIs can have a stage with one name, and then this says nothing. AWS does not document the ID
+# of a pull through cache rule.
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGateway::Stage].PhysicalResourceId"
+kind = "contains"
+names = "apigateway/stage"
+if_found = true
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ApiGatewayV2::Stage].PhysicalResourceId"
+kind = "contains"
+names = "apigatewayv2/stage"
+if_found = true
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ECR::PullThroughCacheRule].PhysicalResourceId"
+kind = "contains"
+names = "ecr/pull-through-cache-rule"
+if_found = true
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::StepFunctions::Activity].PhysicalResourceId"
+kind = "contains"
+
+# AWS documents this as the ARN of the entry, with the ARN of a role as the example. An entry has that
+# role as its name here. The stack did not make the role, so it must not lead there.
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EKS::AccessEntry].PhysicalResourceId"
+kind = "contains"
+names = "eks/access-entry"
+if_found = true
+
+# The physical ID is only a part of the ARN. That of a node group is `cluster/name`, that of an add-on
+# `cluster|name`, and that of a rule its name, with the event bus in front unless it is the default one.
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EKS::Nodegroup].PhysicalResourceId"
+kind = "contains"
+arn = "arn:aws:eks:{region}:{account}:nodegroup/{}/*"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EKS::FargateProfile].PhysicalResourceId"
+kind = "contains"
+arn = "arn:aws:eks:{region}:{account}:fargateprofile/{}/*"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EKS::Addon].PhysicalResourceId"
+kind = "contains"
+arn = "arn:aws:eks:{region}:{account}:addon/{}/*"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EKS::PodIdentityAssociation].PhysicalResourceId"
+kind = "contains"
+arn = "arn:aws:eks:{region}:{account}:podidentityassociation/*/{}"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Events::Rule].PhysicalResourceId"
+kind = "contains"
+arn = "arn:aws:events:{region}:{account}:rule/{}"

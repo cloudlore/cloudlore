@@ -1,0 +1,11 @@
+note = "Checked against the Auto Scaling model on 2026-12-28. AWS marks nothing here as sensitive, so this list is ours."
+
+# A start script. It often holds passwords.
+[[hide]]
+type = "launch-configuration"
+field = "DescribeLaunchConfigurations.UserData"
+
+# Free text that is sent along with every message.
+[[hide]]
+type = "group"
+field = "DescribeLifecycleHooks.LifecycleHooks.NotificationMetadata"

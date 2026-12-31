@@ -1,0 +1,9 @@
+[[summary]]
+type = "parameter"
+fields = [
+    "DescribeParameters.Type",
+    "DescribeParameters.Description",
+    "DescribeParameters.Tier",
+    "DescribeParameters.DataType",
+    "DescribeParameters.Version",
+]

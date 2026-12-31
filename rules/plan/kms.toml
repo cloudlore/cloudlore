@@ -1,0 +1,115 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "kms"
+signing_name = "kms"
+host = "kms.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "TrentService"
+
+[[list]]
+call = "ListKeys"
+# Without this, keys that other accounts share with this one are silently left out.
+input = { ResourceOwners = ["SELF", "OTHER_ACCOUNTS_VIA_RAM"] }
+paging = { input = "Marker", output = "NextMarker", more = "Truncated" }
+
+[[list.find]]
+type = "key"
+items = "Keys"
+name = "KeyId"
+arn = "KeyArn"
+arn_like = "arn:aws:kms:{region}:{account}:key/{name}"
+refs = ["KeyId"]
+
+# Keys have no name of their own, so they are named after their alias. Aliases that AWS
+# reserved but does not use yet have no TargetKeyId.
+[[join]]
+call = "ListAliases"
+type = "key"
+items = "Aliases"
+key = "TargetKeyId"
+no_key = "AWS reserves aliases for keys that it only makes when a service first needs them."
+name = "AliasName"
+name_prefix = "alias/"
+refs = ["AliasName", "AliasArn"]
+paging = { input = "Marker", output = "NextMarker", more = "Truncated" }
+
+# AWS reserves aliases that start with aws/ for the keys it manages.
+[[no_detail]]
+type = "key"
+name_prefix = "aws/"
+reason = "Keys that AWS manages. Nobody can change their settings, so only their name and ID are kept."
+
+[[detail]]
+call = "DescribeKey"
+type = "key"
+bind = { KeyId = "KeyArn" }
+
+[[detail]]
+call = "GetKeyPolicy"
+type = "key"
+bind = { KeyId = "KeyArn" }
+json = ["Policy"]
+
+# A second policy, which AWS writes when someone shares the key through AWS RAM. KMS checks both.
+[[detail]]
+call = "GetKeyPolicy"
+save_as = "GetKeyPolicyOfRam"
+type = "key"
+bind = { KeyId = "KeyArn" }
+input = { PolicyName = "AWS_RAM" }
+json = ["Policy"]
+# The key is not shared. AWS does not document which error this gives. Any other one is a gap.
+not_set = ["NotFoundException"]
+
+[[detail]]
+call = "GetKeyRotationStatus"
+type = "key"
+bind = { KeyId = "KeyArn" }
+# Keys that cannot be rotated, such as asymmetric ones.
+not_set = ["UnsupportedOperationException"]
+
+[[detail]]
+call = "ListGrants"
+list = "Grants"
+type = "key"
+bind = { KeyId = "KeyArn" }
+paging = { input = "Marker", output = "NextMarker", more = "Truncated" }
+
+[[detail]]
+call = "ListResourceTags"
+list = "Tags"
+type = "key"
+bind = { KeyId = "KeyArn" }
+tags = "Tags"
+bulk_tags = "kms"
+paging = { input = "Marker", output = "NextMarker", more = "Truncated" }
+
+[[skip]]
+call = "DescribeCustomKeyStores"
+reason = "Not collected yet. Custom key stores are not shown."
+
+[[skip]]
+call = "GetKeyLastUsage"
+reason = "Not collected yet. When a key was last used is not shown."
+
+[[skip]]
+call = "GetParametersForImport"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetPublicKey"
+reason = "Not collected yet. Public keys are not shown."
+
+[[skip]]
+call = "ListKeyPolicies"
+reason = "Adds nothing. A key has at most two policies, default and AWS_RAM, and GetKeyPolicy reads both."
+
+[[skip]]
+call = "ListKeyRotations"
+reason = "Not collected yet. Past rotations of a key are not shown."
+
+[[skip]]
+call = "ListRetirableGrants"
+reason = "Adds nothing. ListGrants already returns every grant."

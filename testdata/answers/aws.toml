@@ -1,0 +1,100 @@
+# What the emulator makes by itself next to what the seed scripts create, like AWS does. Written by
+# hand from those scripts, and counted with scripts/aws.sh. Never generate it from cloudlore's output.
+# In real AWS some counts are higher. EKS, a serverless cache and a VPC link have network interfaces
+# too, and more services have a role and a key of their own.
+# A `*` stands for an ID or a random name.
+
+# `count` is how many there are, also of those with the same name.
+made = [
+  # Every account starts with a network that has a subnet in each of the 6 zones.
+  { id = "ec2/vpc/vpc-*", count = 1 },
+  { id = "ec2/subnet/subnet-*", count = 6 },
+  { id = "ec2/internet-gateway/igw-*", count = 1 },
+  # Each of the two networks gets one of these. The third route table is for private-a.
+  { id = "ec2/network-acl/acl-*", count = 2 },
+  { id = "ec2/security-group/default", count = 2 },
+  { id = "ec2/route-table/rtb-*", count = 3 },
+  # The server, both databases, one cache, and the load balancer in two subnets.
+  { id = "ec2/network-interface/eni-*", count = 6 },
+  # The disk of the server.
+  { id = "ec2/volume/vol-*", count = 1 },
+  { id = "rds/subnet-group/default", count = 1 },
+  # EKS makes these for the cluster and its node group, and lets in whoever made the cluster.
+  { id = "ec2/security-group/eks-cluster-sg-tools-*", count = 1 },
+  { id = "ec2/launch-template/eks-*", count = 1 },
+  { id = "autoscaling/group/eks-workers-*", count = 1 },
+  { id = "eks/access-entry/arn:aws:iam::000000000000:user/emulator", count = 1 },
+  # The login of the seed script.
+  { id = "iam/user/emulator", count = 1 },
+  { id = "iam/role/AWSServiceRoleFor*", count = 2 },
+  { id = "iam/policy/AWS*ServiceRolePolicy", count = 2 },
+  # The keys of AWS services.
+  { id = "kms/key/aws/*", count = 10 },
+  # EventBridge keeps the login of a connection there.
+  { id = "secretsmanager/secret/events!connection/chat/*", count = 1 },
+  # The seed makes the listener, but nobody gives it a name. It comes with one rule.
+  { id = "elbv2/listener/80", count = 1 },
+  { id = "elbv2/listener-rule/*", count = 1 },
+  # Settings of the whole account.
+  { id = "apigateway/account/account", count = 1 },
+  { id = "s3control/public-access-block/account", count = 1 },
+]
+
+# Links from or to these. `-` is something that is not in the copy. Mentions of such things are left
+# out here.
+made_link = [
+  { from = "ec2/subnet/subnet-*", kind = "in_network", to = "ec2/vpc/vpc-*" },
+  { from = "ec2/internet-gateway/igw-*", kind = "attached_to", to = "ec2/vpc/vpc-*" },
+  { from = "ec2/network-acl/acl-*", kind = "in_network", to = "ec2/vpc/vpc-*" },
+  { from = "ec2/network-acl/acl-*", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "ec2/network-acl/acl-*", kind = "attached_to", to = "ec2/subnet/subnet-*" },
+  { from = "ec2/network-acl/acl-*", kind = "attached_to", to = "ec2/subnet/public-a" },
+  { from = "ec2/network-acl/acl-*", kind = "attached_to", to = "ec2/subnet/public-b" },
+  { from = "ec2/network-acl/acl-*", kind = "attached_to", to = "ec2/subnet/private-a" },
+  { from = "ec2/security-group/default", kind = "in_network", to = "ec2/vpc/vpc-*" },
+  { from = "ec2/security-group/default", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "ec2/security-group/eks-cluster-sg-tools-*", kind = "in_network", to = "ec2/vpc/main" },
+  { from = "ec2/route-table/rtb-*", kind = "in_network", to = "ec2/vpc/vpc-*" },
+  { from = "ec2/route-table/rtb-*", kind = "in_network", to = "ec2/vpc/main" },
+  # The main route table of a network is for all subnets without one of their own.
+  { from = "ec2/route-table/rtb-*", kind = "attached_to", to = "ec2/vpc/vpc-*" },
+  { from = "ec2/route-table/rtb-*", kind = "attached_to", to = "ec2/vpc/main" },
+  { from = "ec2/route-table/rtb-*", kind = "attached_to", to = "ec2/subnet/private-a" },
+  { from = "ec2/route-table/rtb-*", kind = "routes_to", to = "ec2/internet-gateway/igw-*" },
+  { from = "ec2/route-table/rtb-*", kind = "routes_to", to = "ec2/internet-gateway/main" },
+  # The seed adds this one to the main route table, which only has the name that AWS gave it.
+  { from = "ec2/route-table/rtb-*", kind = "routes_to", to = "ec2/vpc-endpoint/s3-way" },
+  { from = "ec2/network-interface/eni-*", kind = "attached_to", to = "ec2/instance/bastion" },
+  { from = "ec2/network-interface/eni-*", kind = "in_network", to = "ec2/subnet/public-a" },
+  { from = "ec2/network-interface/eni-*", kind = "in_network", to = "ec2/subnet/public-b" },
+  { from = "ec2/network-interface/eni-*", kind = "protected_by", to = "ec2/security-group/web-sg" },
+  { from = "ec2/network-interface/eni-*", kind = "protected_by", to = "ec2/security-group/db-sg" },
+  { from = "ec2/network-interface/eni-*", kind = "protected_by", to = "ec2/security-group/open-db-sg" },
+  { from = "ec2/network-interface/eni-*", kind = "protected_by", to = "ec2/security-group/lb-sg" },
+  { from = "ec2/network-interface/eni-*", kind = "protected_by", to = "ec2/security-group/tools-sg" },
+  { from = "ec2/volume/vol-*", kind = "attached_to", to = "ec2/instance/bastion" },
+  { from = "elbv2/listener/80", kind = "attached_to", to = "elbv2/load-balancer/web" },
+  { from = "elbv2/listener/80", kind = "routes_to", to = "elbv2/target-group/web" },
+  { from = "elbv2/listener-rule/*", kind = "routes_to", to = "elbv2/target-group/web" },
+  { from = "eks/cluster/tools", kind = "protected_by", to = "ec2/security-group/eks-cluster-sg-tools-*" },
+  { from = "eks/node-group/workers", kind = "contains", to = "autoscaling/group/eks-workers-*" },
+  { from = "autoscaling/group/eks-workers-*", kind = "in_network", to = "ec2/subnet/public-a" },
+  { from = "autoscaling/group/eks-workers-*", kind = "runs", to = "ec2/launch-template/eks-*" },
+  { from = "eks/access-entry/*user/emulator", kind = "attached_to", to = "iam/user/emulator" },
+  { from = "eks/access-entry/*user/emulator", kind = "grants_access_to", to = "eks/cluster/tools" },
+  # Policies that AWS owns and that no role of this account has, and roles that it hides.
+  { from = "eks/access-entry/*", kind = "has_policy", to = "-" },
+  { from = "autoscaling/group/*", kind = "assumes_role", to = "-" },
+  { from = "ecs/service/*", kind = "assumes_role", to = "-" },
+  # Public images.
+  { from = "ecs/task-definition/*", kind = "runs", to = "-" },
+  # Access to `*`.
+  { from = "iam/policy/A*", kind = "grants_access_to", to = "-" },
+  { from = "iam/role/AWSServiceRoleFor*", kind = "has_policy", to = "iam/policy/AWS*ServiceRolePolicy" },
+  { from = "iam/user/emulator", kind = "has_policy", to = "iam/policy/AdministratorAccess" },
+  # These say who made them.
+  { from = "ec2/launch-template/*", kind = "mentions", to = "iam/user/emulator" },
+  { from = "ecs/service/*", kind = "mentions", to = "iam/user/emulator" },
+  { from = "ecs/task-definition/*", kind = "mentions", to = "iam/user/emulator" },
+  { from = "ssm/parameter/*", kind = "mentions", to = "iam/user/emulator" },
+]

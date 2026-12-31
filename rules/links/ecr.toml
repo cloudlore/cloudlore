@@ -1,0 +1,19 @@
+[[link]]
+type = "repository"
+field = "DescribeRepositories.encryptionConfiguration.kmsKey"
+kind = "encrypted_by"
+
+[[link]]
+type = "pull-through-cache-rule"
+field = "DescribePullThroughCacheRules.credentialArn"
+kind = "reads_from"
+
+[[link]]
+type = "pull-through-cache-rule"
+field = "DescribePullThroughCacheRules.customRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "pull-through-cache-rule"
+field = "DescribePullThroughCacheRules.upstreamRoleArn"
+kind = "assumes_role"

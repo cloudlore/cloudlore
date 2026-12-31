@@ -1,0 +1,138 @@
+[[link]]
+type = "user"
+field = "GetAccountAuthorizationDetails.AttachedManagedPolicies.PolicyArn"
+kind = "has_policy"
+
+[[link]]
+type = "group"
+field = "GetAccountAuthorizationDetails.AttachedManagedPolicies.PolicyArn"
+kind = "has_policy"
+
+[[link]]
+type = "role"
+field = "GetAccountAuthorizationDetails.AttachedManagedPolicies.PolicyArn"
+kind = "has_policy"
+
+[[link]]
+type = "user"
+field = "GetAccountAuthorizationDetails.UserPolicyList.PolicyDocument.Statement[Effect=Allow].Resource"
+kind = "grants_access_to"
+arns_only = true
+detail = ["Action", "NotAction", "Condition"]
+
+[[link]]
+type = "group"
+field = "GetAccountAuthorizationDetails.GroupPolicyList.PolicyDocument.Statement[Effect=Allow].Resource"
+kind = "grants_access_to"
+arns_only = true
+detail = ["Action", "NotAction", "Condition"]
+
+[[link]]
+type = "role"
+field = "GetAccountAuthorizationDetails.RolePolicyList.PolicyDocument.Statement[Effect=Allow].Resource"
+kind = "grants_access_to"
+arns_only = true
+detail = ["Action", "NotAction", "Condition"]
+
+[[link]]
+type = "policy"
+field = "GetAccountAuthorizationDetails.PolicyVersionList[IsDefaultVersion=true].Document.Statement[Effect=Allow].Resource"
+kind = "grants_access_to"
+arns_only = true
+detail = ["Action", "NotAction", "Condition"]
+
+[[link]]
+type = "instance-profile"
+field = "ListInstanceProfiles.Roles.Arn"
+kind = "assumes_role"
+
+[[link]]
+type = "user"
+field = "GetAccountAuthorizationDetails.UserPolicyList.PolicyDocument.Statement[Effect=Allow].NotResource"
+kind = "grants_access_to_all_except"
+arns_only = true
+detail = ["Action", "NotAction", "Condition", "NotResource"]
+
+[[link]]
+type = "group"
+field = "GetAccountAuthorizationDetails.GroupPolicyList.PolicyDocument.Statement[Effect=Allow].NotResource"
+kind = "grants_access_to_all_except"
+arns_only = true
+detail = ["Action", "NotAction", "Condition", "NotResource"]
+
+[[link]]
+type = "role"
+field = "GetAccountAuthorizationDetails.RolePolicyList.PolicyDocument.Statement[Effect=Allow].NotResource"
+kind = "grants_access_to_all_except"
+arns_only = true
+detail = ["Action", "NotAction", "Condition", "NotResource"]
+
+[[link]]
+type = "policy"
+field = "GetAccountAuthorizationDetails.PolicyVersionList[IsDefaultVersion=true].Document.Statement[Effect=Allow].NotResource"
+kind = "grants_access_to_all_except"
+arns_only = true
+detail = ["Action", "NotAction", "Condition", "NotResource"]
+
+[[link]]
+type = "user"
+field = "GetAccountAuthorizationDetails.GroupList"
+kind = "member_of"
+names = "group"
+
+# A deny wins over every allow, so the database says who has one.
+[[link]]
+type = "user"
+field = "GetAccountAuthorizationDetails.UserPolicyList.PolicyDocument.Statement[Effect=Deny].Resource"
+kind = "denies_access_to"
+arns_only = true
+detail = ["Action", "NotAction", "Condition"]
+
+[[link]]
+type = "group"
+field = "GetAccountAuthorizationDetails.GroupPolicyList.PolicyDocument.Statement[Effect=Deny].Resource"
+kind = "denies_access_to"
+arns_only = true
+detail = ["Action", "NotAction", "Condition"]
+
+[[link]]
+type = "role"
+field = "GetAccountAuthorizationDetails.RolePolicyList.PolicyDocument.Statement[Effect=Deny].Resource"
+kind = "denies_access_to"
+arns_only = true
+detail = ["Action", "NotAction", "Condition"]
+
+[[link]]
+type = "policy"
+field = "GetAccountAuthorizationDetails.PolicyVersionList[IsDefaultVersion=true].Document.Statement[Effect=Deny].Resource"
+kind = "denies_access_to"
+arns_only = true
+detail = ["Action", "NotAction", "Condition"]
+
+[[link]]
+type = "user"
+field = "GetAccountAuthorizationDetails.UserPolicyList.PolicyDocument.Statement[Effect=Deny].NotResource"
+kind = "denies_access_to_all_except"
+arns_only = true
+detail = ["Action", "NotAction", "Condition", "NotResource"]
+
+[[link]]
+type = "group"
+field = "GetAccountAuthorizationDetails.GroupPolicyList.PolicyDocument.Statement[Effect=Deny].NotResource"
+kind = "denies_access_to_all_except"
+arns_only = true
+detail = ["Action", "NotAction", "Condition", "NotResource"]
+
+[[link]]
+type = "role"
+field = "GetAccountAuthorizationDetails.RolePolicyList.PolicyDocument.Statement[Effect=Deny].NotResource"
+kind = "denies_access_to_all_except"
+arns_only = true
+detail = ["Action", "NotAction", "Condition", "NotResource"]
+
+[[link]]
+type = "policy"
+field = "GetAccountAuthorizationDetails.PolicyVersionList[IsDefaultVersion=true].Document.Statement[Effect=Deny].NotResource"
+kind = "denies_access_to_all_except"
+arns_only = true
+detail = ["Action", "NotAction", "Condition", "NotResource"]

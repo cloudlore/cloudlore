@@ -1,0 +1,9 @@
+note = "Checked against the Route 53 model on 2026-12-28. AWS marks no field as sensitive, but the field below can hold secrets. Comments and tags are free text and are scanned."
+
+# TXT records can hold a code that proves who owns the domain, or another secret, above all in
+# private zones. A rule cannot be limited to one type of record, so all values are hidden.
+# Alias records keep their target. Other addresses that belong to a collected resource are still
+# found as links.
+[[hide]]
+type = "hosted-zone"
+field = "ListResourceRecordSets.ResourceRecordSets.ResourceRecords.Value"

@@ -1,0 +1,33 @@
+[[summary]]
+type = "db-instance"
+fields = [
+    "DescribeDBInstances.PubliclyAccessible",
+    "DescribeDBInstances.Endpoint.Address",
+    "DescribeDBInstances.Endpoint.Port",
+    "DescribeDBInstances.Engine",
+    "DescribeDBInstances.EngineVersion",
+    "DescribeDBInstances.DBInstanceStatus",
+    "DescribeDBInstances.StorageEncrypted",
+    "DescribeDBInstances.DeletionProtection",
+]
+
+[[summary]]
+type = "db-cluster"
+fields = [
+    "DescribeDBClusters.PubliclyAccessible",
+    "DescribeDBClusters.Endpoint",
+    "DescribeDBClusters.Port",
+    "DescribeDBClusters.Engine",
+    "DescribeDBClusters.EngineVersion",
+    "DescribeDBClusters.Status",
+    "DescribeDBClusters.StorageEncrypted",
+    "DescribeDBClusters.DeletionProtection",
+]
+
+[[summary]]
+type = "subnet-group"
+fields = [
+    "DescribeDBSubnetGroups.VpcId",
+    "DescribeDBSubnetGroups.SubnetGroupStatus",
+    "DescribeDBSubnetGroups.SupportedNetworkTypes",
+]

@@ -1,0 +1,70 @@
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94.1"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+cloudlore-aws = { path = "crates/cloudlore-aws" }
+cloudlore-core = { path = "crates/cloudlore-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+toml = "1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+elided_lifetimes_in_paths = "warn"
+redundant_imports = "warn"
+unused_crate_dependencies = "warn"
+unused_qualifications = "warn"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "deny", priority = -1 }
+# These parts of it make the code longer, not better.
+assert_is_empty = "allow"
+assigning_clones = "allow"
+missing_errors_doc = "allow"
+must_use_candidate = "allow"
+similar_names = "allow"
+struct_field_names = "allow"
+struct_excessive_bools = "allow"
+# Nothing may stop the program by surprise.
+unwrap_used = "deny"
+expect_used = "deny"
+unwrap_in_result = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+# The order of a hash map is random, and two copies of the same account must not differ.
+iter_over_hash_type = "deny"
+# An exception needs a reason, and `#[expect]` if it is not for a whole file.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# Not in `pedantic`, which limits the length of a function.
+cognitive_complexity = "deny"
+redundant_clone = "deny"
+
+# The tests hide secrets in long texts. Without this, the patterns for that are 20 times slower.
+[profile.dev.package]
+regex.opt-level = 3
+regex-automata.opt-level = 3
+regex-syntax.opt-level = 3
+aho-corasick.opt-level = 3
+memchr.opt-level = 3
+
+# A number that does not fit stops the program, and never ends up in a copy.
+[profile.release]
+overflow-checks = true

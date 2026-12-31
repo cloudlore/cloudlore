@@ -1,0 +1,21 @@
+# Buckets, load balancers, APIs or any other web server.
+[[link]]
+type = "distribution"
+field = "ListDistributions.Origins.Items.Origin.DomainName"
+kind = "routes_to"
+
+[[link]]
+type = "distribution"
+field = "ListDistributions.ViewerCertificate.ACMCertificateArn"
+kind = "uses_certificate"
+
+# Functions that run on every request. The version at the end of the ARN is part of the function.
+[[link]]
+type = "distribution"
+field = "ListDistributions.DefaultCacheBehavior.LambdaFunctionAssociations.Items.LambdaFunctionAssociation.LambdaFunctionARN"
+kind = "invokes"
+
+[[link]]
+type = "distribution"
+field = "ListDistributions.CacheBehaviors.Items.CacheBehavior.LambdaFunctionAssociations.Items.LambdaFunctionAssociation.LambdaFunctionARN"
+kind = "invokes"

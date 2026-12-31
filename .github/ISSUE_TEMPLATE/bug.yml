@@ -1,0 +1,33 @@
+name: Something is wrong
+description: A wrong answer, a missing resource, or an error
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is public.** Take out account numbers, names, addresses and ARNs before you paste. For a security problem, use "Report a vulnerability" on the Security page.
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, what happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`cloudlore --version`"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System, and how you installed cloudlore
+      placeholder: macOS 26 on ARM, install.sh
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The error, or the lines of `cloudlore coverage` or `cloudlore sync --verbose` that matter
+      render: text

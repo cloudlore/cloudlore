@@ -1,0 +1,37 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "events:ListTargetsByRule"
+approved = true
+returns = "RISKIEST CALL. What each rule starts, and what it sends there. That can be any text, web headers or database commands, and can hold secrets. cloudlore reads them in memory to find links, then hides all of them before saving."
+
+[[call]]
+name = "events:ListApiDestinations"
+approved = true
+returns = "Web services that events are sent to. Their address can hold a token, so cloudlore hides it before saving. The login is not part of the answer."
+
+[[call]]
+name = "events:ListRules"
+approved = true
+returns = "The rules of an event bus: when they run and which events they match. Patterns and descriptions are free text, scanned before saving. No events."
+
+[[call]]
+name = "events:DescribeEventBus"
+approved = true
+returns = "The settings of an event bus: who may use it, its key and its dead-letter queue. The access policy is free text written by the user, scanned before saving."
+
+[[call]]
+name = "events:ListEventBuses"
+approved = true
+returns = "The names of all event buses, with their access policies. Free text, scanned before saving."
+
+[[call]]
+name = "events:ListConnections"
+approved = true
+returns = "The names of logins for web services, and whether they work. Not the logins themselves."
+
+[[call]]
+name = "events:ListTagsForResource"
+approved = true
+returns = "The tags of event buses and rules. Free text, scanned before saving."

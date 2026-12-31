@@ -1,0 +1,37 @@
+[[summary]]
+type = "api"
+fields = [
+    "GetApis.protocolType",
+    "GetApis.apiEndpoint",
+    "GetApis.disableExecuteApiEndpoint",
+    "GetRoutes.items.routeKey",
+    "GetRoutes.items.authorizationType",
+    "GetApis.corsConfiguration.allowOrigins",
+    "GetApis.description",
+]
+
+[[summary]]
+type = "stage"
+fields = [
+    "GetStages.autoDeploy",
+    "GetStages.accessLogSettings.destinationArn",
+    "GetStages.lastDeploymentStatusMessage",
+    "GetStages.lastUpdatedDate",
+]
+
+[[summary]]
+type = "domain-name"
+fields = [
+    "GetDomainNames.domainNameConfigurations.endpointType",
+    "GetDomainNames.domainNameConfigurations.domainNameStatus",
+    "GetDomainNames.domainNameConfigurations.securityPolicy",
+    "GetApiMappings.items.apiMappingKey",
+    "GetApiMappings.items.stage",
+    "GetDomainNames.mutualTlsAuthentication.truststoreUri",
+]
+
+[[summary]]
+type = "vpc-link"
+fields = [
+    "GetVpcLinks.vpcLinkStatus",
+]

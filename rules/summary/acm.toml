@@ -1,0 +1,11 @@
+[[summary]]
+type = "certificate"
+fields = [
+    "DescribeCertificate.Certificate.Status",
+    "DescribeCertificate.Certificate.NotAfter",
+    "DescribeCertificate.Certificate.SubjectAlternativeNames",
+    "DescribeCertificate.Certificate.RenewalEligibility",
+    "DescribeCertificate.Certificate.Type",
+    "DescribeCertificate.Certificate.DomainValidationOptions.ValidationMethod",
+    "DescribeCertificate.Certificate.KeyAlgorithm",
+]

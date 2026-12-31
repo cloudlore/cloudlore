@@ -1,0 +1,183 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "elasticache"
+signing_name = "elasticache"
+host = "elasticache.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_query"
+version = "2015-02-02"
+
+[protocol.lists]
+CacheClusters = "CacheCluster"
+CacheNodeIdsToReboot = "CacheNodeId"
+CacheNodeIdsToRemove = "CacheNodeId"
+CacheNodes = "CacheNode"
+CacheSecurityGroups = "CacheSecurityGroup"
+CacheSubnetGroups = "CacheSubnetGroup"
+Integrations = "Integration"
+LogDeliveryConfigurations = "LogDeliveryConfiguration"
+MemberClusters = "ClusterId"
+MemberClustersOutpostArns = "ReplicationGroupOutpostArn"
+NodeGroupMembers = "NodeGroupMember"
+NodeGroups = "NodeGroup"
+ReplicationGroups = "ReplicationGroup"
+SecurityGroupIds = "SecurityGroupId"
+SubnetIds = "SubnetId"
+Subnets = "Subnet"
+TagList = "Tag"
+
+[[list]]
+call = "DescribeReplicationGroups"
+input = { MaxRecords = 100 }
+paging = { input = "Marker", output = "Marker" }
+
+[[list.find]]
+type = "replication-group"
+items = "ReplicationGroups"
+name = "ReplicationGroupId"
+arn = "ARN"
+arn_like = "arn:aws:elasticache:{region}:{account}:replicationgroup:{name}"
+# The addresses of single nodes belong to the clusters below.
+refs = [
+    "ConfigurationEndpoint.Address",
+    "NodeGroups.PrimaryEndpoint.Address",
+    "NodeGroups.ReaderEndpoint.Address",
+]
+
+[[list]]
+call = "DescribeCacheClusters"
+# Without ShowCacheNodeInfo, the addresses of the nodes are missing.
+input = { ShowCacheNodeInfo = true, MaxRecords = 100 }
+paging = { input = "Marker", output = "Marker" }
+
+[[list.find]]
+type = "cluster"
+items = "CacheClusters"
+name = "CacheClusterId"
+arn = "ARN"
+arn_like = "arn:aws:elasticache:{region}:{account}:cluster:{name}"
+refs = ["ConfigurationEndpoint.Address", "CacheNodes.Endpoint.Address"]
+
+[[list]]
+call = "DescribeServerlessCaches"
+input = { MaxResults = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "serverless-cache"
+items = "ServerlessCaches"
+name = "ServerlessCacheName"
+arn = "ARN"
+arn_like = "arn:aws:elasticache:{region}:{account}:serverlesscache:{name}"
+refs = ["Endpoint.Address", "ReaderEndpoint.Address"]
+
+[[list]]
+call = "DescribeCacheSubnetGroups"
+input = { MaxRecords = 100 }
+paging = { input = "Marker", output = "Marker" }
+
+[[list.find]]
+type = "subnet-group"
+items = "CacheSubnetGroups"
+name = "CacheSubnetGroupName"
+arn = "ARN"
+arn_like = "arn:aws:elasticache:{region}:{account}:subnetgroup:{name}"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "replication-group"
+bind = { ResourceName = "ARN" }
+tags = "TagList"
+bulk_tags = "elasticache"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "cluster"
+bind = { ResourceName = "ARN" }
+tags = "TagList"
+bulk_tags = "elasticache"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "serverless-cache"
+bind = { ResourceName = "ARN" }
+tags = "TagList"
+bulk_tags = "elasticache"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "subnet-group"
+bind = { ResourceName = "ARN" }
+tags = "TagList"
+bulk_tags = "elasticache"
+
+[[skip]]
+call = "DescribeCacheEngineVersions"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeCacheParameterGroups"
+reason = "Not collected yet. Clusters show the name of their parameter group, not what is in it."
+
+[[skip]]
+call = "DescribeCacheParameters"
+reason = "Not collected yet. Clusters show the name of their parameter group, not what is in it."
+
+[[skip]]
+call = "DescribeCacheSecurityGroups"
+reason = "Not collected. These security groups only exist outside a VPC, which AWS no longer offers."
+
+[[skip]]
+call = "DescribeEngineDefaultParameters"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeEvents"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "DescribeGlobalReplicationGroups"
+reason = "Not collected yet. Replication groups show the name of their global datastore, not its members in other regions."
+hides_use = ["elasticache/replication-group"]
+
+[[skip]]
+call = "DescribeReservedCacheNodes"
+reason = "Not collected yet. Reserved nodes, which only change the price, are not shown."
+
+[[skip]]
+call = "DescribeReservedCacheNodesOfferings"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeServerlessCacheSnapshots"
+reason = "Not collected yet. Backups, and the KMS keys that encrypt them, are not shown."
+hides_use = ["kms/key"]
+about = ["elasticache/snapshot", "elasticache/serverlesssnapshot"]
+often = true
+
+[[skip]]
+call = "DescribeServiceUpdates"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeSnapshots"
+reason = "Not collected yet. Backups, and the KMS keys that encrypt them, are not shown."
+hides_use = ["kms/key"]
+about = ["elasticache/snapshot", "elasticache/serverlesssnapshot"]
+often = true
+
+[[skip]]
+call = "DescribeUpdateActions"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeUserGroups"
+reason = "Not collected yet. Caches show the ID of their user group, not the users in it or their rights."
+
+[[skip]]
+call = "DescribeUsers"
+reason = "Not collected yet. Caches show the ID of their user group, not the users in it or their rights."
+
+[[skip]]
+call = "ListAllowedNodeTypeModifications"
+reason = "Describes what AWS offers, not what is in the account."

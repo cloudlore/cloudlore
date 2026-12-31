@@ -1,0 +1,23 @@
+[[summary]]
+type = "group"
+fields = [
+    "DescribeAutoScalingGroups.MinSize",
+    "DescribeAutoScalingGroups.MaxSize",
+    "DescribeAutoScalingGroups.DesiredCapacity",
+    "DescribeAutoScalingGroups.AvailabilityZones",
+    "DescribeAutoScalingGroups.HealthCheckType",
+    "DescribeAutoScalingGroups.SuspendedProcesses.ProcessName",
+    "DescribePolicies.PolicyType",
+    "DescribeScheduledActions.Recurrence",
+]
+
+[[summary]]
+type = "launch-configuration"
+fields = [
+    "DescribeLaunchConfigurations.InstanceType",
+    "DescribeLaunchConfigurations.ImageId",
+    "DescribeLaunchConfigurations.AssociatePublicIpAddress",
+    "DescribeLaunchConfigurations.KeyName",
+    "DescribeLaunchConfigurations.MetadataOptions.HttpTokens",
+    "DescribeLaunchConfigurations.BlockDeviceMappings.Ebs.Encrypted",
+]

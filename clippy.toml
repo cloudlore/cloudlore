@@ -1,0 +1,20 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+
+# Names of products, not of code.
+doc-valid-idents = ["CloudFormation", "CloudFront", "EventBridge", ".."]
+
+# Only crates/cloudlore-aws/src/client.rs may talk to the network, and it allows this by name.
+# Logging in uses AWS's own aws-config crate.
+disallowed-methods = [
+  "reqwest::Client::builder",
+  "reqwest::Client::new",
+  "reqwest::ClientBuilder::new",
+  "reqwest::get",
+  "std::net::TcpStream::connect",
+  "std::net::TcpStream::connect_timeout",
+  "std::net::UdpSocket::bind",
+  "std::os::unix::net::UnixStream::connect",
+  "std::process::Command::new",
+]

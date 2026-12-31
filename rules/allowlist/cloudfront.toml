@@ -1,0 +1,14 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "cloudfront:ListDistributions"
+http = "GET /2020-05-31/distribution"
+approved = true
+returns = "RISKIEST CALL. Every distribution: its domains, the servers behind it, its certificate and cache rules. The headers it adds often hold a secret that the server checks. cloudlore hides their values and the comment before saving."
+
+[[call]]
+name = "cloudfront:ListTagsForResource"
+http = "GET /2020-05-31/tagging"
+approved = true
+returns = "The tags of a distribution. Free text, scanned before saving."

@@ -1,0 +1,37 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+
+[[call]]
+name = "lambda:ListFunctions"
+http = "GET /2015-03-31/functions"
+approved = true
+returns = "RISKIEST CALL. Every function's settings, including environment variables, which often hold passwords. cloudlore reads the values in memory to find links, then hides all of them before saving. No code."
+
+[[call]]
+name = "lambda:GetPolicy"
+http = "GET /2015-03-31/functions/{FunctionName}/policy"
+approved = true
+returns = "Who may invoke a function. Access policy written by the user."
+
+[[call]]
+name = "lambda:ListEventSourceMappings"
+http = "GET /2015-03-31/event-source-mappings"
+approved = true
+returns = "What triggers each function, such as a queue. No messages."
+
+[[call]]
+name = "lambda:ListFunctionUrlConfigs"
+http = "GET /2021-10-31/functions/{FunctionName}/urls"
+approved = true
+returns = "A function's public web address and whether it needs a login."
+
+[[call]]
+name = "lambda:ListFunctionEventInvokeConfigs"
+http = "GET /2019-09-25/functions/{FunctionName}/event-invoke-config/list"
+approved = true
+returns = "Where failed and successful runs are reported to."
+
+[[call]]
+name = "lambda:ListTags"
+http = "GET /2017-03-31/tags/{Resource}"
+approved = true
+returns = "A function's tags. Free text, scanned before saving."

@@ -1,0 +1,10 @@
+note = "Checked against the RDS model on 2026-12-28. AWS says it never returns the master password. It is hidden in case it ever does."
+
+# AWS marks these as sensitive.
+[[hide]]
+type = "db-instance"
+field = "DescribeDBInstances.PendingModifiedValues.MasterUserPassword"
+
+[[hide]]
+type = "db-cluster"
+field = "DescribeDBClusters.PendingModifiedValues.MasterUserPassword"

@@ -1,0 +1,137 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "ecr"
+signing_name = "ecr"
+host = "api.ecr.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "AmazonEC2ContainerRegistry_V20150921"
+
+[[list]]
+call = "DescribeRepositories"
+input = { maxResults = 1000 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "repository"
+items = "repositories"
+name = "repositoryName"
+arn = "repositoryArn"
+arn_like = "arn:aws:ecr:{region}:{account}:repository/{path}"
+refs = ["repositoryUri"]
+
+# Copies of images from other registries. The login for those is in Secrets Manager.
+[[list]]
+call = "DescribePullThroughCacheRules"
+input = { maxResults = 1000 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "pull-through-cache-rule"
+items = "pullThroughCacheRules"
+name = "ecrRepositoryPrefix"
+
+[[detail]]
+call = "GetRepositoryPolicy"
+type = "repository"
+bind = { repositoryName = "repositoryName" }
+json = ["policyText"]
+not_set = ["RepositoryPolicyNotFoundException"]
+
+[[detail]]
+call = "GetLifecyclePolicy"
+type = "repository"
+bind = { repositoryName = "repositoryName" }
+json = ["lifecyclePolicyText"]
+not_set = ["LifecyclePolicyNotFoundException"]
+
+[[detail]]
+call = "ListTagsForResource"
+type = "repository"
+bind = { resourceArn = "{arn}" }
+tags = "tags"
+bulk_tags = "ecr"
+
+[[skip]]
+call = "BatchGetImage"
+reason = "Never collected. It returns the manifests of images, which are stored data."
+
+[[skip]]
+call = "BatchGetRepositoryScanningConfiguration"
+reason = "Not collected yet. Which repositories are scanned continuously is not shown. DescribeRepositories says which are scanned on push."
+
+[[skip]]
+call = "DescribeImageReplicationStatus"
+reason = "Not collected. Images are not shown."
+
+[[skip]]
+call = "DescribeImageScanFindings"
+reason = "Not collected. Images are not shown."
+
+[[skip]]
+call = "DescribeImageSigningStatus"
+reason = "Not collected. Images are not shown."
+
+[[skip]]
+call = "DescribeImages"
+reason = "Not collected. Images are not shown."
+
+[[skip]]
+call = "DescribeRegistry"
+reason = "Not collected yet. Where a registry copies its images to is not shown."
+
+[[skip]]
+call = "DescribeReplicationBackfillResults"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeRepositoryCreationTemplates"
+reason = "Not collected yet. The defaults for repositories that ECR makes by itself are not shown. They can have a KMS key and a role."
+hides_use = ["kms/key", "iam/role"]
+
+[[skip]]
+call = "GetAccountSetting"
+reason = "Not collected yet. The registry-wide settings are not shown."
+
+[[skip]]
+call = "GetAuthorizationToken"
+reason = "Blocked. It returns a password for the registry."
+
+[[skip]]
+call = "GetDownloadUrlForLayer"
+reason = "Blocked. It returns a signed address of stored data."
+
+[[skip]]
+call = "GetLifecyclePolicyPreview"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "GetRegistryPolicy"
+reason = "Not collected yet. The policy of the whole registry is not shown. It can let other accounts copy images into it, and can name roles and users."
+hides_use = ["iam/role", "iam/user"]
+
+[[skip]]
+call = "GetRegistryScanningConfiguration"
+reason = "Not collected yet. Which repositories are scanned continuously is not shown. DescribeRepositories says which are scanned on push."
+
+[[skip]]
+call = "GetSigningConfiguration"
+reason = "Not collected yet. The registry-wide settings are not shown."
+
+[[skip]]
+call = "ListImageReferrers"
+reason = "Not collected. Images are not shown."
+
+[[skip]]
+call = "ListImages"
+reason = "Not collected. Images are not shown."
+
+[[skip]]
+call = "ListPullTimeUpdateExclusions"
+reason = "Not collected yet. Roles and users whose downloads do not count as use of an image are not shown."
+hides_use = ["iam/role", "iam/user"]
+
+[[skip]]
+call = "ListReplicationBackfills"
+reason = "Shows running or finished jobs, not configuration."

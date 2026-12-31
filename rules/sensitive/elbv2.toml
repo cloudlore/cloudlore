@@ -1,0 +1,44 @@
+note = "Checked against the Elastic Load Balancing model on 2026-12-28. AWS marks no field as sensitive, but the fields below can hold secrets."
+
+# The secret and the extra parameters of a login with another provider.
+[[hide]]
+type = "listener"
+field = "DescribeListeners.DefaultActions.AuthenticateOidcConfig.ClientSecret"
+
+[[hide]]
+type = "listener"
+field = "DescribeListeners.DefaultActions.AuthenticateOidcConfig.AuthenticationRequestExtraParams"
+
+[[hide]]
+type = "listener"
+field = "DescribeListeners.DefaultActions.AuthenticateCognitoConfig.AuthenticationRequestExtraParams"
+
+[[hide]]
+type = "listener-rule"
+field = "DescribeRules.Actions.AuthenticateOidcConfig.ClientSecret"
+
+[[hide]]
+type = "listener-rule"
+field = "DescribeRules.Actions.AuthenticateOidcConfig.AuthenticationRequestExtraParams"
+
+[[hide]]
+type = "listener-rule"
+field = "DescribeRules.Actions.AuthenticateCognitoConfig.AuthenticationRequestExtraParams"
+
+# Rules often compare a header or a parameter with a secret, for example to only let in CloudFront.
+# The names stay visible.
+[[hide]]
+type = "listener-rule"
+field = "DescribeRules.Conditions.HttpHeaderConfig.Values"
+
+[[hide]]
+type = "listener-rule"
+field = "DescribeRules.Conditions.HttpHeaderConfig.RegexValues"
+
+[[hide]]
+type = "listener-rule"
+field = "DescribeRules.Conditions.RegexValues"
+
+[[hide]]
+type = "listener-rule"
+field = "DescribeRules.Conditions.QueryStringConfig.Values.Value"

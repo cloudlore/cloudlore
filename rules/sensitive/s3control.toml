@@ -1,0 +1,2 @@
+note = "Checked on 2026-12-28. The only call returns four settings that are on or off. We have no model for this service."
+hide = []

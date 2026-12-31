@@ -1,0 +1,253 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+# REST APIs. HTTP and WebSocket APIs, and custom domains of all three, are in apigatewayv2.toml.
+name = "apigateway"
+signing_name = "apigateway"
+host = "apigateway.{region}.amazonaws.com"
+
+[protocol]
+format = "rest_json"
+
+# API Gateway escapes the policy twice, and cloudlore undoes both.
+[[list]]
+call = "GetRestApis"
+json = ["item.policy"]
+http = "GET /restapis"
+input = { limit = 500 }
+paging = { input = "position", output = "position" }
+
+[[list.find]]
+type = "rest-api"
+items = "item"
+name = "id"
+title = "name"
+arn = "arn:aws:apigateway:{region}::/restapis/{name}"
+refs = ["id", "{name}.execute-api.{region}.amazonaws.com"]
+tags = "tags"
+
+[[list]]
+call = "GetStages"
+http = "GET /restapis/{restApiId}/stages"
+for_each = "rest-api"
+parent_link = "member_of"
+bind = { restApiId = "id" }
+
+[[list.find]]
+type = "stage"
+items = "item"
+name = "stageName"
+arn = "arn:aws:apigateway:{region}::/restapis/{restApiId}/stages/{name}"
+tags = "tags"
+
+# Connections from REST APIs to network load balancers.
+[[list]]
+call = "GetVpcLinks"
+http = "GET /vpclinks"
+input = { limit = 500 }
+paging = { input = "position", output = "position" }
+
+[[list.find]]
+type = "vpc-link"
+items = "item"
+name = "id"
+title = "name"
+arn = "arn:aws:apigateway:{region}::/vpclinks/{name}"
+refs = ["id"]
+tags = "tags"
+
+# One for the whole account and region: the role that writes the logs.
+[[list]]
+call = "GetAccount"
+http = "GET /account"
+
+[[list.find]]
+type = "account"
+items = "."
+fixed_name = "account"
+
+# With "methods", this also returns every method and what it calls.
+[[detail]]
+call = "GetResources"
+list = "item"
+http = "GET /restapis/{restApiId}/resources"
+type = "rest-api"
+bind = { restApiId = "id" }
+input = { embed = ["methods"], limit = 500 }
+paging = { input = "position", output = "position" }
+
+[[detail]]
+call = "GetAuthorizers"
+list = "item"
+http = "GET /restapis/{restApiId}/authorizers"
+type = "rest-api"
+bind = { restApiId = "id" }
+input = { limit = 500 }
+paging = { input = "position", output = "position" }
+
+[[skip]]
+call = "GetApiKey"
+reason = "Blocked. It returns the value of API keys."
+
+[[skip]]
+call = "GetApiKeys"
+reason = "Blocked. It returns the value of API keys."
+
+[[skip]]
+call = "GetAuthorizer"
+reason = "Adds nothing. GetAuthorizers already returns it."
+
+[[skip]]
+call = "GetBasePathMapping"
+reason = "Adds nothing. apigatewayv2:GetApiMappings already returns which API is behind a domain."
+
+[[skip]]
+call = "GetBasePathMappings"
+reason = "Adds nothing. apigatewayv2:GetApiMappings already returns which API is behind a domain."
+
+[[skip]]
+call = "GetClientCertificate"
+reason = "Not collected yet. Certificates that API Gateway shows to the servers behind it are not shown. Stages show the ID of theirs."
+
+[[skip]]
+call = "GetClientCertificates"
+reason = "Not collected yet. Certificates that API Gateway shows to the servers behind it are not shown. Stages show the ID of theirs."
+
+[[skip]]
+call = "GetDeployment"
+reason = "Not collected yet. Past deployments are not shown. Stages show the ID of theirs."
+
+[[skip]]
+call = "GetDeployments"
+reason = "Not collected yet. Past deployments are not shown. Stages show the ID of theirs."
+
+[[skip]]
+call = "GetDocumentationPart"
+reason = "Not collected yet. Documentation written for an API is not shown."
+
+[[skip]]
+call = "GetDocumentationParts"
+reason = "Not collected yet. Documentation written for an API is not shown."
+
+[[skip]]
+call = "GetDocumentationVersion"
+reason = "Not collected yet. Documentation written for an API is not shown."
+
+[[skip]]
+call = "GetDocumentationVersions"
+reason = "Not collected yet. Documentation written for an API is not shown."
+
+[[skip]]
+call = "GetDomainName"
+reason = "Not collected yet. Private custom domains are not shown. They have a certificate, and their policy can name VPC endpoints. The other domains come from apigatewayv2:GetDomainNames."
+hides_use = ["acm/certificate", "ec2/vpc-endpoint"]
+
+[[skip]]
+call = "GetDomainNameAccessAssociations"
+reason = "Not collected yet. Which VPC endpoints may use a private custom domain is not shown."
+hides_use = ["ec2/vpc-endpoint"]
+
+[[skip]]
+call = "GetDomainNames"
+reason = "Not collected yet. Private custom domains are not shown. They have a certificate, and their policy can name VPC endpoints. The other domains come from apigatewayv2:GetDomainNames."
+hides_use = ["acm/certificate", "ec2/vpc-endpoint"]
+
+[[skip]]
+call = "GetExport"
+reason = "Blocked. It returns a whole API as one file, with fixed header values and templates that can hold secrets."
+
+[[skip]]
+call = "GetGatewayResponse"
+reason = "Not collected yet. Changed error answers are not shown. They can hold fixed header values, so they must be hidden first."
+
+[[skip]]
+call = "GetGatewayResponses"
+reason = "Not collected yet. Changed error answers are not shown. They can hold fixed header values, so they must be hidden first."
+
+[[skip]]
+call = "GetIntegration"
+reason = "Adds nothing. GetResources already returns it."
+
+[[skip]]
+call = "GetIntegrationResponse"
+reason = "Adds nothing. GetResources already returns it."
+
+[[skip]]
+call = "GetMethod"
+reason = "Adds nothing. GetResources already returns it."
+
+[[skip]]
+call = "GetMethodResponse"
+reason = "Adds nothing. GetResources already returns it."
+
+[[skip]]
+call = "GetModel"
+reason = "Not collected yet. The format of requests and answers is not shown."
+
+[[skip]]
+call = "GetModelTemplate"
+reason = "Returns an example made from a model, not configuration."
+
+[[skip]]
+call = "GetModels"
+reason = "Not collected yet. The format of requests and answers is not shown."
+
+[[skip]]
+call = "GetRequestValidator"
+reason = "Not collected yet. What is checked before a request is accepted is not shown. Methods show the ID of theirs."
+
+[[skip]]
+call = "GetRequestValidators"
+reason = "Not collected yet. What is checked before a request is accepted is not shown. Methods show the ID of theirs."
+
+[[skip]]
+call = "GetResource"
+reason = "Adds nothing. GetResources already returns it."
+
+[[skip]]
+call = "GetRestApi"
+reason = "Adds nothing. GetRestApis already returns it."
+
+[[skip]]
+call = "GetSdk"
+reason = "Blocked. It returns generated code of a whole API."
+
+[[skip]]
+call = "GetSdkType"
+reason = "Lists the programming languages that API Gateway can make code for, not configuration."
+
+[[skip]]
+call = "GetSdkTypes"
+reason = "Lists the programming languages that API Gateway can make code for, not configuration."
+
+[[skip]]
+call = "GetStage"
+reason = "Adds nothing. GetStages already returns it."
+
+[[skip]]
+call = "GetTags"
+reason = "Adds nothing. The list calls already return the tags."
+
+[[skip]]
+call = "GetUsage"
+reason = "Shows how much was used, not configuration."
+
+[[skip]]
+call = "GetUsagePlan"
+reason = "Not collected yet. Usage plans, which limit how often a customer may call an API, are not shown. They name APIs and stages."
+hides_use = ["apigateway/rest-api", "apigateway/stage"]
+
+[[skip]]
+call = "GetUsagePlanKey"
+reason = "Blocked. Returns the value of API keys."
+
+[[skip]]
+call = "GetUsagePlanKeys"
+reason = "Blocked. Returns the value of API keys."
+
+[[skip]]
+call = "GetUsagePlans"
+reason = "Not collected yet. Usage plans, which limit how often a customer may call an API, are not shown. They name APIs and stages."
+hides_use = ["apigateway/rest-api", "apigateway/stage"]
+
+[[skip]]
+call = "GetVpcLink"
+reason = "Adds nothing. GetVpcLinks already returns it."

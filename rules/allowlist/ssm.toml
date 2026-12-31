@@ -1,0 +1,12 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "ssm:DescribeParameters"
+approved = true
+returns = "RISKIEST CALL. The names, types, keys and descriptions of all parameters. Never a value. Descriptions are free text, scanned before saving. Names are kept as they are."
+
+[[call]]
+name = "ssm:ListTagsForResource"
+approved = true
+returns = "A parameter's tags. Free text, scanned before saving."

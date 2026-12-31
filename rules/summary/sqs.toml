@@ -1,0 +1,10 @@
+[[summary]]
+type = "queue"
+fields = [
+    "GetQueueAttributes.Attributes.RedrivePolicy.maxReceiveCount",
+    "GetQueueAttributes.Attributes.Policy.Statement[Effect=Allow].Principal",
+    "GetQueueAttributes.Attributes.SqsManagedSseEnabled",
+    "GetQueueAttributes.Attributes.FifoQueue",
+    "GetQueueAttributes.Attributes.VisibilityTimeout",
+    "GetQueueAttributes.Attributes.MessageRetentionPeriod",
+]

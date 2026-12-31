@@ -1,0 +1,10 @@
+[[summary]]
+type = "stack"
+fields = [
+    "DescribeStacks.StackStatus",
+    "DescribeStacks.Description",
+    "DescribeStacks.CreationTime",
+    "DescribeStacks.LastUpdatedTime",
+    "DescribeStacks.EnableTerminationProtection",
+    "DescribeStacks.DriftInformation.StackDriftStatus",
+]

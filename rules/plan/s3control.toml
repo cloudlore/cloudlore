@@ -1,0 +1,40 @@
+# Only used for one setting of the whole account. It is part of the question who can reach a bucket: a public
+# bucket policy has no effect while the account blocks public access.
+name = "s3control"
+signing_name = "s3"
+host = "{account}.s3-control.us-east-1.amazonaws.com"
+global = true
+account_header = "x-amz-account-id"
+
+[protocol]
+format = "rest_xml"
+
+[[list]]
+call = "GetPublicAccessBlock"
+http = "GET /v20180820/configuration/publicAccessBlock"
+not_set = ["NoSuchPublicAccessBlockConfiguration"]
+
+[[list.find]]
+type = "public-access-block"
+items = "."
+fixed_name = "account"
+
+[[skip]]
+call = "ListAccessPoints"
+reason = "Not collected yet. Access points are not shown. Each leads to a bucket, can be limited to one VPC, and has a policy of its own. So it can give public or cross-account access to a bucket whose own settings do not show it."
+hides_use = ["s3/bucket", "ec2/vpc", "iam/role", "iam/user"]
+about = ["s3/accesspoint"]
+often = true
+
+[[skip]]
+call = "ListMultiRegionAccessPoints"
+reason = "Not collected yet. Access points are not shown. Each leads to a bucket, can be limited to one VPC, and has a policy of its own. So it can give public or cross-account access to a bucket whose own settings do not show it."
+hides_use = ["s3/bucket", "ec2/vpc", "iam/role", "iam/user"]
+about = ["s3/accesspoint"]
+often = true
+
+[[skip]]
+call = "ListAccessGrantsInstances"
+reason = "Not collected yet. S3 Access Grants are not shown. They can give people and roles access to a bucket, and neither the bucket nor the role shows it."
+hides_use = ["s3/bucket", "iam/role", "iam/user"]
+about = ["s3/bucket"]

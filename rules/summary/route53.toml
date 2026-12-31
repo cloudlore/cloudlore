@@ -1,0 +1,9 @@
+[[summary]]
+type = "hosted-zone"
+fields = [
+    "ListHostedZones.Config.PrivateZone",
+    "ListHostedZones.ResourceRecordSetCount",
+    "ListResourceRecordSets.ResourceRecordSets.Name",
+    "ListHostedZones.Config.Comment",
+    "GetHostedZone.DelegationSet.NameServers",
+]

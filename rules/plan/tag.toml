@@ -1,0 +1,9 @@
+# Only used to read the tags of many resources at once, and to see which resources exist.
+name = "tag"
+signing_name = "tagging"
+host = "tagging.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "ResourceGroupsTaggingAPI_20170126"

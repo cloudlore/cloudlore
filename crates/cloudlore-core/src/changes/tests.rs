@@ -1,0 +1,330 @@
+//! Whole copies that are compared, with the notes about what cannot be.
+
+use std::collections::{HashMap, HashSet};
+
+use serde_json::json;
+
+use super::*;
+use crate::Status;
+
+const SQS: &str = "sqs/queue";
+
+fn raw(config: &Value, tags: &Value) -> RawResource {
+    let mut all = config.clone();
+    all["ListTags"] = json!({"Tags": tags});
+    let Value::Object(config) = all else {
+        panic!("an object")
+    };
+    RawResource {
+        account: "1".into(),
+        region: "us-east-1".into(),
+        service: "sqs".into(),
+        kind: "queue".into(),
+        name: "jobs".into(),
+        arn: Some("arn:aws:sqs:us-east-1:1:jobs".into()),
+        unique_id: None,
+        config,
+        tags_path: Some("ListTags.Tags".into()),
+        links: Vec::new(),
+        summary: Vec::new(),
+    }
+}
+
+/// A copy whose calls all worked, except for `denied`.
+fn copy(resources: Vec<RawResource>, denied: &[&str]) -> Snapshot {
+    let row = |call: &str| crate::CoverageRow {
+        service: "sqs".into(),
+        region: "us-east-1".into(),
+        call: call.into(),
+        reach: crate::Reach::One,
+        parent: None,
+        status: if denied.contains(&call) {
+            Status::Denied
+        } else {
+            Status::Ok
+        },
+        reason: "".into(),
+        count: 1,
+    };
+    Snapshot {
+        resources: Hider::new(Vec::new()).unwrap().resources(resources),
+        coverage: ["List", "Get", "ListTags", "ListAliases"].map(row).into(),
+        meta: BTreeMap::from([("account".to_owned(), "1".to_owned())]),
+        changes: None,
+    }
+}
+
+fn rules() -> FieldRules {
+    let find = ("sqs".to_owned(), "List".to_owned());
+    let kind = KindRules {
+        found_by: BTreeSet::from([find]),
+        name_calls: BTreeSet::from(["ListAliases".to_owned()]),
+        tag_calls: BTreeSet::from(["ListTags".to_owned()]),
+        ..KindRules::default()
+    };
+    FieldRules {
+        kinds: HashMap::from([(SQS.to_owned(), kind)]),
+        live: HashMap::from([("sqs".to_owned(), HashSet::from(["count".to_owned()]))]),
+        ..FieldRules::default()
+    }
+}
+
+/// The changes as lines, and the notes.
+fn compare(before: &Snapshot, now: &Snapshot, rules: &FieldRules, sql: &str) -> Vec<String> {
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let name = format!("cloudlore-changes-{}-{number}", std::process::id());
+    let home = std::env::temp_dir().join(name);
+    let out = home.join("out");
+    before.write(&crate::Output::open(&out).unwrap()).unwrap();
+    let db = Connection::open(out.join(DATABASE)).unwrap();
+    db.execute_batch(sql).unwrap();
+    drop(db);
+    let hider = Hider::new(Vec::new()).unwrap();
+    let changes = Changes::since(&out, now, &hider, rules).unwrap().unwrap();
+    std::fs::remove_dir_all(home).unwrap();
+    let show = |value: Option<String>| value.unwrap_or_else(|| "nothing".to_owned());
+    let rows = changes.rows.into_iter().map(|row| {
+        if let Some(field) = row.field {
+            format!("{field}: {} -> {}", show(row.before), show(row.after))
+        } else {
+            assert_eq!((row.before, row.after), (None, None));
+            format!("{} {}", row.what.text(), row.id)
+        }
+    });
+    rows.chain(changes.notes).collect()
+}
+
+#[test]
+fn the_rest_of_a_tag_is_compared_also_if_a_tag_changed() {
+    let tag = |name: &str, value: &str, at_launch: bool| json!({"Key": name, "Value": value, "PropagateAtLaunch": at_launch});
+    let group = |tags: Value| {
+        let mut raw = raw(&json!({"Get": {"Tags": tags}}), &json!([]));
+        raw.tags_path = Some("Get.Tags".into());
+        copy(vec![raw], &[])
+    };
+    let before = group(json!([
+        tag("team", "a", true),
+        tag("env", "x", true),
+        tag("old", "x", true)
+    ]));
+    let now = group(json!([
+        tag("env", "y", true),
+        tag("team", "a", false),
+        tag("new", "x", true)
+    ]));
+    assert_eq!(
+        compare(&before, &now, &rules(), ""),
+        [
+            "tags.env: x -> y",
+            "tags.new: nothing -> x",
+            "tags.old: x -> nothing",
+            "Get.Tags[team].PropagateAtLaunch: true -> false",
+        ]
+    );
+}
+
+#[test]
+fn a_name_is_only_compared_if_its_call_worked_both_times() {
+    let named = |name: &str, denied: &[&str]| {
+        let mut raw = raw(&json!({"Get": {}}), &json!([]));
+        raw.name = name.into();
+        copy(vec![raw], denied)
+    };
+    let gap = |name: &str| {
+        format!(
+            "Settings not compared, because a call did not work in one of the copies: 1. name of \
+             sqs/queue/{name}."
+        )
+    };
+    for (before, now, wanted) in [
+        (named("id", &["ListAliases"]), named("app", &[]), gap("app")),
+        (named("app", &[]), named("id", &["ListAliases"]), gap("id")),
+        (
+            named("app", &[]),
+            named("web", &[]),
+            "name: app -> web".to_owned(),
+        ),
+    ] {
+        assert_eq!(compare(&before, &now, &rules(), ""), [wanted]);
+    }
+}
+
+/// The copy before went through the rules for secrets twice.
+#[test]
+fn what_a_second_look_hides_is_no_change() {
+    let hider = Hider::new(Vec::new()).unwrap();
+    let odd = r#"pass:"{">"#;
+    let once = hider.text(odd);
+    assert_ne!(hider.text(once.as_str()).as_str(), once.as_str());
+    let text = json!({"Get": {"Note": odd, "Size": 1}});
+    let mut other = text.clone();
+    other["Get"]["Size"] = 2.into();
+    let tags = json!([{"Key": "note", "Value": odd}]);
+    let before = copy(vec![raw(&text, &tags)], &[]);
+    let now = copy(vec![raw(&other, &tags)], &[]);
+    let lines = compare(&before, &now, &rules(), "");
+    assert_eq!(lines, ["Get.Size: 1 -> 2"]);
+    let sql = "UPDATE resources SET config = replace(config, '\"Size\":1', '\"Size\":2')";
+    assert!(compare(&before, &now, &rules(), sql).is_empty());
+}
+
+/// The hiding rules of this version do not know the older name of the type.
+#[test]
+fn values_of_a_type_with_another_name_are_not_shown() {
+    let before = copy(
+        vec![raw(&json!({"Get": {"Note": "hunter2"}}), &json!([]))],
+        &[],
+    );
+    let now = copy(vec![raw(&json!({"Get": {"Note": "b"}}), &json!([]))], &[]);
+    let sql = "UPDATE resources SET type = 'old-queue'";
+    let lines = compare(&before, &now, &rules(), sql);
+    assert_eq!(
+        lines,
+        [
+            "Not compared, because another version of cloudlore had another name for their type: \
+          sqs/queue/jobs."
+        ]
+    );
+}
+
+/// Also if the resource is gone or new, or if it is compared with another one: an earlier version,
+/// or the same one with an ARN that was only a guess.
+#[test]
+fn no_way_to_compare_shows_values_of_a_type_with_another_name() {
+    let one = |name: &str, arn: &str, note: &str| {
+        let tags = json!([{"Key": "note", "Value": note}]);
+        let mut raw = raw(&json!({"Get": {"Note": note}}), &tags);
+        raw.name = name.into();
+        raw.arn = Some(format!("arn:aws:sqs:us-east-1:1:{arn}"));
+        raw
+    };
+    let before = copy(
+        vec![
+            one("stays", "stays", "hunter2"),
+            one("gone", "gone", "hunter2"),
+            one("guess", "x/guess", "hunter2"),
+            one("app:1", "app:1", "hunter2"),
+        ],
+        &["ListAliases"],
+    );
+    let now = copy(
+        vec![
+            one("stays", "stays", "b"),
+            one("new", "new", "b"),
+            one("guess", "guess", "b"),
+            one("app:2", "app:2", "b"),
+        ],
+        &[],
+    );
+    let sql = "UPDATE resources SET type = 'old-queue'";
+    let mut rules = rules();
+    let arn_calls = BTreeSet::from(["ListAliases".to_owned()]);
+    rules.kinds.get_mut(SQS).unwrap().arn_calls = arn_calls;
+    let old_kind = rules.kinds[SQS].clone();
+    let shows = |line: &&String| line.contains("hunter2");
+    // With the same name, two are compared each time: the one that stays, and the version or the
+    // one with a guessed ARN.
+    for versions in [vec![SQS], vec![]] {
+        rules.versions = versions.iter().map(|kind| (*kind).to_owned()).collect();
+        let lines = compare(&before, &now, &rules, "");
+        let notes = lines.iter().filter(|line| line.starts_with("Get.Note"));
+        assert_eq!(notes.filter(shows).count(), 2, "{lines:?}");
+    }
+    // Whatever this version still knows about the older name.
+    for knows_kind in [false, true] {
+        for versions in [vec![], vec![SQS], vec![SQS, "sqs/old-queue"]] {
+            rules.kinds.remove("sqs/old-queue");
+            if knows_kind {
+                rules.kinds.insert("sqs/old-queue".into(), old_kind.clone());
+            }
+            rules.versions = versions.iter().map(|kind| (*kind).to_owned()).collect();
+            let lines = compare(&before, &now, &rules, sql);
+            assert_eq!(lines.iter().find(shows), None, "{lines:?}");
+            let is_named =
+                |line: &String| line.contains("another name") && line.contains("sqs/queue/stays");
+            assert!(lines.iter().any(is_named), "{lines:?}");
+        }
+    }
+}
+
+#[test]
+fn what_changes_by_itself_is_named_in_a_note() {
+    let before = copy(
+        vec![raw(
+            &json!({"Get": {"Count": 1, "L": [{"Count": 1}, {"Count": 5}]}}),
+            &json!([]),
+        )],
+        &[],
+    );
+    let now = copy(
+        vec![raw(
+            &json!({"Get": {"Count": 2, "L": [{"Count": 1}, {"Count": 6}]}}),
+            &json!([]),
+        )],
+        &[],
+    );
+    assert_eq!(
+        compare(&before, &now, &rules(), ""),
+        ["Counters and times that change by themselves, left out: 2. Count of sqs/queue/jobs."]
+    );
+}
+
+#[test]
+fn a_family_without_any_version_left_is_gone() {
+    let mut rules = rules();
+    rules.versions = HashSet::from([SQS.to_owned()]);
+    let version = |family: &str, number: u32| {
+        let mut raw = raw(&json!({"Get": {}}), &json!([]));
+        raw.name = format!("{family}:{number}");
+        raw.arn = Some(format!("arn:aws:sqs:us-east-1:1:{family}:{number}"));
+        raw
+    };
+    let before = copy(
+        vec![
+            version("app", 3),
+            version("app", 5),
+            version("web", 1),
+            version("web", 2),
+        ],
+        &[],
+    );
+    assert_eq!(
+        compare(&before, &copy(vec![version("web", 2)], &[]), &rules, ""),
+        [
+            "gone arn:aws:sqs:us-east-1:1:app:3",
+            "gone arn:aws:sqs:us-east-1:1:app:5",
+            "Not in the copy any more, but maybe still in AWS, because these are only read \
+             while something uses them: sqs/queue/web:1.",
+            "Gone, because every version of these was retired or deleted: sqs/queue/app:3, \
+             sqs/queue/app:5.",
+        ]
+    );
+    // Nobody knows if the call that lists them did not work.
+    let lines = compare(&before, &copy(vec![], &["List"]), &rules, "");
+    assert!(
+        lines.iter().all(|line| line.starts_with("maybe gone")),
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn a_copy_with_damaged_settings_is_not_compared() {
+    let before = copy(vec![raw(&json!({"Get": {}}), &json!([]))], &[]);
+    for (field, text) in [("config", "{"), ("config", "[]"), ("tags", "1")] {
+        let lines = std::panic::catch_unwind(|| {
+            compare(
+                &before,
+                &before,
+                &rules(),
+                &format!("UPDATE resources SET {field} = '{text}'"),
+            )
+        });
+        assert!(lines.is_err(), "{field} {text}");
+    }
+    let unknown = Changes::unknown().summary();
+    assert_eq!(
+        unknown.as_deref(),
+        Some("not compared, because it could not be read")
+    );
+}

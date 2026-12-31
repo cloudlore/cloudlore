@@ -1,0 +1,23 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "rds:DescribeDBInstances"
+approved = true
+returns = "Every database and its settings: address, network, encryption, tags and the name of the main user. No data. AWS says it never returns the password, and cloudlore hides that field anyway."
+
+[[call]]
+name = "rds:DescribeDBClusters"
+approved = true
+returns = "The same for database clusters, including those that other accounts share with this one."
+
+[[call]]
+name = "rds:DescribeDBSubnetGroups"
+approved = true
+returns = "Which subnets databases can be placed in."
+
+# The owner approved this call by name on 2026-12-28.
+[[call]]
+name = "rds:ListTagsForResource"
+approved = true
+returns = "The tags of one database subnet group. Free text, scanned before saving."

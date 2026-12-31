@@ -1,0 +1,129 @@
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.VpcSecurityGroups.VpcSecurityGroupId"
+kind = "protected_by"
+
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.KmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.PerformanceInsightsKMSKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.ActivityStreamKmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.MasterUserSecret.KmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.MonitoringRoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.AssociatedRoles.RoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.DBSubnetGroup.DBSubnetGroupName"
+kind = "in_network"
+names = "subnet-group"
+
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.DBClusterIdentifier"
+kind = "member_of"
+names = "db-cluster"
+
+# A copy of another database. A source in another region is an ARN, and stays one.
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.ReadReplicaSourceDBInstanceIdentifier"
+kind = "reads_from"
+names = "db-instance"
+
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.ReadReplicaSourceDBClusterIdentifier"
+kind = "reads_from"
+names = "db-cluster"
+
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.DomainMemberships.IAMRoleName"
+kind = "assumes_role"
+names = "iam/role"
+
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.CustomIamInstanceProfile"
+kind = "assumes_role"
+names = "iam/instance-profile"
+
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.VpcSecurityGroups.VpcSecurityGroupId"
+kind = "protected_by"
+
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.KmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.PerformanceInsightsKMSKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.ActivityStreamKmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.MasterUserSecret.KmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.MonitoringRoleArn"
+kind = "assumes_role"
+
+# See the comment on lists in the plan.
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.AssociatedRoles.DBClusterRole.RoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.DBSubnetGroup"
+kind = "in_network"
+names = "subnet-group"
+
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.ReplicationSourceIdentifier"
+kind = "reads_from"
+
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.DomainMemberships.IAMRoleName"
+kind = "assumes_role"
+names = "iam/role"
+
+[[link]]
+type = "subnet-group"
+field = "DescribeDBSubnetGroups.Subnets.SubnetIdentifier"
+kind = "in_network"

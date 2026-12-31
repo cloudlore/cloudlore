@@ -1,0 +1,287 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "s3"
+signing_name = "s3"
+host = "s3.{region}.amazonaws.com"
+
+[protocol]
+format = "rest_xml"
+lists = { Buckets = "Bucket", AccessControlList = "Grant", TargetGrants = "Grant", TagSet = "Tag", RoutingRules = "RoutingRule" }
+# `Tag` and `Prefix` are lists in some rules and single values in others. Here they are always
+# lists.
+repeated = [
+    "Rule",
+    "EncryptionType",
+    "TopicConfiguration",
+    "QueueConfiguration",
+    "CloudFunctionConfiguration",
+    "Event",
+    "FilterRule",
+    "Transition",
+    "NoncurrentVersionTransition",
+    "Tag",
+    "Prefix",
+]
+
+[[list]]
+call = "ListBuckets"
+other_fields = ["Owner", "Prefix"]
+http = "GET /"
+# S3 only says which region a bucket is in if the request has at least one input.
+input = { max-buckets = 1000 }
+paging = { input = "continuation-token", output = "ContinuationToken" }
+
+[[list.find]]
+type = "bucket"
+items = "Buckets"
+name = "Name"
+arn = "arn:aws:s3:::{name}"
+region = "BucketRegion"
+has_parts = true
+# CloudFront and websites name a bucket by its address.
+refs = [
+    "{name}.s3.amazonaws.com",
+    "{name}.s3.{region}.amazonaws.com",
+    "{name}.s3-{region}.amazonaws.com",
+    "{name}.s3.dualstack.{region}.amazonaws.com",
+    "{name}.s3-accelerate.amazonaws.com",
+    "{name}.s3-accelerate.dualstack.amazonaws.com",
+    "{name}.s3-website-{region}.amazonaws.com",
+    "{name}.s3-website.{region}.amazonaws.com",
+]
+
+[[detail]]
+call = "GetBucketPolicy"
+http = "GET /{Bucket}?policy"
+type = "bucket"
+bind = { Bucket = "Name" }
+json_body = "Policy"
+not_set = ["NoSuchBucketPolicy"]
+
+[[detail]]
+call = "GetPublicAccessBlock"
+http = "GET /{Bucket}?publicAccessBlock"
+type = "bucket"
+bind = { Bucket = "Name" }
+not_set = ["NoSuchPublicAccessBlockConfiguration"]
+
+[[detail]]
+call = "GetBucketAcl"
+http = "GET /{Bucket}?acl"
+type = "bucket"
+bind = { Bucket = "Name" }
+
+[[detail]]
+call = "GetBucketOwnershipControls"
+http = "GET /{Bucket}?ownershipControls"
+type = "bucket"
+bind = { Bucket = "Name" }
+not_set = ["OwnershipControlsNotFoundError"]
+
+[[detail]]
+call = "GetBucketEncryption"
+http = "GET /{Bucket}?encryption"
+type = "bucket"
+bind = { Bucket = "Name" }
+not_set = ["ServerSideEncryptionConfigurationNotFoundError"]
+
+[[detail]]
+call = "GetBucketTagging"
+http = "GET /{Bucket}?tagging"
+type = "bucket"
+bind = { Bucket = "Name" }
+tags = "TagSet"
+not_set = ["NoSuchTagSet"]
+
+[[detail]]
+call = "GetBucketVersioning"
+http = "GET /{Bucket}?versioning"
+type = "bucket"
+bind = { Bucket = "Name" }
+
+[[detail]]
+call = "GetBucketLogging"
+http = "GET /{Bucket}?logging"
+type = "bucket"
+bind = { Bucket = "Name" }
+
+[[detail]]
+call = "GetBucketNotificationConfiguration"
+http = "GET /{Bucket}?notification"
+type = "bucket"
+bind = { Bucket = "Name" }
+
+[[detail]]
+call = "GetBucketReplication"
+http = "GET /{Bucket}?replication"
+type = "bucket"
+bind = { Bucket = "Name" }
+not_set = ["ReplicationConfigurationNotFoundError"]
+
+[[detail]]
+call = "GetBucketWebsite"
+http = "GET /{Bucket}?website"
+type = "bucket"
+bind = { Bucket = "Name" }
+not_set = ["NoSuchWebsiteConfiguration"]
+
+[[detail]]
+call = "GetBucketLifecycleConfiguration"
+http = "GET /{Bucket}?lifecycle"
+type = "bucket"
+bind = { Bucket = "Name" }
+not_set = ["NoSuchLifecycleConfiguration"]
+
+[[limit]]
+call = "ListBuckets"
+reason = "The KMS keys of the objects in a bucket are not read. An object keeps the key that it was written with, also after the bucket gets another one."
+hides_use = ["kms/key"]
+about = ["s3/bucket"]
+
+[[limit]]
+call = "GetBucketLifecycleConfiguration"
+reason = "Whether objects smaller than 128 KB move to other storage classes is not shown. S3 only says it in a header."
+
+[[skip]]
+call = "GetBucketAbac"
+reason = "Not collected yet. Whether tags on the bucket control access to it is not shown."
+
+[[skip]]
+call = "GetBucketAccelerateConfiguration"
+reason = "Not collected yet. Whether the faster upload addresses are on is not shown."
+
+[[skip]]
+call = "GetBucketAnalyticsConfiguration"
+reason = "Not collected yet. Storage analysis, and the bucket its reports are written to, is not shown."
+hides_use = ["s3/bucket"]
+
+[[skip]]
+call = "GetBucketCors"
+reason = "Not collected yet. Which websites may read the bucket from a browser is not shown."
+
+[[skip]]
+call = "GetBucketDefaultStorageClass"
+reason = "Not collected yet. The default storage class is not shown."
+
+[[skip]]
+call = "GetBucketIntelligentTieringConfiguration"
+reason = "Not collected yet. Intelligent-Tiering settings are not shown."
+
+[[skip]]
+call = "GetBucketInventoryConfiguration"
+reason = "Not collected yet. Inventory reports are not shown, nor the bucket they are written to and the KMS key that encrypts them."
+hides_use = ["s3/bucket", "kms/key"]
+about = ["s3/bucket"]
+
+[[skip]]
+call = "GetBucketLocation"
+reason = "Adds nothing. ListBuckets already returns the region."
+
+[[skip]]
+call = "GetBucketMetadataConfiguration"
+reason = "Not collected yet. The tables that S3 keeps about the bucket's objects are not shown. They can have a role."
+hides_use = ["iam/role"]
+about = ["s3/bucket"]
+
+[[skip]]
+call = "GetBucketMetadataTableConfiguration"
+reason = "Not collected yet. This is the old version of GetBucketMetadataConfiguration, which is not collected either."
+
+[[skip]]
+call = "GetBucketMetricsConfiguration"
+reason = "Not collected yet. Which request metrics are recorded is not shown."
+
+[[skip]]
+call = "GetBucketPolicyStatus"
+reason = "Not collected yet. It would add AWS's own verdict on whether the bucket policy makes the bucket public. The policy itself is shown."
+
+[[skip]]
+call = "GetBucketRequestPayment"
+reason = "Not collected yet. Whether requesters pay for downloads is not shown."
+
+[[skip]]
+call = "GetObject"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetObjectAcl"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetObjectAnnotation"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetObjectAttributes"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetObjectLegalHold"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetObjectLockConfiguration"
+reason = "Not collected. cloudlore blocks every call that starts with GetObject, because most of them read stored data. This one is a setting of the bucket, so whether a bucket protects its objects from being deleted is not shown."
+
+[[skip]]
+call = "GetObjectRetention"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetObjectTagging"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetObjectTorrent"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetPart"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "ListBucketAnalyticsConfigurations"
+reason = "Not collected yet. Storage analysis, and the bucket its reports are written to, is not shown."
+hides_use = ["s3/bucket"]
+
+[[skip]]
+call = "ListBucketIntelligentTieringConfigurations"
+reason = "Not collected yet. Intelligent-Tiering settings are not shown."
+
+[[skip]]
+call = "ListBucketInventoryConfigurations"
+reason = "Not collected yet. Inventory reports are not shown, nor the bucket they are written to and the KMS key that encrypts them."
+hides_use = ["s3/bucket", "kms/key"]
+about = ["s3/bucket"]
+
+[[skip]]
+call = "ListBucketMetricsConfigurations"
+reason = "Not collected yet. Which request metrics are recorded is not shown."
+
+[[skip]]
+call = "ListDirectoryBuckets"
+reason = "Not collected yet. Directory buckets, the kind that lives in a single zone, are not shown. They can have a KMS key."
+hides_use = ["kms/key"]
+
+[[skip]]
+call = "ListMultipartUploads"
+reason = "Lists the names of stored objects, which are data and not configuration."
+
+[[skip]]
+call = "ListObjectAnnotations"
+reason = "Describes a single stored object, which is data and not configuration."
+
+[[skip]]
+call = "ListObjectVersions"
+reason = "Lists the names of stored objects, which are data and not configuration."
+
+[[skip]]
+call = "ListObjects"
+reason = "Lists the names of stored objects, which are data and not configuration."
+
+[[skip]]
+call = "ListObjectsV2"
+reason = "Lists the names of stored objects, which are data and not configuration."
+
+[[skip]]
+call = "ListParts"
+reason = "Describes a single stored object, which is data and not configuration."

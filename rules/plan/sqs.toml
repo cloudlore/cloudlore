@@ -1,0 +1,52 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "sqs"
+signing_name = "sqs"
+host = "sqs.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.0"
+target = "AmazonSQS"
+
+[[list]]
+call = "ListQueues"
+# Without MaxResults, SQS returns at most 1000 queues and does not say that there are more.
+input = { MaxResults = 1000 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "queue"
+items = "QueueUrls"
+# Items are addresses such as https://sqs.eu-west-1.amazonaws.com/123456789012/jobs
+name = "."
+name_after_last = "/"
+arn = "arn:aws:sqs:{region}:{account}:{name}"
+refs = ["."]
+
+[[detail]]
+call = "GetQueueAttributes"
+type = "queue"
+bind = { QueueUrl = "." }
+input = { AttributeNames = ["All"] }
+arn = "Attributes.QueueArn"
+# Settings that SQS returns as JSON inside a string.
+json = ["Attributes.Policy", "Attributes.RedrivePolicy", "Attributes.RedriveAllowPolicy"]
+
+[[detail]]
+call = "ListQueueTags"
+type = "queue"
+bind = { QueueUrl = "." }
+tags = "Tags"
+bulk_tags = "sqs"
+
+[[skip]]
+call = "GetQueueUrl"
+reason = "Adds nothing. ListQueues already returns every address."
+
+[[skip]]
+call = "ListDeadLetterSourceQueues"
+reason = "Adds nothing. The same links come from RedrivePolicy."
+
+[[skip]]
+call = "ListMessageMoveTasks"
+reason = "Shows running jobs, not configuration."

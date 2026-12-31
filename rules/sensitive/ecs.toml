@@ -1,0 +1,56 @@
+note = "Checked against the ECS model on 2026-12-28. The names of environment variables are kept and their values are hidden. Commands, health checks and labels are free text and are only scanned."
+
+# AWS marks these two as sensitive.
+[[hide]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.containerDefinitions.environment.value"
+
+[[hide]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.containerDefinitions.repositoryCredentials"
+
+# Settings of a log tool, such as splunk-token. This also hides the names of log groups.
+[[hide]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.containerDefinitions.logConfiguration.options.*"
+
+# Settings of a disk plugin, which can hold a login for a file server.
+[[hide]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.volumes.dockerVolumeConfiguration.driverOpts.*"
+
+# The same log settings, for the proxy that ECS adds to a service.
+[[hide]]
+type = "service"
+field = "DescribeServices.deployments.serviceConnectConfiguration.logConfiguration.options.*"
+
+# The same for FireLens, which sends logs to another tool.
+[[hide]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.containerDefinitions.firelensConfiguration.options.*"
+
+# Settings of a network proxy, written by the user.
+[[hide]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.proxyConfiguration.properties.value"
+
+# An encoded description of the containers that may run. It can repeat their settings, and the scan
+# for secrets cannot read it.
+[[hide]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.trustedExecutionConfiguration.attestationPolicy"
+
+# A document that ECS passes on to the user's own function.
+[[hide]]
+type = "service"
+field = "DescribeServices.deploymentConfiguration.lifecycleHooks.hookDetails"
+
+# A header that only test traffic has. Its value can be a shared secret, as in a rule of a load
+# balancer.
+[[hide]]
+type = "service"
+field = "DescribeServices.deployments.serviceConnectConfiguration.services.clientAliases.testTrafficRules.header.value.exact"
+
+[[keep]]
+field = "DescribeTaskDefinition.taskDefinition.containerDefinitions.environment"
+reason = "Only the names of the variables stay. The rule above hides every value."

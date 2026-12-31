@@ -1,0 +1,238 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "lambda"
+signing_name = "lambda"
+host = "lambda.{region}.amazonaws.com"
+
+[protocol]
+format = "rest_json"
+
+# From "Lambda quotas" in the documentation of AWS. It has one quota for GetPolicy, and one for all
+# others together.
+[[rate]]
+calls = ["GetPolicy"]
+per_second = 15
+
+[[rate]]
+calls = ["ListFunctions", "ListEventSourceMappings", "ListFunctionUrlConfigs", "ListFunctionEventInvokeConfigs", "ListTags"]
+per_second = 15
+
+[[limit]]
+call = "ListFunctions"
+reason = "Published versions of a function are not read. They can have a role, a network, keys, a dead-letter queue or topic, an image and a log group of their own."
+hides_use = ["iam/role", "ec2/subnet", "ec2/security-group", "kms/key", "sqs/queue", "sns/topic", "logs/log-group", "ecr/repository"]
+about = ["lambda/function"]
+
+[[limit]]
+call = "ListFunctions"
+reason = "The container image that a function runs is not shown, because the only call that returns it also returns a link to the code. An image repository that only functions use can look unused."
+hides_use = ["ecr/repository"]
+about = ["lambda/function"]
+
+[[list]]
+call = "ListFunctions"
+http = "GET /2015-03-31/functions"
+paging = { input = "Marker", output = "NextMarker" }
+
+[[list.find]]
+type = "function"
+items = "Functions"
+name = "FunctionName"
+arn = "FunctionArn"
+arn_like = "arn:aws:lambda:{region}:{account}:function:{name}"
+has_parts = true
+# Lambda returns this instead of the environment variables when it cannot decrypt them.
+gaps = ["Environment.Error", "ImageConfigResponse.Error", "RuntimeVersionConfig.Error"]
+
+# Without FunctionName, this returns the mappings of every function.
+[[join]]
+call = "ListEventSourceMappings"
+http = "GET /2015-03-31/event-source-mappings"
+type = "function"
+items = "EventSourceMappings"
+key = "FunctionArn"
+gaps = ["FilterCriteriaError"]
+# Deleting a function does not delete its triggers.
+left_behind = ["UUID", "EventSourceArn"]
+paging = { input = "Marker", output = "NextMarker" }
+
+[[detail]]
+call = "GetPolicy"
+http = "GET /2015-03-31/functions/{FunctionName}/policy"
+type = "function"
+bind = { FunctionName = "FunctionName" }
+json = ["Policy"]
+not_set = ["ResourceNotFoundException"]
+
+[[limit]]
+call = "GetPolicy"
+reason = "Policies of a version or an alias are not shown, only that of the function itself. They can let another account, a role or a service call that version."
+hides_use = ["iam/role", "iam/user"]
+about = ["lambda/function"]
+
+[[detail]]
+call = "ListFunctionUrlConfigs"
+list = "FunctionUrlConfigs"
+http = "GET /2021-10-31/functions/{FunctionName}/urls"
+type = "function"
+bind = { FunctionName = "FunctionName" }
+paging = { input = "Marker", output = "NextMarker" }
+
+[[detail]]
+call = "ListFunctionEventInvokeConfigs"
+list = "FunctionEventInvokeConfigs"
+http = "GET /2019-09-25/functions/{FunctionName}/event-invoke-config/list"
+type = "function"
+bind = { FunctionName = "FunctionName" }
+paging = { input = "Marker", output = "NextMarker" }
+
+[[detail]]
+call = "ListTags"
+http = "GET /2017-03-31/tags/{Resource}"
+type = "function"
+bind = { Resource = "FunctionArn" }
+tags = "Tags"
+bulk_tags = "lambda"
+
+[[skip]]
+call = "GetAccountSettings"
+reason = "Not collected yet. The limits of the account are not shown."
+
+[[skip]]
+call = "GetAlias"
+reason = "Not collected yet. Aliases are not shown."
+
+[[skip]]
+call = "GetCapacityProvider"
+reason = "Not collected yet. Capacity providers are not shown. They have subnets, security groups and a role, and can have a KMS key and a log group."
+hides_use = ["ec2/subnet", "ec2/security-group", "iam/role", "kms/key", "logs/log-group"]
+
+[[skip]]
+call = "GetCodeSigningConfig"
+reason = "Not collected yet. Rules about signed code are not shown."
+
+[[skip]]
+call = "GetDurableExecution"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetDurableExecutionHistory"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetDurableExecutionJob"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetDurableExecutionState"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetEventSourceMapping"
+reason = "Adds nothing. A bulk or list call already returns it."
+
+[[skip]]
+call = "GetFunction"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetFunctionCodeSigningConfig"
+reason = "Not collected yet. Rules about signed code are not shown."
+
+[[skip]]
+call = "GetFunctionConcurrency"
+reason = "Not collected yet. The reserved concurrency of a function is not shown."
+
+[[skip]]
+call = "GetFunctionConfiguration"
+reason = "Not collected yet. It would add the state, the result of the last update and the exact runtime version."
+
+[[skip]]
+call = "GetFunctionEventInvokeConfig"
+reason = "Adds nothing. A bulk or list call already returns it."
+
+[[skip]]
+call = "GetFunctionRecursionConfig"
+reason = "Not collected yet. Whether a function may call itself in a loop is not shown."
+
+[[skip]]
+call = "GetFunctionScalingConfig"
+reason = "Not collected yet. The scaling limits of a function are not shown."
+
+[[skip]]
+call = "GetFunctionUrlConfig"
+reason = "Adds nothing. A bulk or list call already returns it."
+
+[[skip]]
+call = "GetLayer"
+reason = "Not collected yet. Layers have no page of their own. Functions still name theirs."
+
+[[skip]]
+call = "GetLayerVersion"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetLayerVersionByArn"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetLayerVersionPolicy"
+reason = "Not collected yet. Who else can use a layer is not shown."
+
+[[skip]]
+call = "GetProvisionedConcurrencyConfig"
+reason = "Not collected yet. The provisioned concurrency of a function is not shown."
+
+[[skip]]
+call = "GetResourcePolicy"
+reason = "Not collected yet. Only the policy that GetPolicy returns is shown."
+
+[[skip]]
+call = "GetRuntimeManagementConfig"
+reason = "Not collected yet. How runtime updates are applied is not shown."
+
+[[skip]]
+call = "ListAliases"
+reason = "Not collected yet. An access policy on one alias is not shown."
+
+[[skip]]
+call = "ListCapacityProviders"
+reason = "Not collected yet. Capacity providers are not shown. They have subnets, security groups and a role, and can have a KMS key and a log group."
+hides_use = ["ec2/subnet", "ec2/security-group", "iam/role", "kms/key", "logs/log-group"]
+
+[[skip]]
+call = "ListCodeSigningConfigs"
+reason = "Not collected yet. Rules about signed code are not shown."
+
+[[skip]]
+call = "ListDurableExecutionJobs"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListDurableExecutionsByFunction"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListFunctionVersionsByCapacityProvider"
+reason = "Not collected yet. Capacity providers are not shown."
+
+[[skip]]
+call = "ListFunctionsByCodeSigningConfig"
+reason = "Not collected yet. Rules about signed code are not shown."
+
+[[skip]]
+call = "ListLayerVersions"
+reason = "Not collected yet. Layers have no page of their own. Functions still name theirs."
+
+[[skip]]
+call = "ListLayers"
+reason = "Not collected yet. Layers have no page of their own. Functions still name theirs."
+
+[[skip]]
+call = "ListProvisionedConcurrencyConfigs"
+reason = "Not collected yet. The provisioned concurrency of a function is not shown."
+
+[[skip]]
+call = "ListVersionsByFunction"
+reason = "Published versions of a function are not read. They can have a role, a network, keys, a dead-letter queue or topic, an image and a log group of their own."
+hides_use = ["iam/role", "ec2/subnet", "ec2/security-group", "kms/key", "sqs/queue", "sns/topic", "logs/log-group", "ecr/repository"]
+about = ["lambda/function"]

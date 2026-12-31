@@ -1,0 +1,280 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "logs"
+signing_name = "logs"
+host = "logs.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "Logs_20140328"
+
+# From "CloudWatch Logs quotas" in the documentation of AWS.
+[[rate]]
+calls = ["DescribeLogGroups"]
+per_second = 10
+
+[[rate]]
+calls = ["DescribeMetricFilters"]
+per_second = 5
+
+[[rate]]
+calls = ["DescribeSubscriptionFilters"]
+per_second = 5
+
+[[rate]]
+calls = ["ListTagsForResource"]
+per_second = 30
+
+[[list]]
+call = "DescribeLogGroups"
+input = { limit = 50 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "log-group"
+items = "logGroups"
+name = "logGroupName"
+# AWS returns two ARNs. The other one ends in `:*`, which stands for the log streams.
+arn = "logGroupArn"
+arn_like = "arn:aws:logs:{region}:{account}:log-group:{path}"
+has_parts = true
+
+# Who may write to log groups. Without a scope, these are the policies of the whole account.
+[[list]]
+call = "DescribeResourcePolicies"
+input = { policyScope = "ACCOUNT", limit = 50 }
+paging = { input = "nextToken", output = "nextToken" }
+json = ["resourcePolicies.policyDocument"]
+
+[[list.find]]
+type = "resource-policy"
+items = "resourcePolicies"
+name = "policyName"
+
+# Without the name of a log group, this covers all of them.
+[[join]]
+call = "DescribeMetricFilters"
+type = "log-group"
+input = { limit = 50 }
+paging = { input = "nextToken", output = "nextToken" }
+items = "metricFilters"
+key = "logGroupName"
+
+# One call for each log group. There is no call for all of them.
+[[detail]]
+call = "DescribeSubscriptionFilters"
+list = "subscriptionFilters"
+type = "log-group"
+bind = { logGroupName = "logGroupName" }
+input = { limit = 50 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[detail]]
+call = "ListTagsForResource"
+type = "log-group"
+bind = { resourceArn = "logGroupArn" }
+tags = "tags"
+bulk_tags = "logs"
+
+[[limit]]
+call = "DescribeResourcePolicies"
+reason = "Policies that belong to one log group are not shown, only those of the whole account. They can name roles and users."
+hides_use = ["iam/role", "iam/user"]
+about = ["logs/log-group"]
+
+[[skip]]
+call = "DescribeAccountPolicies"
+reason = "Not collected yet. Settings for all log groups at once are not shown. A shared subscription filter can use a function and a role, and rules about personal data can write to a log group or a bucket."
+hides_use = ["lambda/function", "iam/role", "logs/log-group", "s3/bucket"]
+
+[[skip]]
+call = "DescribeConfigurationTemplates"
+reason = "Describes what AWS offers, not what is in the account."
+
+[[skip]]
+call = "DescribeDeliveries"
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+
+[[skip]]
+call = "DescribeDeliveryDestinations"
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+
+[[skip]]
+call = "DescribeDeliverySources"
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+
+[[skip]]
+call = "DescribeDestinations"
+reason = "Not collected yet. Destinations that receive logs from other accounts are not shown. They have a role, and a policy that can name roles and users."
+hides_use = ["iam/role", "iam/user"]
+
+[[skip]]
+call = "DescribeExportTasks"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeFieldIndexes"
+reason = "Not collected yet. Which fields of a log group are indexed is not shown."
+
+[[skip]]
+call = "DescribeImportTaskBatches"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeImportTasks"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeIndexPolicies"
+reason = "Not collected yet. Which fields of a log group are indexed is not shown."
+
+[[skip]]
+call = "DescribeLogStreams"
+reason = "Not collected. Log streams are not shown."
+
+[[skip]]
+call = "DescribeLookupTables"
+reason = "Not collected yet. Lookup tables are not shown. They can have a KMS key."
+hides_use = ["kms/key"]
+
+[[skip]]
+call = "DescribeQueries"
+reason = "Never collected. It returns the text of past searches, which can hold personal data."
+
+[[skip]]
+call = "DescribeQueryDefinitions"
+reason = "Not collected yet. Saved searches, and the log groups they look in, are not shown."
+hides_use = ["logs/log-group"]
+
+[[skip]]
+call = "FilterLogEvents"
+reason = "Blocked. It returns log messages."
+
+[[skip]]
+call = "GetDataProtectionPolicy"
+reason = "Not collected yet. Rules that mask personal data in a log group are not shown. They can write what they find to another log group or a bucket. DescribeLogGroups says whether there are any."
+hides_use = ["logs/log-group", "s3/bucket"]
+about = ["logs/log-group"]
+
+[[skip]]
+call = "GetDelivery"
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+
+[[skip]]
+call = "GetDeliveryDestination"
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+
+[[skip]]
+call = "GetDeliveryDestinationPolicy"
+reason = "Not collected yet. Who may deliver logs to this account is not shown. That can be a role or a user."
+hides_use = ["iam/role", "iam/user"]
+
+[[skip]]
+call = "GetDeliverySource"
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+
+[[skip]]
+call = "GetIntegration"
+reason = "Not collected yet. Connections to other services are not shown."
+
+[[skip]]
+call = "GetLogAnomalyDetector"
+reason = "Not collected yet. The search for unusual log messages is not shown. It watches log groups, and can have a KMS key."
+hides_use = ["logs/log-group", "kms/key"]
+about = ["logs/log-group"]
+
+[[skip]]
+call = "GetLogEvents"
+reason = "Blocked. It returns log messages."
+
+[[skip]]
+call = "GetLogFields"
+reason = "Returns fields that AWS found in log messages, not configuration."
+
+[[skip]]
+call = "GetLogGroupFields"
+reason = "Returns fields that AWS found in log messages, not configuration."
+
+[[skip]]
+call = "GetLogObject"
+reason = "Blocked. It returns log messages."
+
+[[skip]]
+call = "GetLogRecord"
+reason = "Blocked. It returns log messages."
+
+[[skip]]
+call = "GetLookupTable"
+reason = "Never collected. It returns the content of a table that someone uploaded."
+
+[[skip]]
+call = "GetQueryResults"
+reason = "Blocked. It returns log messages."
+
+[[skip]]
+call = "GetScheduledQuery"
+reason = "Not collected yet. Searches that run on a schedule are not shown. They have a role, look in log groups, and can write to a bucket with a KMS key."
+hides_use = ["iam/role", "s3/bucket", "kms/key", "logs/log-group"]
+
+[[skip]]
+call = "GetScheduledQueryHistory"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "GetStorageTierPolicy"
+reason = "Not collected yet. The storage setting of the account is not shown."
+
+[[skip]]
+call = "GetTransformer"
+reason = "Not collected yet. Rules that change log messages on arrival are not shown."
+
+[[skip]]
+call = "ListAggregateLogGroupSummaries"
+reason = "Adds nothing. DescribeLogGroups already returns it."
+
+[[skip]]
+call = "ListAnomalies"
+reason = "Never collected. It returns samples of log messages."
+
+[[skip]]
+call = "ListIntegrations"
+reason = "Not collected yet. Connections to other services are not shown."
+
+[[skip]]
+call = "ListLogAnomalyDetectors"
+reason = "Not collected yet. The search for unusual log messages is not shown. It watches log groups, and can have a KMS key."
+hides_use = ["logs/log-group", "kms/key"]
+about = ["logs/log-group"]
+
+[[skip]]
+call = "ListLogGroups"
+reason = "Adds nothing. DescribeLogGroups already returns it."
+
+[[skip]]
+call = "ListLogGroupsForQuery"
+reason = "Returns the result of a job or a calculation, not configuration."
+
+[[skip]]
+call = "ListScheduledQueries"
+reason = "Not collected yet. Searches that run on a schedule are not shown. They have a role, look in log groups, and can write to a bucket with a KMS key."
+hides_use = ["iam/role", "s3/bucket", "kms/key", "logs/log-group"]
+
+[[skip]]
+call = "ListSourcesForS3TableIntegration"
+reason = "Not collected yet. Connections to other services are not shown."
+
+[[skip]]
+call = "ListSyslogConfigurations"
+reason = "Not collected yet. Log groups that receive syslog messages, and the VPC endpoints that these come through, are not shown."
+hides_use = ["logs/log-group", "ec2/vpc-endpoint"]
+about = ["logs/log-group"]
+
+[[skip]]
+call = "ListTagsLogGroup"
+reason = "Adds nothing. ListTagsForResource returns the same, and AWS replaced this call with it."

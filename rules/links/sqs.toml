@@ -1,0 +1,9 @@
+[[link]]
+type = "queue"
+field = "GetQueueAttributes.Attributes.RedrivePolicy.deadLetterTargetArn"
+kind = "sends_failures_to"
+
+[[link]]
+type = "queue"
+field = "GetQueueAttributes.Attributes.KmsMasterKeyId"
+kind = "encrypted_by"

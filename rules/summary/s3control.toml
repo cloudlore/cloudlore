@@ -1,0 +1,8 @@
+[[summary]]
+type = "public-access-block"
+fields = [
+    "GetPublicAccessBlock.BlockPublicPolicy",
+    "GetPublicAccessBlock.RestrictPublicBuckets",
+    "GetPublicAccessBlock.BlockPublicAcls",
+    "GetPublicAccessBlock.IgnorePublicAcls",
+]

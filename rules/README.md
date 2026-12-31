@@ -1,0 +1,48 @@
+# Rules
+
+TOML files that tell cloudlore what to call, link and hide.
+
+**Only the owner sets `approved = true` in `allowlist/`.** A new entry starts with `approved = false`. The code refuses the calls on its deny list even when they are approved.
+
+## Folders
+
+One file per service in each folder. They are built into the binary, so they cannot go missing on a user's machine.
+
+| Folder | Holds |
+|---|---|
+| `rules/allowlist/` | Calls that may be sent, with `approved`, a note on what each returns, and the address for REST services |
+| `rules/plan/` | List and detail calls, and where each input comes from |
+| `rules/links/` | Which field means which kind of link, such as `Role` on a Lambda function means `assumes_role` |
+| `rules/sensitive/` | Fields to hide that AWS does not mark, and reviewed exceptions |
+| `rules/summary/` | The few settings of each type that go into `summary.md` |
+| `rules/fixes/` | Manual fixes, each with a reason: names of types that are not collected, ARNs that say something wrong, inputs that a plan leaves out on purpose, and fields that `diff` leaves out. |
+
+Link rules can do a little more than name a field:
+
+- `names` looks a resource up by its name and type, also in another service.
+- `reverse` turns the link around, for settings that are stored at the target. If the other end was not collected, the link stays on the resource that has the setting, as `used_by`.
+- `detail` copies the fields next to it, such as the actions of a policy statement.
+- `note` says what the link is for, such as the role that ECS uses to start containers.
+- `strip` removes a fixed start before the lookup. `when` applies a rule only if another field has a given value. `if_found` drops the link if the target was not collected.
+- `split` reads one text with several IDs, separated by commas. Other rules never split, because a role name can have a comma.
+- `parent_link`, in a plan, links something to the resource it was listed for, such as a stage to its API.
+
+An address matches in any case, with a dot at the end or with `dualstack.` in front. Addresses of S3 and SQS can also have the name in the path, as in `s3.amazonaws.com/NAME`. A name, ID or address that two resources share leads to neither.
+
+Link rules are expected for every service. They are counted separately from manual fixes, because only the fixes show where AWS's API models were not enough.
+
+## How calls are chained
+
+Many read calls need an ID that another call returns. `cloudlore-plan` works this out from the API models in these steps.
+
+1. **Filter.** Only calls on the reviewed allowlist are considered. Everything else is ignored, whatever its name.
+2. **Start** with the calls that need no input.
+3. **Match** each required input to the output of a call we can already make, trying the most reliable rule first:
+   1. The input and output have the same specific type in the model, such as `RoleName`.
+   2. They have the same specific name, such as `VpcId`. Generic names such as `Id` or `Name` never count.
+   3. They refer to the same thing, such as `cluster` and `clusterArns`.
+   4. The input accepts any ARN from the service, as most tag calls do. It then gets every ARN found so far.
+4. **Repeat** until nothing new can be matched.
+5. **Record the rest.** Calls that cannot be matched go into the manual fixes file or `COVERAGE.md`.
+
+The result is a call plan that is generated once per model version, reviewed by a person and shipped with the tool. Users never run a plan that nobody has reviewed.

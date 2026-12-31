@@ -1,0 +1,814 @@
+# For tests and the emulator only. cloudlore refuses this file unless the endpoint is local.
+
+[[call]]
+name = "acm:DescribeCertificate"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "acm:ListTagsForCertificate"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "acm:ListCertificates"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigateway:GetResources"
+http = "GET /restapis/{restApiId}/resources"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigateway:GetStages"
+http = "GET /restapis/{restApiId}/stages"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigateway:GetAuthorizers"
+http = "GET /restapis/{restApiId}/authorizers"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigateway:GetRestApis"
+http = "GET /restapis"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigateway:GetVpcLinks"
+http = "GET /vpclinks"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigateway:GetAccount"
+http = "GET /account"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigatewayv2:GetIntegrations"
+http = "GET /v2/apis/{ApiId}/integrations"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigatewayv2:GetStages"
+http = "GET /v2/apis/{ApiId}/stages"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigatewayv2:GetAuthorizers"
+http = "GET /v2/apis/{ApiId}/authorizers"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigatewayv2:GetApis"
+http = "GET /v2/apis"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigatewayv2:GetRoutes"
+http = "GET /v2/apis/{ApiId}/routes"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigatewayv2:GetDomainNames"
+http = "GET /v2/domainnames"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigatewayv2:GetApiMappings"
+http = "GET /v2/domainnames/{DomainName}/apimappings"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "apigatewayv2:GetVpcLinks"
+http = "GET /v2/vpclinks"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "autoscaling:DescribeLaunchConfigurations"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "autoscaling:DescribeLifecycleHooks"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "autoscaling:DescribeAutoScalingGroups"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "autoscaling:DescribePolicies"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "autoscaling:DescribeScheduledActions"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "autoscaling:DescribeNotificationConfigurations"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cloudformation:DescribeStacks"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cloudformation:ListStackResources"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cloudfront:ListDistributions"
+http = "GET /2020-05-31/distribution"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cloudfront:ListTagsForResource"
+http = "GET /2020-05-31/tagging"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "dynamodb:GetResourcePolicy"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "dynamodb:ListTagsOfResource"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "dynamodb:DescribeTable"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "dynamodb:DescribeContinuousBackups"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "dynamodb:DescribeTimeToLive"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "dynamodb:ListTables"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeLaunchTemplateVersions"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeRegions"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeInstances"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeSecurityGroups"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeNetworkInterfaces"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeLaunchTemplates"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeVolumes"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeAddresses"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeVpcs"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeSubnets"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeRouteTables"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeNetworkAcls"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeInternetGateways"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeVpcEndpoints"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ec2:DescribeNatGateways"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ecr:GetRepositoryPolicy"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ecr:ListTagsForResource"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ecr:DescribePullThroughCacheRules"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ecr:GetLifecyclePolicy"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ecr:DescribeRepositories"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ecs:DescribeTaskDefinition"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ecs:DescribeServices"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ecs:DescribeClusters"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ecs:ListServices"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ecs:ListTaskDefinitionFamilies"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ecs:ListClusters"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:DescribeAddon"
+http = "GET /clusters/{clusterName}/addons/{addonName}"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:DescribeCluster"
+http = "GET /clusters/{name}"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:DescribePodIdentityAssociation"
+http = "GET /clusters/{clusterName}/pod-identity-associations/{associationId}"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:DescribeNodegroup"
+http = "GET /clusters/{clusterName}/node-groups/{nodegroupName}"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:DescribeFargateProfile"
+http = "GET /clusters/{clusterName}/fargate-profiles/{fargateProfileName}"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:DescribeAccessEntry"
+http = "GET /clusters/{clusterName}/access-entries/{principalArn}"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:ListAssociatedAccessPolicies"
+http = "GET /clusters/{clusterName}/access-entries/{principalArn}/access-policies"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:ListAccessEntries"
+http = "GET /clusters/{clusterName}/access-entries"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:ListPodIdentityAssociations"
+http = "GET /clusters/{clusterName}/pod-identity-associations"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:ListNodegroups"
+http = "GET /clusters/{clusterName}/node-groups"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:ListAddons"
+http = "GET /clusters/{clusterName}/addons"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:ListFargateProfiles"
+http = "GET /clusters/{clusterName}/fargate-profiles"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "eks:ListClusters"
+http = "GET /clusters"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "elasticache:ListTagsForResource"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "elasticache:DescribeReplicationGroups"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "elasticache:DescribeCacheClusters"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "elasticache:DescribeServerlessCaches"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "elasticache:DescribeCacheSubnetGroups"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "elbv2:DescribeListeners"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "elbv2:DescribeRules"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "elbv2:DescribeLoadBalancers"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "elbv2:DescribeTargetGroups"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "elbv2:DescribeTargetHealth"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "elbv2:DescribeTags"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "events:ListTargetsByRule"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "events:ListApiDestinations"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "events:ListRules"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "events:DescribeEventBus"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "events:ListEventBuses"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "events:ListConnections"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "events:ListTagsForResource"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "iam:GetAccountAuthorizationDetails"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "iam:ListInstanceProfileTags"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "iam:ListPolicyTags"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "iam:ListRoles"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "iam:ListInstanceProfiles"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "kms:ListKeys"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "kms:ListAliases"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "kms:DescribeKey"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "kms:GetKeyPolicy"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "kms:GetKeyRotationStatus"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "kms:ListGrants"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "kms:ListResourceTags"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "lambda:ListFunctions"
+http = "GET /2015-03-31/functions"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "lambda:GetPolicy"
+http = "GET /2015-03-31/functions/{FunctionName}/policy"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "lambda:ListEventSourceMappings"
+http = "GET /2015-03-31/event-source-mappings"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "lambda:ListFunctionUrlConfigs"
+http = "GET /2021-10-31/functions/{FunctionName}/urls"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "lambda:ListFunctionEventInvokeConfigs"
+http = "GET /2019-09-25/functions/{FunctionName}/event-invoke-config/list"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "lambda:ListTags"
+http = "GET /2017-03-31/tags/{Resource}"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "logs:DescribeSubscriptionFilters"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "logs:DescribeResourcePolicies"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "logs:DescribeMetricFilters"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "logs:ListTagsForResource"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "logs:DescribeLogGroups"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "rds:DescribeDBInstances"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "rds:DescribeDBClusters"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "rds:ListTagsForResource"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "rds:DescribeDBSubnetGroups"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "route53:ListResourceRecordSets"
+http = "GET /2013-04-01/hostedzone/{HostedZoneId}/rrset"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "route53:ListTagsForResource"
+http = "GET /2013-04-01/tags/{ResourceType}/{ResourceId}"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "route53:GetHostedZone"
+http = "GET /2013-04-01/hostedzone/{Id}"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "route53:ListHostedZones"
+http = "GET /2013-04-01/hostedzone"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:GetBucketPolicy"
+http = "GET /{Bucket}?policy"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:GetBucketTagging"
+http = "GET /{Bucket}?tagging"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:GetBucketWebsite"
+http = "GET /{Bucket}?website"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:GetBucketAcl"
+http = "GET /{Bucket}?acl"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:GetBucketNotificationConfiguration"
+http = "GET /{Bucket}?notification"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:GetBucketReplication"
+http = "GET /{Bucket}?replication"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:GetBucketLifecycleConfiguration"
+http = "GET /{Bucket}?lifecycle"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:GetBucketLogging"
+http = "GET /{Bucket}?logging"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:GetBucketEncryption"
+http = "GET /{Bucket}?encryption"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:GetPublicAccessBlock"
+http = "GET /{Bucket}?publicAccessBlock"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:GetBucketOwnershipControls"
+http = "GET /{Bucket}?ownershipControls"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:GetBucketVersioning"
+http = "GET /{Bucket}?versioning"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3:ListBuckets"
+http = "GET /"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "s3control:GetPublicAccessBlock"
+http = "GET /v20180820/configuration/publicAccessBlock"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "secretsmanager:GetResourcePolicy"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "secretsmanager:ListSecrets"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "sfn:DescribeStateMachine"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "sfn:ListTagsForResource"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "sfn:ListStateMachines"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "sfn:ListActivities"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "sns:ListSubscriptionsByTopic"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "sns:GetTopicAttributes"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "sns:ListTagsForResource"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "sns:ListTopics"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "sqs:ListQueues"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "sqs:GetQueueAttributes"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "sqs:ListQueueTags"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ssm:DescribeParameters"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "ssm:ListTagsForResource"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "sts:GetCallerIdentity"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "tag:GetResources"
+approved = true
+returns = "Test use only"

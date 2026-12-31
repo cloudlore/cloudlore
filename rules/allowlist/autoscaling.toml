@@ -1,0 +1,32 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "autoscaling:DescribeLaunchConfigurations"
+approved = true
+returns = "RISKIEST CALL. How new servers start, including their user data, a start script that often holds passwords. cloudlore hides the user data before saving."
+
+[[call]]
+name = "autoscaling:DescribeLifecycleHooks"
+approved = true
+returns = "What happens before a server starts or stops. Can hold free text for the receiver, which is hidden."
+
+[[call]]
+name = "autoscaling:DescribeAutoScalingGroups"
+approved = true
+returns = "Every group of servers: size, network, load balancers, server IDs and tags. Tags are free text, scanned before saving."
+
+[[call]]
+name = "autoscaling:DescribePolicies"
+approved = true
+returns = "When a group grows or shrinks, and the alarms that decide it."
+
+[[call]]
+name = "autoscaling:DescribeScheduledActions"
+approved = true
+returns = "Changes of a group's size at fixed times."
+
+[[call]]
+name = "autoscaling:DescribeNotificationConfigurations"
+approved = true
+returns = "Which topics hear about new and removed servers. No messages."

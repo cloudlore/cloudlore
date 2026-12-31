@@ -1,0 +1,278 @@
+//! What the error says when a login or a setting does not work.
+
+use std::fs;
+use std::sync::atomic::Ordering;
+
+use super::{KEYS, ROLE, refused, refused_with, stranger};
+use crate::common::{FakeAws, TempDir};
+
+#[test]
+fn a_wrong_profile_in_the_environment_is_named() {
+    let error = refused(ROLE, &[("AWS_PROFILE", "nope")]);
+    assert!(error.contains("no AWS profile called \"nope\""), "{error}");
+}
+
+/// The kind of problem is enough to know what to do. The text of AWS can have anything in it.
+#[test]
+fn a_login_that_fails_says_what_kind_of_problem_it_is() {
+    let role = ("AWS_PROFILE", "role");
+    let config = ROLE.replace("= TEST\n", "= TEST\naws_session_token = TESTSESSION\n");
+    for (code, expected) in [
+        ("AccessDenied", "does not trust this login"),
+        ("ExpiredToken", "The login has expired"),
+        ("InvalidClientTokenId", "does not know these keys"),
+    ] {
+        let aws = FakeAws::start(move |_, _| {
+            let error = format!("<Code>{code}</Code><Message>canary-text</Message>");
+            let answer = format!("<ErrorResponse><Error>{error}</Error></ErrorResponse>");
+            (403, answer)
+        });
+        let error = refused(&config, &[role, ("AWS_ENDPOINT_URL", &aws.url)]);
+        assert_eq!(aws.calls()[0], "AssumeRole");
+        assert!(error.contains(expected), "{error}");
+        assert!(
+            error.contains(code) && error.contains("\"role\""),
+            "{error}"
+        );
+        assert!(!error.contains("canary-text"), "{error}");
+    }
+
+    // Nothing listens there.
+    let dead = "http://127.0.0.1:1";
+    let error = refused(&config, &[role, ("HTTPS_PROXY", dead)]);
+    assert!(
+        error.contains("could not reach AWS to log in with the profile \"role\""),
+        "{error}"
+    );
+    assert!(
+        error.contains("the proxy in HTTPS_PROXY, and whether the region \"us-east-1\" exists"),
+        "{error}"
+    );
+    let error = refused(&config, &[role, ("AWS_ENDPOINT_URL", dead)]);
+    assert!(error.contains("could not reach"), "{error}");
+
+    let lost = config.replace("source_profile = base", "source_profile = gone");
+    let error = refused(&lost, &[role]);
+    assert!(
+        error.contains("from the profile \"gone\", which does not exist"),
+        "{error}"
+    );
+    let program =
+        "[default]\nregion = us-east-1\ncredential_process = /usr/bin/false canary-text\n";
+    let error = refused(program, &[]);
+    assert!(
+        error.contains("the program in credential_process"),
+        "{error}"
+    );
+    assert!(!error.contains("canary-text"), "{error}");
+    let half = "[default]\nregion = us-east-1\naws_access_key_id = canary-text\n";
+    let error = refused(half, &[]);
+    assert!(error.contains("settings for the login"), "{error}");
+    assert!(!error.contains("canary-text"), "{error}");
+}
+
+/// Keys need no login of their own, so the first call is where a problem shows.
+#[test]
+fn a_first_call_that_fails_says_where_to_look() {
+    let config = format!("[default]\n{KEYS}");
+    let error = refused(&config, &[("AWS_ENDPOINT_URL", "http://127.0.0.1:1")]);
+    let expected = "the proxy if you use one, and whether the region \"us-east-1\" exists";
+    assert!(error.contains(expected), "{error}");
+    let aws = FakeAws::start_in_regions(|_, _, _| {
+        let error = "<Code>SignatureDoesNotMatch</Code><Message>canary-text</Message>";
+        let error = format!("<ErrorResponse><Error>{error}</Error></ErrorResponse>");
+        Some((403, error))
+    });
+    let error = refused(&config, &[("AWS_ENDPOINT_URL", &aws.url)]);
+    assert!(error.contains("The secret key is wrong"), "{error}");
+    assert!(!error.contains("canary-text"), "{error}");
+}
+
+/// Logging in again would not help.
+#[test]
+fn a_missing_file_with_a_token_is_named() {
+    let role = "arn:aws:iam::111122223333:role/x";
+    let file = "web_identity_token_file = /nowhere/canary-text";
+    let config = format!("[default]\nregion = us-east-1\nrole_arn = {role}\n{file}\n");
+    let error = refused(&config, &[]);
+    assert!(
+        error.contains("the file with the login token cannot be read. It is named in web_identity"),
+        "{error}"
+    );
+    assert!(!error.contains("canary-text"), "{error}");
+    let variables = [
+        ("AWS_ROLE_ARN", role),
+        ("AWS_WEB_IDENTITY_TOKEN_FILE", "/nowhere/canary-text"),
+    ];
+    let error = refused("[default]\nregion = us-east-1\n", &variables);
+    assert!(
+        error.contains("named in AWS_WEB_IDENTITY_TOKEN_FILE"),
+        "{error}"
+    );
+    assert!(!error.contains("canary-text"), "{error}");
+}
+
+#[test]
+fn a_wrong_region_is_named_before_anything_is_sent() {
+    let (proxy, seen) = stranger();
+    let role = [("AWS_PROFILE", "role"), ("HTTPS_PROXY", &*proxy)];
+    for region in ["nowhere", "us-east-1a", "eu_west_1", "eu-west-1/x"] {
+        let error = refused_with(ROLE, &role, &["--region", region]);
+        assert!(error.contains(&format!("{region:?}")), "{error}");
+        let config = ROLE.replace("region = us-east-1", &format!("region = {region}"));
+        let error = refused(&config, &role);
+        assert!(error.contains(&format!("{region:?}")), "{error}");
+    }
+    // Any of them, also if another one is right.
+    let error = refused_with(ROLE, &role, &["--region", "us-east-1,nowhere"]);
+    assert!(error.contains("\"nowhere\""), "{error}");
+    let error = refused_with(ROLE, &role, &["--region", "cn-north-1"]);
+    assert!(error.contains("\"cn-north-1\""), "{error}");
+    assert_eq!(seen.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_proxy_or_bundle_that_does_not_work_is_named() {
+    let role = ("AWS_PROFILE", "role");
+    for name in ["HTTPS_PROXY", "ALL_PROXY"] {
+        for address in ["socks5://user:canary@127.0.0.1:1", "SOCKS5H://127.0.0.1:1"] {
+            let error = refused(ROLE, &[role, (name, address)]);
+            assert!(
+                error.contains(&format!("{name} is a SOCKS proxy")),
+                "{error}"
+            );
+            assert!(!error.contains("canary"), "{error}");
+        }
+    }
+    let (proxy, seen) = stranger();
+    let home = TempDir::new();
+    let bundle = home.path().join("bundle.pem");
+    fs::write(&bundle, "not a certificate").unwrap();
+    for path in [bundle.to_str().unwrap(), "/nowhere/bundle.pem"] {
+        let error = refused(
+            ROLE,
+            &[role, ("HTTPS_PROXY", &proxy), ("AWS_CA_BUNDLE", path)],
+        );
+        assert!(error.contains("AWS_CA_BUNDLE"), "{error}");
+    }
+    assert_eq!(seen.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn an_expired_login_is_called_that() {
+    let aws = FakeAws::start_in_regions(|_, _, _| {
+        let error = "<Code>ExpiredToken</Code><Message>canary-text</Message>";
+        let error = format!("<ErrorResponse><Error>{error}</Error></ErrorResponse>");
+        Some((403, error))
+    });
+    let error = refused(
+        &format!("[default]\n{KEYS}"),
+        &[("AWS_ENDPOINT_URL", &aws.url)],
+    );
+    assert!(error.contains("The login has expired"), "{error}");
+    assert!(!error.contains("canary-text"), "{error}");
+}
+
+/// The program after it was never asked, so it is not to blame.
+#[test]
+fn only_the_first_login_of_a_profile_is_blamed() {
+    let program = "credential_process = /usr/bin/false\n";
+    let session = "login_session = arn:aws:iam::111122223333:user/x\n";
+    let both = format!("[default]\nregion = us-east-1\n{session}{program}");
+    let error = refused(&both, &[]);
+    assert!(error.contains("not logged in to AWS"), "{error}");
+    // Also behind a role.
+    let role = "[profile role]\nregion = us-east-1\nrole_arn = arn:aws:iam::111122223333:role/x\n\
+        source_profile = base\n[profile base]\n";
+    for (base, expected) in [
+        (format!("{session}{program}"), "not logged in to AWS"),
+        (program.to_owned(), "the program in credential_process"),
+    ] {
+        let error = refused(&format!("{role}{base}"), &[("AWS_PROFILE", "role")]);
+        assert!(error.contains(expected), "{error}");
+    }
+}
+
+/// AWS says no if a role needs a code. Any other problem has nothing to do with it.
+#[test]
+fn a_code_is_only_blamed_if_aws_refuses_the_role() {
+    let role = ("AWS_PROFILE", "role");
+    let answer = |status: u16, code: &'static str| {
+        FakeAws::start(move |_, _| {
+            let error = format!("<Error><Code>{code}</Code><Message>canary-text</Message></Error>");
+            (status, format!("<ErrorResponse>{error}</ErrorResponse>"))
+        })
+    };
+    let keys = ROLE.replace("= TEST\n", "= TEST\naws_session_token = TESTSESSION\n");
+    let device = "mfa_serial = arn:aws:iam::111122223333:mfa/me\n";
+    let config = format!("{keys}{device}");
+    let denied = answer(403, "AccessDenied");
+    let error = refused(&config, &[role, ("AWS_ENDPOINT_URL", &denied.url)]);
+    assert!(error.contains("asks for an MFA code"), "{error}");
+    let expired = answer(403, "ExpiredToken");
+    let error = refused(&config, &[role, ("AWS_ENDPOINT_URL", &expired.url)]);
+    assert!(error.contains("The login has expired"), "{error}");
+    let error = refused(&config, &[role, ("AWS_ENDPOINT_URL", "http://127.0.0.1:1")]);
+    assert!(error.contains("could not reach AWS"), "{error}");
+    // The base takes on no role, so nobody asks it for a code.
+    let base = keys.replace("[profile role]", &format!("{device}[profile role]"));
+    let error = refused(&base, &[role, ("AWS_ENDPOINT_URL", &denied.url)]);
+    assert!(error.contains("does not trust this login"), "{error}");
+}
+
+#[test]
+fn a_busy_aws_is_not_called_a_refusal() {
+    let config = ROLE.replace("= TEST\n", "= TEST\naws_session_token = TESTSESSION\n");
+    for (status, code) in [
+        (503, "ServiceUnavailable"),
+        (500, "InternalFailure"),
+        (400, "Throttling"),
+        (502, ""),
+    ] {
+        let aws = FakeAws::start(move |_, _| {
+            let error =
+                format!("<ErrorResponse><Error><Code>{code}</Code></Error></ErrorResponse>");
+            let text = if code.is_empty() {
+                "<html>Bad gateway</html>".to_owned()
+            } else {
+                error
+            };
+            (status, text)
+        });
+        let variables = [("AWS_PROFILE", "role"), ("AWS_ENDPOINT_URL", &*aws.url)];
+        let error = refused(&config, &variables);
+        assert!(
+            error.contains("AWS did not answer the login with the profile \"role\"")
+                && error.contains("Try again"),
+            "{code}: {error}"
+        );
+    }
+}
+
+#[test]
+fn settings_that_are_missing_are_not_an_ended_login() {
+    let config = "[default]\nregion = us-east-1\nsso_start_url = https://x.example/start\n\
+        sso_account_id = 111122223333\nsso_role_name = reader\n";
+    // A session is no login by itself, and the AWS CLI would take the keys.
+    let session = "[default]\nregion = us-east-1\nsso_session = x\naws_access_key_id = A\n\
+        aws_secret_access_key = B\n[sso-session x]\nsso_region = us-east-1\n\
+        sso_start_url = https://x.example/start\n";
+    for config in [config, session] {
+        let error = refused(config, &[]);
+        assert!(error.contains("settings for the login"), "{error}");
+    }
+}
+
+/// The AWS library leaves these out without a word.
+#[test]
+fn a_profile_with_an_unusual_name_says_why_it_does_not_work() {
+    let config = format!("[profile \"my team\"]\n{KEYS}");
+    let error = refused_with(&config, &[], &["--profile", "my team"]);
+    assert!(
+        error
+            .contains("cannot use a profile with a space or another unusual character in its name"),
+        "{error}"
+    );
+    let error = refused_with(&config, &[], &["--profile", "team"]);
+    assert!(!error.contains("unusual"), "{error}");
+}

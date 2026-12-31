@@ -1,0 +1,12 @@
+cloudlore
+Copyright the cloudlore authors. Licensed under the Apache License 2.0, see LICENSE.
+
+The files in rules/ were written with the API models of AWS as a source, and contain names of calls
+and fields from them:
+
+  AWS API models
+  https://github.com/aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1
+  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+  Licensed under the Apache License 2.0.
+
+cloudlore is not made or endorsed by Amazon Web Services.

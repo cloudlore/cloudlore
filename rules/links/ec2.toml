@@ -1,0 +1,266 @@
+# Servers
+[[link]]
+type = "instance"
+field = "DescribeInstances.iamInstanceProfile.arn"
+kind = "assumes_role"
+
+[[link]]
+type = "instance"
+field = "DescribeInstances.groupSet.groupId"
+kind = "protected_by"
+
+[[link]]
+type = "instance"
+field = "DescribeInstances.subnetId"
+kind = "in_network"
+
+# Network
+[[link]]
+type = "subnet"
+field = "DescribeSubnets.vpcId"
+kind = "in_network"
+
+[[link]]
+type = "internet-gateway"
+field = "DescribeInternetGateways.attachmentSet.vpcId"
+kind = "attached_to"
+
+[[link]]
+type = "nat-gateway"
+field = "DescribeNatGateways.subnetId"
+kind = "in_network"
+
+# A NAT gateway that covers a whole region has no subnet.
+[[link]]
+type = "nat-gateway"
+field = "DescribeNatGateways.vpcId"
+kind = "in_network"
+
+[[link]]
+type = "nat-gateway"
+field = "DescribeNatGateways.natGatewayAddressSet.allocationId"
+kind = "attached_to"
+reverse = true
+
+[[link]]
+type = "nat-gateway"
+field = "DescribeNatGateways.natGatewayAddressSet.networkInterfaceId"
+kind = "attached_to"
+reverse = true
+
+[[link]]
+type = "network-acl"
+field = "DescribeNetworkAcls.vpcId"
+kind = "in_network"
+
+[[link]]
+type = "network-acl"
+field = "DescribeNetworkAcls.associationSet.subnetId"
+kind = "attached_to"
+
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.vpcId"
+kind = "in_network"
+
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.associationSet.subnetId"
+kind = "attached_to"
+
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.associationSet.gatewayId"
+kind = "attached_to"
+
+# A rule cannot say which subnets have no table of their own, so this leads to their network.
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.vpcId"
+when = "DescribeRouteTables.associationSet[main=true]"
+kind = "attached_to"
+note = "main route table, for all subnets without one of their own"
+
+# "local" stands for the network itself.
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.routeSet.gatewayId"
+kind = "routes_to"
+ignore = ["local"]
+
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.routeSet.natGatewayId"
+kind = "routes_to"
+
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.routeSet.instanceId"
+kind = "routes_to"
+
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.routeSet.networkInterfaceId"
+kind = "routes_to"
+
+# We do not collect these yet, so the links end at an ID.
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.routeSet.egressOnlyInternetGatewayId"
+kind = "routes_to"
+
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.routeSet.transitGatewayId"
+kind = "routes_to"
+
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.routeSet.vpcPeeringConnectionId"
+kind = "routes_to"
+
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.routeSet.localGatewayId"
+kind = "routes_to"
+
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.routeSet.carrierGatewayId"
+kind = "routes_to"
+
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.routeSet.coreNetworkArn"
+kind = "routes_to"
+
+[[link]]
+type = "route-table"
+field = "DescribeRouteTables.routeSet.odbNetworkArn"
+kind = "routes_to"
+
+[[link]]
+type = "network-interface"
+field = "DescribeNetworkInterfaces.subnetId"
+kind = "in_network"
+
+[[link]]
+type = "network-interface"
+field = "DescribeNetworkInterfaces.groupSet.groupId"
+kind = "protected_by"
+
+[[link]]
+type = "network-interface"
+field = "DescribeNetworkInterfaces.attachment.instanceId"
+kind = "attached_to"
+
+# Security groups
+[[link]]
+type = "security-group"
+field = "DescribeSecurityGroups.vpcId"
+kind = "in_network"
+
+[[link]]
+type = "security-group"
+field = "DescribeSecurityGroups.ipPermissions.groups.groupId"
+kind = "allows_from"
+
+# Rules for outgoing traffic. They also stop AWS from deleting the group they name.
+[[link]]
+type = "security-group"
+field = "DescribeSecurityGroups.ipPermissionsEgress.groups.groupId"
+kind = "mentions"
+
+# Disks and addresses
+[[link]]
+type = "volume"
+field = "DescribeVolumes.attachmentSet.instanceId"
+kind = "attached_to"
+
+[[link]]
+type = "volume"
+field = "DescribeVolumes.kmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "address"
+field = "DescribeAddresses.instanceId"
+kind = "attached_to"
+
+[[link]]
+type = "address"
+field = "DescribeAddresses.networkInterfaceId"
+kind = "attached_to"
+
+# Launch templates. A template can name an instance profile or a security group instead of using
+# its ID.
+[[link]]
+type = "launch-template"
+field = "DescribeLaunchTemplateVersions.launchTemplateData.iamInstanceProfile.arn"
+kind = "assumes_role"
+
+[[link]]
+type = "launch-template"
+field = "DescribeLaunchTemplateVersions.launchTemplateData.iamInstanceProfile.name"
+kind = "assumes_role"
+names = "iam/instance-profile"
+
+[[link]]
+type = "launch-template"
+field = "DescribeLaunchTemplateVersions.launchTemplateData.securityGroupIdSet"
+kind = "protected_by"
+
+[[link]]
+type = "launch-template"
+field = "DescribeLaunchTemplateVersions.launchTemplateData.securityGroupSet"
+kind = "protected_by"
+names = "security-group"
+
+# Here EC2 calls the items `groupId` and not `item`.
+[[link]]
+type = "launch-template"
+field = "DescribeLaunchTemplateVersions.launchTemplateData.networkInterfaceSet.groupSet.groupId"
+kind = "protected_by"
+
+[[link]]
+type = "launch-template"
+field = "DescribeLaunchTemplateVersions.launchTemplateData.networkInterfaceSet.subnetId"
+kind = "in_network"
+
+[[link]]
+type = "launch-template"
+field = "DescribeLaunchTemplateVersions.launchTemplateData.networkInterfaceSet.networkInterfaceId"
+kind = "mentions"
+
+[[link]]
+type = "launch-template"
+field = "DescribeLaunchTemplateVersions.launchTemplateData.blockDeviceMappingSet.ebs.kmsKeyId"
+kind = "encrypted_by"
+
+# Private ways to AWS services
+[[link]]
+type = "vpc-endpoint"
+field = "DescribeVpcEndpoints.vpcId"
+kind = "in_network"
+
+[[link]]
+type = "vpc-endpoint"
+field = "DescribeVpcEndpoints.subnetIdSet"
+kind = "in_network"
+
+[[link]]
+type = "vpc-endpoint"
+field = "DescribeVpcEndpoints.groupSet.groupId"
+kind = "protected_by"
+
+[[link]]
+type = "vpc-endpoint"
+field = "DescribeVpcEndpoints.routeTableIdSet"
+kind = "routes_to"
+reverse = true
+
+[[link]]
+type = "vpc-endpoint"
+field = "DescribeVpcEndpoints.networkInterfaceIdSet"
+kind = "attached_to"
+reverse = true

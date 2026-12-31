@@ -1,0 +1,42 @@
+[[summary]]
+type = "cluster"
+fields = [
+    "DescribeCacheClusters.Engine",
+    "DescribeCacheClusters.EngineVersion",
+    "DescribeCacheClusters.CacheNodeType",
+    "DescribeCacheClusters.NumCacheNodes",
+    "DescribeCacheClusters.TransitEncryptionEnabled",
+    "DescribeCacheClusters.AtRestEncryptionEnabled",
+    "DescribeCacheClusters.AuthTokenEnabled",
+    "DescribeCacheClusters.CacheClusterStatus",
+]
+
+[[summary]]
+type = "replication-group"
+fields = [
+    "DescribeReplicationGroups.Engine",
+    "DescribeReplicationGroups.CacheNodeType",
+    "DescribeReplicationGroups.MultiAZ",
+    "DescribeReplicationGroups.AutomaticFailover",
+    "DescribeReplicationGroups.TransitEncryptionEnabled",
+    "DescribeReplicationGroups.AtRestEncryptionEnabled",
+    "DescribeReplicationGroups.AuthTokenEnabled",
+    "DescribeReplicationGroups.SnapshotRetentionLimit",
+]
+
+[[summary]]
+type = "serverless-cache"
+fields = [
+    "DescribeServerlessCaches.Engine",
+    "DescribeServerlessCaches.MajorEngineVersion",
+    "DescribeServerlessCaches.ConnectionType",
+    "DescribeServerlessCaches.CacheUsageLimits.DataStorage.Maximum",
+    "DescribeServerlessCaches.SnapshotRetentionLimit",
+    "DescribeServerlessCaches.Status",
+]
+
+[[summary]]
+type = "subnet-group"
+fields = [
+    "DescribeCacheSubnetGroups.CacheSubnetGroupDescription",
+]

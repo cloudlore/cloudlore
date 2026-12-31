@@ -1,0 +1,80 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "eks:DescribeAddon"
+http = "GET /clusters/{clusterName}/addons/{addonName}"
+approved = true
+returns = "RISKIEST CALL. The version, role and settings of an add-on. The settings are free text from the user and can hold a password. cloudlore reads them in memory to find links, then hides them."
+
+[[call]]
+name = "eks:DescribeCluster"
+http = "GET /clusters/{name}"
+approved = true
+returns = "A cluster's settings: version, address, network, roles and public certificate. For a connected cluster it can hold a registration code, which is hidden. No access to the cluster itself."
+
+[[call]]
+name = "eks:DescribePodIdentityAssociation"
+http = "GET /clusters/{clusterName}/pod-identity-associations/{associationId}"
+approved = true
+returns = "Which role the pods of a service account get, with an extra policy and the external ID of a role in another account."
+
+[[call]]
+name = "eks:DescribeNodegroup"
+http = "GET /clusters/{clusterName}/node-groups/{nodegroupName}"
+approved = true
+returns = "A group of servers: size, network, role, launch template and Kubernetes labels. Only the name of the SSH key."
+
+[[call]]
+name = "eks:DescribeFargateProfile"
+http = "GET /clusters/{clusterName}/fargate-profiles/{fargateProfileName}"
+approved = true
+returns = "Which pods run on Fargate, with their labels, role and subnets."
+
+[[call]]
+name = "eks:DescribeAccessEntry"
+http = "GET /clusters/{clusterName}/access-entries/{principalArn}"
+approved = true
+returns = "The Kubernetes user name and groups of an IAM user or role."
+
+[[call]]
+name = "eks:ListAssociatedAccessPolicies"
+http = "GET /clusters/{clusterName}/access-entries/{principalArn}/access-policies"
+approved = true
+returns = "Which rights an IAM user or role has in a cluster."
+
+[[call]]
+name = "eks:ListAccessEntries"
+http = "GET /clusters/{clusterName}/access-entries"
+approved = true
+returns = "The ARNs of the IAM users and roles that may use a cluster."
+
+[[call]]
+name = "eks:ListPodIdentityAssociations"
+http = "GET /clusters/{clusterName}/pod-identity-associations"
+approved = true
+returns = "The Kubernetes service accounts that have a role."
+
+[[call]]
+name = "eks:ListNodegroups"
+http = "GET /clusters/{clusterName}/node-groups"
+approved = true
+returns = "The names of a cluster's node groups."
+
+[[call]]
+name = "eks:ListAddons"
+http = "GET /clusters/{clusterName}/addons"
+approved = true
+returns = "The names of a cluster's add-ons."
+
+[[call]]
+name = "eks:ListFargateProfiles"
+http = "GET /clusters/{clusterName}/fargate-profiles"
+approved = true
+returns = "The names of a cluster's Fargate profiles."
+
+[[call]]
+name = "eks:ListClusters"
+http = "GET /clusters"
+approved = true
+returns = "The names of all clusters."

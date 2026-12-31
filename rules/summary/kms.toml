@@ -1,0 +1,12 @@
+[[summary]]
+type = "key"
+fields = [
+    "DescribeKey.KeyMetadata.KeyState",
+    "DescribeKey.KeyMetadata.KeyManager",
+    "DescribeKey.KeyMetadata.KeyUsage",
+    "DescribeKey.KeyMetadata.KeySpec",
+    "DescribeKey.KeyMetadata.Origin",
+    "DescribeKey.KeyMetadata.MultiRegion",
+    "GetKeyRotationStatus.KeyRotationEnabled",
+    "DescribeKey.KeyMetadata.DeletionDate",
+]

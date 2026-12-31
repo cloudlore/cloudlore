@@ -1,0 +1,22 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "sfn:DescribeStateMachine"
+approved = true
+returns = "RISKIEST CALL. The settings of a state machine with its whole definition, which can hold secrets that are passed to a step. cloudlore reads it in memory to find links, then hides it before saving. No runs, and none of their input or output."
+
+[[call]]
+name = "sfn:ListTagsForResource"
+approved = true
+returns = "The tags of state machines and activities. Free text, scanned before saving."
+
+[[call]]
+name = "sfn:ListStateMachines"
+approved = true
+returns = "The names of all state machines."
+
+[[call]]
+name = "sfn:ListActivities"
+approved = true
+returns = "The names of all activities, which are queues for work done outside of AWS. No work."

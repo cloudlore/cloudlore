@@ -1,0 +1,6 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+
+[[call]]
+name = "sts:GetCallerIdentity"
+approved = true
+returns = "The account number, and the name of the user or role being used. Needed by every sync, to know which account this is."

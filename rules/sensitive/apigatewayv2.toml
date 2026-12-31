@@ -1,0 +1,32 @@
+note = "Checked against the API Gateway V2 model on 2026-12-28. AWS marks no field as sensitive, but the fields below can hold secrets. Descriptions and tags are free text and are scanned."
+
+# Stage variables work like environment variables. The names stay visible.
+[[hide]]
+type = "stage"
+field = "GetStages.stageVariables.*"
+
+# Often a fixed header value that only the server behind the API should know. The names stay
+# visible.
+[[hide]]
+type = "api"
+field = "GetIntegrations.items.requestParameters.*"
+
+# Text that is built for a request or an answer, and can hold anything.
+[[hide]]
+type = "api"
+field = "GetIntegrations.items.requestTemplates.*"
+
+[[hide]]
+type = "api"
+field = "GetIntegrations.items.responseParameters.*.*"
+
+# The address of a web service can hold a key, in the path or after the question mark.
+[[hide]]
+type = "api"
+field = "GetIntegrations.items.integrationUri"
+keep_host = true
+
+# A pattern for the token. It can be the token itself.
+[[hide]]
+type = "api"
+field = "GetAuthorizers.items.identityValidationExpression"

@@ -1,0 +1,15 @@
+/target
+/dist
+/.dev
+/cloudlore
+/.claude/settings.local.json
+.DS_Store
+/audit-0.1.0.md
+/fixes-0.1.0.md
+/audit2-0.1.0.md
+/fixes2-0.1.0.md
+/experiment.md
+/plan.md
+/research.md
+/CLAUDE.md
+/doc.md

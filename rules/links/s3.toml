@@ -1,0 +1,22 @@
+# Policies, replication and notifications name other resources by ARN, which gives mentions.
+[[link]]
+type = "bucket"
+field = "GetBucketEncryption.Rule.ApplyServerSideEncryptionByDefault.KMSMasterKeyID"
+kind = "encrypted_by"
+
+[[link]]
+type = "bucket"
+field = "GetBucketReplication.Role"
+kind = "assumes_role"
+
+[[link]]
+type = "bucket"
+field = "GetBucketReplication.Rule.Destination.EncryptionConfiguration.ReplicaKmsKeyID"
+kind = "encrypted_by"
+
+# Where the access logs go. This is a plain name, not an ARN.
+[[link]]
+type = "bucket"
+field = "GetBucketLogging.LoggingEnabled.TargetBucket"
+kind = "mentions"
+names = "bucket"

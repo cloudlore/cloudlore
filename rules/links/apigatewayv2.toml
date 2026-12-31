@@ -1,0 +1,52 @@
+[[link]]
+type = "api"
+field = "GetIntegrations.items.integrationUri"
+kind = "invokes"
+
+[[link]]
+type = "api"
+field = "GetIntegrations.items.credentialsArn"
+kind = "assumes_role"
+# The role of the caller, not a role of ours.
+ignore = ["arn:aws:iam::*:user/*"]
+
+[[link]]
+type = "api"
+field = "GetIntegrations.items.connectionId"
+kind = "routes_to"
+
+# A function that decides who gets in.
+[[link]]
+type = "api"
+field = "GetAuthorizers.items.authorizerUri"
+kind = "invokes"
+
+[[link]]
+type = "api"
+field = "GetAuthorizers.items.authorizerCredentialsArn"
+kind = "assumes_role"
+
+[[link]]
+type = "domain-name"
+field = "GetApiMappings.items.apiId"
+kind = "routes_to"
+
+[[link]]
+type = "domain-name"
+field = "GetDomainNames.domainNameConfigurations.certificateArn"
+kind = "uses_certificate"
+
+[[link]]
+type = "domain-name"
+field = "GetDomainNames.domainNameConfigurations.ownershipVerificationCertificateArn"
+kind = "uses_certificate"
+
+[[link]]
+type = "vpc-link"
+field = "GetVpcLinks.subnetIds"
+kind = "in_network"
+
+[[link]]
+type = "vpc-link"
+field = "GetVpcLinks.securityGroupIds"
+kind = "protected_by"

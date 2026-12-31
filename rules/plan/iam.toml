@@ -1,0 +1,386 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "iam"
+signing_name = "iam"
+host = "iam.amazonaws.com"
+global = true
+
+[protocol]
+format = "aws_query"
+version = "2010-05-08"
+
+# One call returns users, groups, roles and policies, with their documents and how they are
+# connected. It lists the AWS policies that are in use, not all of them.
+[[list]]
+call = "GetAccountAuthorizationDetails"
+paging = { input = "Marker", output = "Marker", more = "IsTruncated" }
+json = [
+    "UserDetailList.UserPolicyList.PolicyDocument",
+    "GroupDetailList.GroupPolicyList.PolicyDocument",
+    "RoleDetailList.AssumeRolePolicyDocument",
+    "RoleDetailList.RolePolicyList.PolicyDocument",
+    "RoleDetailList.InstanceProfileList.Roles.AssumeRolePolicyDocument",
+    "Policies.PolicyVersionList.Document",
+]
+
+[[list.find]]
+type = "user"
+items = "UserDetailList"
+name = "UserName"
+arn = "Arn"
+arn_like = "arn:aws:iam::{account}:user/{path}"
+tags = "Tags"
+
+[[list.find]]
+type = "group"
+items = "GroupDetailList"
+name = "GroupName"
+arn = "Arn"
+arn_like = "arn:aws:iam::{account}:group/{path}"
+
+[[list.find]]
+type = "role"
+items = "RoleDetailList"
+name = "RoleName"
+arn = "Arn"
+arn_like = "arn:aws:iam::{account}:role/{path}"
+tags = "Tags"
+
+[[list.find]]
+type = "policy"
+items = "Policies"
+name = "PolicyName"
+arn = "Arn"
+arn_like = "arn:aws:iam::{account}:policy/{path}"
+
+[[list]]
+call = "ListInstanceProfiles"
+paging = { input = "Marker", output = "Marker", more = "IsTruncated" }
+json = ["InstanceProfiles.Roles.AssumeRolePolicyDocument"]
+
+[[list.find]]
+type = "instance-profile"
+items = "InstanceProfiles"
+name = "InstanceProfileName"
+arn = "Arn"
+arn_like = "arn:aws:iam::{account}:instance-profile/{path}"
+
+# tag:GetResources only knows the tags of IAM if it is asked in us-east-1, so it is no help here.
+[[detail]]
+call = "ListInstanceProfileTags"
+list = "Tags"
+type = "instance-profile"
+bind = { InstanceProfileName = "InstanceProfileName" }
+tags = "Tags"
+paging = { input = "Marker", output = "Marker", more = "IsTruncated" }
+
+[[detail]]
+call = "ListPolicyTags"
+list = "Tags"
+type = "policy"
+bind = { PolicyArn = "Arn" }
+tags = "Tags"
+paging = { input = "Marker", output = "Marker", more = "IsTruncated" }
+
+[[no_detail]]
+type = "policy"
+arn_prefix = "arn:aws:iam::aws:"
+reason = "Policies that AWS manages. They have no tags of this account."
+
+# Adds the description and session length, which the call above leaves out.
+[[join]]
+call = "ListRoles"
+type = "role"
+items = "Roles"
+key = "Arn"
+every = true
+paging = { input = "Marker", output = "Marker", more = "IsTruncated" }
+json = ["Roles.AssumeRolePolicyDocument"]
+
+[[skip]]
+call = "GetAccessKeyLastUsed"
+reason = "Returns the result of a job or a calculation, not configuration."
+
+[[skip]]
+call = "GetAccountPasswordPolicy"
+reason = "Not collected yet. The rules for passwords of users are not shown."
+
+[[skip]]
+call = "GetAccountProperties"
+reason = "Not collected yet. Settings of the whole account are not shown."
+
+[[skip]]
+call = "GetAccountSummary"
+reason = "Not collected yet. The limits of the account and whether its root user has MFA are not shown."
+
+[[skip]]
+call = "GetContextKeysForCustomPolicy"
+reason = "Returns the result of a job or a calculation, not configuration."
+
+[[skip]]
+call = "GetContextKeysForPrincipalPolicy"
+reason = "Returns the result of a job or a calculation, not configuration."
+
+[[skip]]
+call = "GetCredentialReport"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetDelegationRequest"
+reason = "Not collected yet. Requests to delegate access are not shown."
+
+[[skip]]
+call = "GetGroup"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "GetGroupPolicy"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "GetHumanReadableSummary"
+reason = "Returns the result of a job or a calculation, not configuration."
+
+[[skip]]
+call = "GetInstanceProfile"
+reason = "Not collected yet. It would add tags."
+
+[[skip]]
+call = "GetLoginProfile"
+reason = "Not collected yet. Whether a user can sign in to the console is not shown."
+
+[[skip]]
+call = "GetMFADevice"
+reason = "Not collected yet. MFA devices are not shown."
+
+[[skip]]
+call = "GetOpenIDConnectProvider"
+reason = "Not collected yet. Login providers are not shown. Roles still say which ones they trust."
+
+[[skip]]
+call = "GetOrganizationsAccessReport"
+reason = "Returns the result of a job or a calculation, not configuration."
+
+[[skip]]
+call = "GetOutboundWebIdentityFederationInfo"
+reason = "Not collected yet. Whether the account can log in to other systems is not shown."
+
+[[skip]]
+call = "GetPolicy"
+reason = "Not collected yet. It would add tags."
+
+[[skip]]
+call = "GetPolicyVersion"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "GetRole"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "GetRolePolicy"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "GetRoleTemplateVersion"
+reason = "Not collected yet. Templates for roles are not shown. They name policies."
+hides_use = ["iam/policy"]
+
+[[skip]]
+call = "GetSAMLProvider"
+reason = "Not collected yet. Login providers are not shown. Roles still say which ones they trust."
+
+[[skip]]
+call = "GetSSHPublicKey"
+reason = "Not collected yet. SSH keys of users are not shown."
+
+[[skip]]
+call = "GetServerCertificate"
+reason = "Not collected yet. Certificates that were uploaded to IAM are not shown."
+
+[[skip]]
+call = "GetServiceLastAccessedDetails"
+reason = "Returns the result of a job or a calculation, not configuration."
+
+[[skip]]
+call = "GetServiceLastAccessedDetailsWithEntities"
+reason = "Returns the result of a job or a calculation, not configuration."
+
+[[skip]]
+call = "GetServiceLinkedRoleDeletionStatus"
+reason = "Returns the result of a job or a calculation, not configuration."
+
+[[skip]]
+call = "GetUser"
+reason = "Not collected yet. It would add when the password was last used."
+
+[[skip]]
+call = "GetUserPolicy"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "GetWorkloadIdentityProvider"
+reason = "Not collected yet. Workload identities are not shown."
+
+[[skip]]
+call = "GetWorkloadIdentityProviderDeletionStatus"
+reason = "Returns the result of a job or a calculation, not configuration."
+
+[[skip]]
+call = "GetWorkloadIdentityProviderResourcePolicy"
+reason = "Not collected yet. Workload identities are not shown."
+
+[[skip]]
+call = "GetWorkloadIdentityTemplate"
+reason = "Not collected yet. Workload identities are not shown."
+
+[[skip]]
+call = "GetWorkloadIdentityTemplateAttestationPolicy"
+reason = "Not collected yet. Workload identities are not shown."
+
+[[skip]]
+call = "ListAccessKeys"
+reason = "Not collected yet. Which users have access keys, and how old those are, is not shown."
+
+[[skip]]
+call = "ListAccountAliases"
+reason = "Not collected yet. The other name of the account is not shown."
+
+[[skip]]
+call = "ListAttachedGroupPolicies"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListAttachedRolePolicies"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListAttachedUserPolicies"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListDelegationRequests"
+reason = "Not collected yet. Requests to delegate access are not shown."
+
+[[skip]]
+call = "ListEntitiesForPolicy"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListGroupPolicies"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListGroups"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListGroupsForUser"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListInstanceProfilesForRole"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListMFADeviceTags"
+reason = "Not collected yet. MFA devices are not shown."
+
+[[skip]]
+call = "ListMFADevices"
+reason = "Not collected yet. MFA devices are not shown."
+
+[[skip]]
+call = "ListOpenIDConnectProviderTags"
+reason = "Not collected yet. Login providers are not shown. Roles still say which ones they trust."
+
+[[skip]]
+call = "ListOpenIDConnectProviders"
+reason = "Not collected yet. Login providers are not shown. Roles still say which ones they trust."
+
+[[skip]]
+call = "ListOrganizationsFeatures"
+reason = "Not collected yet. Settings of the organization are not shown."
+
+[[skip]]
+call = "ListPolicies"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListPoliciesGrantingServiceAccess"
+reason = "Returns the result of a job or a calculation, not configuration."
+
+[[skip]]
+call = "ListPolicyVersions"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListRolePolicies"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListRoleTags"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListSAMLProviderTags"
+reason = "Not collected yet. Login providers are not shown. Roles still say which ones they trust."
+
+[[skip]]
+call = "ListSAMLProviders"
+reason = "Not collected yet. Login providers are not shown. Roles still say which ones they trust."
+
+[[skip]]
+call = "ListSSHPublicKeys"
+reason = "Not collected yet. SSH keys of users are not shown."
+
+[[skip]]
+call = "ListServerCertificateTags"
+reason = "Not collected yet. Certificates that were uploaded to IAM are not shown."
+
+[[skip]]
+call = "ListServerCertificates"
+reason = "Not collected yet. Certificates that were uploaded to IAM are not shown."
+
+[[skip]]
+call = "ListServiceSpecificCredentials"
+reason = "Not collected yet. Logins of users for single services are not shown."
+
+[[skip]]
+call = "ListSigningCertificates"
+reason = "Not collected yet. Signing certificates of users are not shown."
+
+[[skip]]
+call = "ListUserPolicies"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListUserTags"
+reason = "Adds nothing. GetAccountAuthorizationDetails already returns it."
+
+[[skip]]
+call = "ListUsers"
+reason = "Not collected yet. It would add when each password was last used."
+
+[[skip]]
+call = "ListVirtualMFADevices"
+reason = "Not collected yet. MFA devices are not shown."
+
+[[skip]]
+call = "ListWorkloadIdentityProviderOutboundSigners"
+reason = "Not collected yet. Workload identities are not shown."
+
+[[skip]]
+call = "ListWorkloadIdentityProviderTags"
+reason = "Not collected yet. Workload identities are not shown."
+
+[[skip]]
+call = "ListWorkloadIdentityProviders"
+reason = "Not collected yet. Workload identities are not shown."
+
+[[skip]]
+call = "ListWorkloadIdentityTemplateTags"
+reason = "Not collected yet. Workload identities are not shown."
+
+[[skip]]
+call = "ListWorkloadIdentityTemplates"
+reason = "Not collected yet. Workload identities are not shown."

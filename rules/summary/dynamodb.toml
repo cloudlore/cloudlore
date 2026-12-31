@@ -1,0 +1,12 @@
+[[summary]]
+type = "table"
+fields = [
+    "DescribeTable.Table.TableStatus",
+    "DescribeTable.Table.SSEDescription.SSEType",
+    "DescribeTable.Table.DeletionProtectionEnabled",
+    "DescribeContinuousBackups.ContinuousBackupsDescription.PointInTimeRecoveryDescription.PointInTimeRecoveryStatus",
+    "DescribeTable.Table.BillingModeSummary.BillingMode",
+    "DescribeTable.Table.KeySchema.AttributeName",
+    "DescribeTable.Table.StreamSpecification.StreamViewType",
+    "DescribeTimeToLive.TimeToLiveDescription.TimeToLiveStatus",
+]

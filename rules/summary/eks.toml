@@ -1,0 +1,57 @@
+[[summary]]
+type = "cluster"
+fields = [
+    "DescribeCluster.cluster.version",
+    "DescribeCluster.cluster.status",
+    "DescribeCluster.cluster.resourcesVpcConfig.endpointPublicAccess",
+    "DescribeCluster.cluster.resourcesVpcConfig.publicAccessCidrs",
+    "DescribeCluster.cluster.resourcesVpcConfig.endpointPrivateAccess",
+    "DescribeCluster.cluster.accessConfig.authenticationMode",
+    "DescribeCluster.cluster.computeConfig.enabled",
+    "DescribeCluster.cluster.deletionProtection",
+]
+
+[[summary]]
+type = "node-group"
+fields = [
+    "DescribeNodegroup.nodegroup.version",
+    "DescribeNodegroup.nodegroup.status",
+    "DescribeNodegroup.nodegroup.instanceTypes",
+    "DescribeNodegroup.nodegroup.scalingConfig.minSize",
+    "DescribeNodegroup.nodegroup.scalingConfig.maxSize",
+    "DescribeNodegroup.nodegroup.scalingConfig.desiredSize",
+    "DescribeNodegroup.nodegroup.capacityType",
+    "DescribeNodegroup.nodegroup.amiType",
+]
+
+[[summary]]
+type = "addon"
+fields = [
+    "DescribeAddon.addon.addonVersion",
+    "DescribeAddon.addon.status",
+]
+
+[[summary]]
+type = "fargate-profile"
+fields = [
+    "DescribeFargateProfile.fargateProfile.selectors.namespace",
+    "DescribeFargateProfile.fargateProfile.status",
+]
+
+[[summary]]
+type = "access-entry"
+fields = [
+    "ListAssociatedAccessPolicies.associatedAccessPolicies.policyArn",
+    "ListAssociatedAccessPolicies.associatedAccessPolicies.accessScope.type",
+    "ListAssociatedAccessPolicies.associatedAccessPolicies.accessScope.namespaces",
+    "DescribeAccessEntry.accessEntry.kubernetesGroups",
+    "DescribeAccessEntry.accessEntry.username",
+    "DescribeAccessEntry.accessEntry.type",
+]
+
+[[summary]]
+type = "pod-identity"
+fields = [
+    "DescribePodIdentityAssociation.association.namespace",
+    "DescribePodIdentityAssociation.association.serviceAccount",
+]

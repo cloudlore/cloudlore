@@ -1,0 +1,59 @@
+[[link]]
+type = "cluster"
+field = "DescribeCacheClusters.SecurityGroups.SecurityGroupId"
+kind = "protected_by"
+
+[[link]]
+type = "cluster"
+field = "DescribeCacheClusters.CacheSubnetGroupName"
+kind = "in_network"
+names = "subnet-group"
+
+[[link]]
+type = "cluster"
+field = "DescribeCacheClusters.ReplicationGroupId"
+kind = "member_of"
+names = "replication-group"
+
+# Where the cache writes its logs.
+[[link]]
+type = "cluster"
+field = "DescribeCacheClusters.LogDeliveryConfigurations.DestinationDetails.CloudWatchLogsDetails.LogGroup"
+kind = "mentions"
+names = "logs/log-group"
+
+[[link]]
+type = "replication-group"
+field = "DescribeReplicationGroups.KmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "replication-group"
+field = "DescribeReplicationGroups.LogDeliveryConfigurations.DestinationDetails.CloudWatchLogsDetails.LogGroup"
+kind = "mentions"
+names = "logs/log-group"
+
+[[link]]
+type = "serverless-cache"
+field = "DescribeServerlessCaches.SecurityGroupIds"
+kind = "protected_by"
+
+[[link]]
+type = "serverless-cache"
+field = "DescribeServerlessCaches.SubnetIds"
+kind = "in_network"
+
+[[link]]
+type = "serverless-cache"
+field = "DescribeServerlessCaches.KmsKeyId"
+kind = "encrypted_by"
+
+[[link]]
+type = "subnet-group"
+field = "DescribeCacheSubnetGroups.Subnets.SubnetIdentifier"
+kind = "in_network"
+
+[[link]]
+type = "subnet-group"
+field = "DescribeCacheSubnetGroups.VpcId"
+kind = "in_network"

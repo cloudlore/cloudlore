@@ -1,0 +1,268 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "ecs"
+signing_name = "ecs"
+host = "ecs.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "AmazonEC2ContainerServiceV20141113"
+
+[[list]]
+call = "ListClusters"
+input = { maxResults = 100 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "cluster"
+items = "clusterArns"
+name = "."
+name_after_last = "/"
+arn = "."
+arn_like = "arn:aws:ecs:{region}:{account}:cluster/{name}"
+
+# Without a cluster, this only covers the one called "default".
+[[list]]
+call = "ListServices"
+for_each = "cluster"
+bind = { cluster = "." }
+input = { maxResults = 100 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "service"
+items = "serviceArns"
+name = "."
+name_after_last = "/"
+arn = "."
+arn_like = "arn:aws:ecs:{region}:{account}:service/{path}"
+# Services from before 2021 have an ARN without the cluster until somebody migrates them. So two
+# clusters can each have a service with the same ARN.
+parent_in_arn = "cluster"
+
+# Families whose versions were all retired are left out. A service can still run one of those,
+# see [[also]] below.
+[[list]]
+call = "ListTaskDefinitionFamilies"
+input = { status = "ACTIVE", maxResults = 100 }
+paging = { input = "nextToken", output = "nextToken" }
+
+[[list.find]]
+type = "task-definition"
+items = "families"
+name = "."
+# The real ARN ends in a version number. DescribeTaskDefinition returns it.
+arn = "arn:aws:ecs:{region}:{account}:task-definition/{name}"
+arn_like = "arn:aws:ecs:{region}:{account}:task-definition/{name}:{version}"
+leaves_out = "Only the newest version of each family is read, and those that are in use."
+# Without a version, this means the newest one, which is the one we ask for.
+refs = ["arn:aws:ecs:{region}:{account}:task-definition/{name}"]
+
+[[join]]
+call = "DescribeClusters"
+other_fields = ["failures"]
+type = "cluster"
+batch = { input = "clusters", path = ".", size = 100 }
+# ECS leaves these out unless asked. STATISTICS only counts running tasks.
+input = { include = ["ATTACHMENTS", "CONFIGURATIONS", "SETTINGS", "TAGS"] }
+items = "clusters"
+key = "clusterArn"
+single = true
+tags = "tags"
+
+[[join]]
+call = "DescribeServices"
+other_fields = ["failures"]
+type = "service"
+batch = { input = "services", path = ".", size = 10 }
+same = ["cluster"]
+input = { include = ["TAGS"] }
+items = "services"
+key = "serviceArn"
+single = true
+tags = "tags"
+
+# A service can run an older version than the newest one, or one that was retired.
+[[also]]
+type = "task-definition"
+from = "service"
+field = "DescribeServices.taskDefinition"
+
+[[also]]
+type = "task-definition"
+from = "service"
+field = "DescribeServices.taskSets.taskDefinition"
+
+# During a deployment, the older version still runs.
+[[also]]
+type = "task-definition"
+from = "service"
+field = "DescribeServices.deployments.taskDefinition"
+
+# A rule can start one version, and then it is the only one that says so.
+[[also]]
+type = "task-definition"
+from = "events/rule"
+field = "ListTargetsByRule.Targets.EcsParameters.TaskDefinitionArn"
+
+# With only the name of a family, ECS returns its newest version.
+[[detail]]
+call = "DescribeTaskDefinition"
+type = "task-definition"
+bind = { taskDefinition = "." }
+input = { include = ["TAGS"] }
+arn = "taskDefinition.taskDefinitionArn"
+tags = "tags"
+
+[[limit]]
+call = "ListTaskDefinitionFamilies"
+reason = "Task definitions whose versions were all retired are only shown if a service or a rule still runs one. A state machine or a single task can still run one, with its own roles, images, log groups, secrets, parameters and buckets."
+hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket"]
+
+[[skip]]
+call = "DescribeCapacityProviders"
+reason = "Not collected yet. Clusters only show the names of their capacity providers. Such a provider has an Auto Scaling group, or a role, an instance profile, subnets and security groups."
+hides_use = ["autoscaling/group", "iam/role", "iam/instance-profile", "ec2/subnet", "ec2/security-group"]
+about = ["ecs/capacity-provider"]
+often = true
+
+[[skip]]
+call = "DescribeContainerInstances"
+reason = "Not collected yet. The servers that belong to a cluster are not shown."
+hides_use = ["ec2/instance"]
+about = ["ecs/cluster"]
+
+[[skip]]
+call = "DescribeDaemon"
+reason = "Not collected yet. Daemons, which run one task on every server of a cluster, are not shown."
+hides_use = ["ecs/cluster"]
+about = ["ecs/cluster"]
+
+[[skip]]
+call = "DescribeDaemonDeployments"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "DescribeDaemonRevisions"
+reason = "Not collected yet. Past versions of daemons are not shown. They can use images, log groups, secrets and parameters. The answer may hold log settings with secrets, so they must be hidden first."
+hides_use = ["ecs/cluster", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter"]
+about = ["ecs/cluster"]
+
+[[skip]]
+call = "DescribeDaemonTaskDefinition"
+reason = "Not collected yet. The task definitions of daemons are not shown. They can use roles, images, log groups, secrets, parameters and buckets. The answer can hold environment variables, so they must be hidden first."
+hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket"]
+
+[[skip]]
+call = "DescribeExpressGatewayService"
+reason = "Not collected yet. Express services are not shown with their own settings. They can use roles, images, security groups, subnets, a log group, secrets, parameters, a certificate and a load balancer. The answer can hold environment variables, so they must be hidden first."
+hides_use = ["ecs/cluster", "ecs/task-definition", "iam/role", "ecr/repository", "ec2/security-group", "ec2/subnet", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "acm/certificate", "elbv2/load-balancer"]
+about = ["ecs/cluster"]
+
+[[skip]]
+call = "DescribeGateway"
+reason = "Not collected yet. ECS gateways and their routes are not shown. They lead to services, and can use a role, security groups, subnets, a load balancer, a certificate and a bucket for logs."
+hides_use = ["ecs/cluster", "ecs/service", "iam/role", "ec2/security-group", "ec2/subnet", "s3/bucket", "elbv2/load-balancer", "elbv2/listener", "elbv2/listener-rule", "acm/certificate"]
+
+[[skip]]
+call = "DescribeGatewayResources"
+reason = "Not collected yet. ECS gateways and their routes are not shown. They lead to services, and can use a role, security groups, subnets, a load balancer, a certificate and a bucket for logs."
+hides_use = ["ecs/cluster", "ecs/service", "iam/role", "ec2/security-group", "ec2/subnet", "s3/bucket", "elbv2/load-balancer", "elbv2/listener", "elbv2/listener-rule", "acm/certificate"]
+
+[[skip]]
+call = "DescribeGatewayRoute"
+reason = "Not collected yet. ECS gateways and their routes are not shown. They lead to services, and can use a role, security groups, subnets, a load balancer, a certificate and a bucket for logs."
+hides_use = ["ecs/cluster", "ecs/service", "iam/role", "ec2/security-group", "ec2/subnet", "s3/bucket", "elbv2/load-balancer", "elbv2/listener", "elbv2/listener-rule", "acm/certificate"]
+
+[[skip]]
+call = "DescribeServiceDeployments"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "DescribeServiceRevisions"
+reason = "Not collected yet. Past versions of services are not shown. A service can go back to one, with its own task definition, roles, network, target groups, KMS key, log groups and secrets. The answer can hold log settings with secrets, so they must be hidden first."
+hides_use = ["ecs/task-definition", "iam/role", "ecr/repository", "ec2/security-group", "ec2/subnet", "elbv2/target-group", "kms/key", "logs/log-group", "secretsmanager/secret", "ssm/parameter"]
+about = ["ecs/cluster"]
+
+[[skip]]
+call = "DescribeTaskSets"
+reason = "Not collected yet. DescribeServices already returns the task sets. This would add their tags."
+
+[[skip]]
+call = "DescribeTasks"
+reason = "Not collected yet. Tasks that run without a service are not shown. They can use an older task definition, a role, subnets, security groups and a KMS key. The answer can hold environment variables, so they must be hidden first."
+hides_use = ["ecs/task-definition", "iam/role", "ec2/subnet", "ec2/security-group", "kms/key", "ec2/network-interface", "ecs/cluster"]
+about = ["ecs/task", "ecs/cluster"]
+often = true
+
+[[skip]]
+call = "GetTaskProtection"
+reason = "Shows which running tasks are protected right now, not configuration."
+
+[[skip]]
+call = "ListAccountSettings"
+reason = "Not collected yet. The account's default settings are not shown."
+
+[[skip]]
+call = "ListAttributes"
+reason = "Not collected yet. Custom attributes of servers, used to place tasks, are not shown."
+
+[[skip]]
+call = "ListContainerInstances"
+reason = "Not collected yet. The servers that belong to a cluster are not shown."
+hides_use = ["ec2/instance"]
+about = ["ecs/cluster"]
+
+[[skip]]
+call = "ListDaemonDeployments"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "ListDaemonTaskDefinitions"
+reason = "Not collected yet. Daemons, which run one task on every server, are not shown."
+
+[[skip]]
+call = "ListDaemons"
+reason = "Not collected yet. Daemons, which run one task on every server of a cluster, are not shown."
+hides_use = ["ecs/cluster"]
+about = ["ecs/cluster"]
+
+[[skip]]
+call = "ListGatewayClusterAssociations"
+reason = "Not collected yet. ECS gateways and their routes are not shown. They lead to services, and can use a role, security groups, subnets, a load balancer, a certificate and a bucket for logs."
+hides_use = ["ecs/cluster", "ecs/service", "iam/role", "ec2/security-group", "ec2/subnet", "s3/bucket", "elbv2/load-balancer", "elbv2/listener", "elbv2/listener-rule", "acm/certificate"]
+
+[[skip]]
+call = "ListGatewayRoutes"
+reason = "Not collected yet. ECS gateways and their routes are not shown. They lead to services, and can use a role, security groups, subnets, a load balancer, a certificate and a bucket for logs."
+hides_use = ["ecs/cluster", "ecs/service", "iam/role", "ec2/security-group", "ec2/subnet", "s3/bucket", "elbv2/load-balancer", "elbv2/listener", "elbv2/listener-rule", "acm/certificate"]
+
+[[skip]]
+call = "ListGateways"
+reason = "Not collected yet. ECS gateways and their routes are not shown."
+
+[[skip]]
+call = "ListServiceDeployments"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "ListServicesByNamespace"
+reason = "Adds nothing. ListServices already returns the services of every cluster, and DescribeServices their namespace."
+
+[[skip]]
+call = "ListTagsForResource"
+reason = "Adds nothing. The describe calls already return the tags of clusters, services and task definitions."
+
+[[skip]]
+call = "ListTaskDefinitions"
+reason = "Not collected yet. Versions of a task definition that are neither the newest nor used by a service or a rule are not shown. A state machine, a schedule or a single task can still run one, with its own roles, images, log groups, secrets, parameters and buckets."
+hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket"]
+about = ["ecs/task-definition"]
+
+[[skip]]
+call = "ListTasks"
+reason = "Not collected yet. Tasks that run without a service are not shown. They can use an older task definition, a role, subnets, security groups and a KMS key. The answer can hold environment variables, so they must be hidden first."
+hides_use = ["ecs/task-definition", "iam/role", "ec2/subnet", "ec2/security-group", "kms/key", "ec2/network-interface", "ecs/cluster"]
+about = ["ecs/task", "ecs/cluster"]
+often = true
+

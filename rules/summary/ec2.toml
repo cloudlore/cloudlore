@@ -1,0 +1,126 @@
+[[summary]]
+type = "instance"
+fields = [
+    "DescribeInstances.instanceState",
+    "DescribeInstances.instanceType",
+    "DescribeInstances.ipAddress",
+    "DescribeInstances.privateIpAddress",
+    "DescribeInstances.metadataOptions.httpTokens",
+    "DescribeInstances.platformDetails",
+    "DescribeInstances.imageId",
+    "DescribeInstances.launchTime",
+]
+
+[[summary]]
+type = "vpc"
+fields = [
+    "DescribeVpcs.cidrBlock",
+    "DescribeVpcs.isDefault",
+    "DescribeVpcs.state",
+]
+
+[[summary]]
+type = "subnet"
+fields = [
+    "DescribeSubnets.mapPublicIpOnLaunch",
+    "DescribeSubnets.cidrBlock",
+    "DescribeSubnets.availabilityZone",
+    "DescribeSubnets.defaultForAz",
+    "DescribeSubnets.state",
+]
+
+[[summary]]
+type = "route-table"
+fields = [
+    "DescribeRouteTables.associationSet.main",
+    "DescribeRouteTables.routeSet.destinationCidrBlock",
+    "DescribeRouteTables.routeSet.destinationIpv6CidrBlock",
+    "DescribeRouteTables.routeSet.state",
+]
+
+[[summary]]
+type = "internet-gateway"
+fields = [
+    "DescribeInternetGateways.attachmentSet.state",
+    "DescribeInternetGateways.internetGatewayId",
+    "DescribeInternetGateways.ownerId",
+]
+
+[[summary]]
+type = "nat-gateway"
+fields = [
+    "DescribeNatGateways.connectivityType",
+    "DescribeNatGateways.state",
+    "DescribeNatGateways.natGatewayAddressSet.publicIp",
+    "DescribeNatGateways.natGatewayAddressSet.privateIp",
+]
+
+[[summary]]
+type = "security-group"
+fields = [
+    "DescribeSecurityGroups.ipPermissions.ipRanges.cidrIp",
+    "DescribeSecurityGroups.ipPermissions.ipv6Ranges.cidrIpv6",
+    "DescribeSecurityGroups.ipPermissions.prefixListIds.prefixListId",
+    "DescribeSecurityGroups.ipPermissions.ipProtocol",
+    "DescribeSecurityGroups.ipPermissions.fromPort",
+    "DescribeSecurityGroups.ipPermissions.toPort",
+]
+
+[[summary]]
+type = "network-acl"
+fields = [
+    "DescribeNetworkAcls.default",
+    "DescribeNetworkAcls.entrySet.ruleAction",
+    "DescribeNetworkAcls.entrySet.cidrBlock",
+    "DescribeNetworkAcls.entrySet.egress",
+]
+
+[[summary]]
+type = "volume"
+fields = [
+    "DescribeVolumes.status",
+    "DescribeVolumes.size",
+    "DescribeVolumes.volumeType",
+    "DescribeVolumes.encrypted",
+    "DescribeVolumes.availabilityZone",
+    "DescribeVolumes.createTime",
+]
+
+[[summary]]
+type = "address"
+fields = [
+    "DescribeAddresses.publicIp",
+    "DescribeAddresses.associationId",
+    "DescribeAddresses.privateIpAddress",
+    "DescribeAddresses.domain",
+]
+
+[[summary]]
+type = "network-interface"
+fields = [
+    "DescribeNetworkInterfaces.status",
+    "DescribeNetworkInterfaces.interfaceType",
+    "DescribeNetworkInterfaces.privateIpAddress",
+    "DescribeNetworkInterfaces.association.publicIp",
+    "DescribeNetworkInterfaces.requesterManaged",
+]
+
+[[summary]]
+type = "launch-template"
+fields = [
+    "DescribeLaunchTemplateVersions.launchTemplateData.instanceType",
+    "DescribeLaunchTemplateVersions.launchTemplateData.imageId",
+    "DescribeLaunchTemplateVersions.launchTemplateData.metadataOptions.httpTokens",
+    "DescribeLaunchTemplates.defaultVersionNumber",
+    "DescribeLaunchTemplates.latestVersionNumber",
+    "DescribeLaunchTemplates.createTime",
+]
+
+[[summary]]
+type = "vpc-endpoint"
+fields = [
+    "DescribeVpcEndpoints.serviceName",
+    "DescribeVpcEndpoints.vpcEndpointType",
+    "DescribeVpcEndpoints.state",
+    "DescribeVpcEndpoints.privateDnsEnabled",
+]

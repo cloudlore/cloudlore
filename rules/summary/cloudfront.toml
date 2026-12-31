@@ -1,0 +1,11 @@
+[[summary]]
+type = "distribution"
+fields = [
+    "ListDistributions.Enabled",
+    "ListDistributions.DomainName",
+    "ListDistributions.Aliases.Items.CNAME",
+    "ListDistributions.DefaultCacheBehavior.ViewerProtocolPolicy",
+    "ListDistributions.ViewerCertificate.MinimumProtocolVersion",
+    "ListDistributions.Restrictions.GeoRestriction.RestrictionType",
+    "ListDistributions.Status",
+]

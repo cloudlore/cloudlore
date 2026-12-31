@@ -1,0 +1,57 @@
+[[link]]
+type = "event-bus"
+field = "DescribeEventBus.KmsKeyIdentifier"
+kind = "encrypted_by"
+
+[[link]]
+type = "event-bus"
+field = "DescribeEventBus.DeadLetterConfig.Arn"
+kind = "sends_failures_to"
+
+[[link]]
+type = "rule"
+field = "ListRules.EventBusName"
+kind = "member_of"
+names = "event-bus"
+
+[[link]]
+type = "rule"
+field = "ListTargetsByRule.Targets.Arn"
+kind = "invokes"
+
+[[link]]
+type = "rule"
+field = "ListTargetsByRule.Targets.DeadLetterConfig.Arn"
+kind = "sends_failures_to"
+
+[[link]]
+type = "rule"
+field = "ListTargetsByRule.Targets.RoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "rule"
+field = "ListRules.RoleArn"
+kind = "assumes_role"
+
+# For ECS, the target above is the cluster. This is what runs there.
+[[link]]
+type = "rule"
+field = "ListTargetsByRule.Targets.EcsParameters.TaskDefinitionArn"
+kind = "runs"
+
+[[link]]
+type = "rule"
+field = "ListTargetsByRule.Targets.EcsParameters.NetworkConfiguration.awsvpcConfiguration.Subnets"
+kind = "in_network"
+
+[[link]]
+type = "rule"
+field = "ListTargetsByRule.Targets.EcsParameters.NetworkConfiguration.awsvpcConfiguration.SecurityGroups"
+kind = "protected_by"
+
+# The connection holds the login for the address.
+[[link]]
+type = "api-destination"
+field = "ListApiDestinations.ConnectionArn"
+kind = "attached_to"

@@ -1,0 +1,2 @@
+note = "Checked against the ACM model on 2026-12-28. AWS marks no field in the answers we use as sensitive. The records that prove who owns a domain are public in its DNS. ACM only returns private keys in ExportCertificate, which is never called. Tags are free text and are scanned."
+hide = []

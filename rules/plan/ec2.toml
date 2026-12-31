@@ -1,0 +1,1459 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "ec2"
+signing_name = "ec2"
+host = "ec2.{region}.amazonaws.com"
+
+[protocol]
+format = "ec2_query"
+version = "2016-11-15"
+
+# Resources are named after their ID, and shown with the tag called Name if they have one.
+# Subnets and other parts of a network can belong to another account that shares them.
+# `IncludeManagedResources` adds what AWS services run in this account. Without it, some of that is
+# silently left out.
+
+[[list]]
+call = "DescribeInstances"
+input = { IncludeManagedResources = true, MaxResults = 1000 }
+paging = { input = "NextToken", output = "nextToken" }
+
+[[list.find]]
+type = "instance"
+items = "reservationSet.instancesSet"
+name = "instanceId"
+arn = "arn:aws:ec2:{region}:{account}:instance/{name}"
+title = "tagSet[key=Name].value"
+refs = ["instanceId", "dnsName"]
+tags = "tagSet"
+
+[[list]]
+call = "DescribeVpcs"
+input = { MaxResults = 1000 }
+paging = { input = "NextToken", output = "nextToken" }
+
+[[list.find]]
+type = "vpc"
+items = "vpcSet"
+name = "vpcId"
+arn = "arn:aws:ec2:{region}:{owner}:vpc/{name}"
+owner = "ownerId"
+title = "tagSet[key=Name].value"
+refs = ["vpcId"]
+tags = "tagSet"
+
+[[list]]
+call = "DescribeSubnets"
+input = { MaxResults = 1000 }
+paging = { input = "NextToken", output = "nextToken" }
+
+[[list.find]]
+type = "subnet"
+items = "subnetSet"
+name = "subnetId"
+arn = "arn:aws:ec2:{region}:{owner}:subnet/{name}"
+owner = "ownerId"
+title = "tagSet[key=Name].value"
+refs = ["subnetId"]
+tags = "tagSet"
+
+[[list]]
+call = "DescribeRouteTables"
+# EC2 refuses more than 100 here.
+input = { MaxResults = 100 }
+paging = { input = "NextToken", output = "nextToken" }
+
+[[list.find]]
+type = "route-table"
+items = "routeTableSet"
+name = "routeTableId"
+arn = "arn:aws:ec2:{region}:{owner}:route-table/{name}"
+owner = "ownerId"
+title = "tagSet[key=Name].value"
+refs = ["routeTableId"]
+tags = "tagSet"
+
+[[list]]
+call = "DescribeInternetGateways"
+input = { MaxResults = 1000 }
+paging = { input = "NextToken", output = "nextToken" }
+
+[[list.find]]
+type = "internet-gateway"
+items = "internetGatewaySet"
+name = "internetGatewayId"
+arn = "arn:aws:ec2:{region}:{owner}:internet-gateway/{name}"
+owner = "ownerId"
+title = "tagSet[key=Name].value"
+refs = ["internetGatewayId"]
+tags = "tagSet"
+
+[[list]]
+call = "DescribeNatGateways"
+input = { MaxResults = 1000 }
+paging = { input = "NextToken", output = "nextToken" }
+
+[[list.find]]
+type = "nat-gateway"
+items = "natGatewaySet"
+name = "natGatewayId"
+arn = "arn:aws:ec2:{region}:{account}:natgateway/{name}"
+title = "tagSet[key=Name].value"
+refs = ["natGatewayId"]
+tags = "tagSet"
+
+[[list]]
+call = "DescribeSecurityGroups"
+input = { MaxResults = 1000 }
+paging = { input = "NextToken", output = "nextToken" }
+
+[[list.find]]
+type = "security-group"
+items = "securityGroupInfo"
+name = "groupId"
+arn = "arn:aws:ec2:{region}:{owner}:security-group/{name}"
+owner = "ownerId"
+title = "groupName"
+refs = ["groupId"]
+tags = "tagSet"
+
+[[list]]
+call = "DescribeVolumes"
+input = { IncludeManagedResources = true, MaxResults = 1000 }
+paging = { input = "NextToken", output = "nextToken" }
+
+[[list.find]]
+type = "volume"
+items = "volumeSet"
+name = "volumeId"
+arn = "arn:aws:ec2:{region}:{account}:volume/{name}"
+title = "tagSet[key=Name].value"
+refs = ["volumeId"]
+tags = "tagSet"
+
+# Returns everything at once.
+[[list]]
+call = "DescribeAddresses"
+
+[[list.find]]
+type = "address"
+items = "addressesSet"
+name = "allocationId"
+arn = "arn:aws:ec2:{region}:{account}:elastic-ip/{name}"
+title = "tagSet[key=Name].value"
+refs = ["allocationId", "publicIp"]
+tags = "tagSet"
+
+[[list]]
+call = "DescribeLaunchTemplates"
+input = { IncludeManagedResources = true, MaxResults = 200 }
+paging = { input = "NextToken", output = "nextToken" }
+
+[[list.find]]
+type = "launch-template"
+items = "launchTemplates"
+name = "launchTemplateId"
+arn = "arn:aws:ec2:{region}:{account}:launch-template/{name}"
+title = "launchTemplateName"
+refs = ["launchTemplateId"]
+tags = "tagSet"
+
+[[list]]
+call = "DescribeNetworkInterfaces"
+input = { IncludeManagedResources = true, MaxResults = 1000 }
+paging = { input = "NextToken", output = "nextToken" }
+
+[[list.find]]
+type = "network-interface"
+items = "networkInterfaceSet"
+name = "networkInterfaceId"
+arn = "arn:aws:ec2:{region}:{owner}:network-interface/{name}"
+owner = "ownerId"
+title = "tagSet[key=Name].value"
+refs = ["networkInterfaceId"]
+tags = "tagSet"
+
+[[list]]
+call = "DescribeNetworkAcls"
+input = { MaxResults = 1000 }
+paging = { input = "NextToken", output = "nextToken" }
+
+[[list.find]]
+type = "network-acl"
+items = "networkAclSet"
+name = "networkAclId"
+arn = "arn:aws:ec2:{region}:{owner}:network-acl/{name}"
+owner = "ownerId"
+title = "tagSet[key=Name].value"
+refs = ["networkAclId"]
+tags = "tagSet"
+
+[[list]]
+call = "DescribeVpcEndpoints"
+input = { MaxResults = 1000 }
+json = ["vpcEndpointSet.policyDocument"]
+paging = { input = "NextToken", output = "nextToken" }
+
+[[list.find]]
+type = "vpc-endpoint"
+items = "vpcEndpointSet"
+name = "vpcEndpointId"
+arn = "arn:aws:ec2:{region}:{owner}:vpc-endpoint/{name}"
+owner = "ownerId"
+title = "tagSet[key=Name].value"
+refs = ["vpcEndpointId", "dnsEntrySet.dnsName"]
+# With private DNS, the list also has the address that everyone uses for the service, such as
+# sqs.us-east-1.amazonaws.com. Every queue address would then name this endpoint.
+own_hosts = ".vpce.amazonaws.com"
+tags = "tagSet"
+
+# Without a template, this covers all of them. Older versions are not shown.
+[[join]]
+call = "DescribeLaunchTemplateVersions"
+type = "launch-template"
+input = { LaunchTemplateVersion = ["$Latest", "$Default"], IncludeManagedResources = true, MaxResults = 200 }
+paging = { input = "NextToken", output = "nextToken" }
+items = "launchTemplateVersionSet"
+key = "launchTemplateId"
+every = true
+
+# These can use a version that the call above does not return. COVERAGE.md then has a gap for them.
+[[version]]
+type = "launch-template"
+call = "DescribeLaunchTemplateVersions"
+number = "versionNumber"
+from = "autoscaling/group"
+field = "DescribeAutoScalingGroups.LaunchTemplate"
+id = "LaunchTemplateId"
+version = "Version"
+
+[[version]]
+type = "launch-template"
+call = "DescribeLaunchTemplateVersions"
+number = "versionNumber"
+from = "autoscaling/group"
+field = "DescribeAutoScalingGroups.MixedInstancesPolicy.LaunchTemplate.LaunchTemplateSpecification"
+id = "LaunchTemplateId"
+version = "Version"
+
+[[version]]
+type = "launch-template"
+call = "DescribeLaunchTemplateVersions"
+number = "versionNumber"
+from = "autoscaling/group"
+field = "DescribeAutoScalingGroups.MixedInstancesPolicy.LaunchTemplate.Overrides.LaunchTemplateSpecification"
+id = "LaunchTemplateId"
+version = "Version"
+
+[[version]]
+type = "launch-template"
+call = "DescribeLaunchTemplateVersions"
+number = "versionNumber"
+from = "eks/node-group"
+field = "DescribeNodegroup.nodegroup.launchTemplate"
+id = "id"
+version = "version"
+
+[[limit]]
+call = "DescribeLaunchTemplateVersions"
+reason = "Only the latest and the default version of each launch template are read. Other versions can have security groups, subnets, network interfaces, an instance profile with its role, KMS keys and parameters of their own."
+hides_use = ["ec2/security-group", "ec2/subnet", "ec2/network-interface", "iam/instance-profile", "iam/role", "kms/key", "ssm/parameter"]
+about = ["ec2/launch-template"]
+
+[[skip]]
+call = "DescribeAccountAttributes"
+reason = "Not collected yet. The default VPC and the limits of the account are not listed here. DescribeVpcs says which VPC is the default."
+
+[[skip]]
+call = "DescribeAccountVpcEncryptionControl"
+reason = "Not collected yet. VPCs show their own encryption rules, but not the account-wide ones."
+
+[[skip]]
+call = "DescribeAddressTransfers"
+reason = "Not collected yet. Addresses that are being given to another account are not marked."
+
+[[skip]]
+call = "DescribeAddressesAttribute"
+reason = "Not collected yet. The reverse DNS name of an address is not shown."
+
+[[skip]]
+call = "DescribeAggregateIdFormat"
+reason = "Returns whether IDs are long or short, which no longer matters."
+
+[[skip]]
+call = "DescribeApplicationStatus"
+reason = "Shows live state, not configuration."
+
+[[skip]]
+call = "DescribeApplicationStatusCheckAssociations"
+reason = "Not collected yet. The checks that decide whether an application is healthy are not shown."
+
+[[skip]]
+call = "DescribeApplicationStatusChecks"
+reason = "Not collected yet. The checks that decide whether an application is healthy are not shown. They name security groups and subnets."
+hides_use = ["ec2/security-group", "ec2/subnet"]
+
+[[skip]]
+call = "DescribeAvailabilityZones"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeAwsNetworkPerformanceMetricSubscriptions"
+reason = "Not collected yet. Which network measurements are recorded is not shown."
+
+[[skip]]
+call = "DescribeBundleTasks"
+reason = "Shows running or finished jobs, not configuration. The answer can hold a signed upload permission."
+
+[[skip]]
+call = "DescribeByoipCidrs"
+reason = "Not collected yet. IP address ranges that the account brought to AWS are not shown."
+
+[[skip]]
+call = "DescribeCapacityBlockExtensionHistory"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "DescribeCapacityBlockExtensionOfferings"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeCapacityBlockOfferings"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeCapacityBlockStatus"
+reason = "Not collected yet. Reserved capacity is not shown."
+
+[[skip]]
+call = "DescribeCapacityBlocks"
+reason = "Not collected yet. Reserved capacity is not shown."
+
+[[skip]]
+call = "DescribeCapacityManagerDataExports"
+reason = "Not collected yet. The bucket that EC2 Capacity Manager writes to is not shown."
+hides_use = ["s3/bucket"]
+
+[[skip]]
+call = "DescribeCapacityReservationBillingRequests"
+reason = "Not collected yet. Reserved capacity is not shown."
+
+[[skip]]
+call = "DescribeCapacityReservationCancellationQuotes"
+reason = "Not collected yet. Reserved capacity is not shown."
+
+[[skip]]
+call = "DescribeCapacityReservationDateChangeQuotes"
+reason = "Not collected yet. Reserved capacity is not shown."
+
+[[skip]]
+call = "DescribeCapacityReservationFleets"
+reason = "Not collected yet. Reserved capacity is not shown."
+
+[[skip]]
+call = "DescribeCapacityReservationTopology"
+reason = "Not collected yet. Reserved capacity is not shown."
+
+[[skip]]
+call = "DescribeCapacityReservations"
+reason = "Not collected yet. Reserved capacity is not shown."
+
+[[skip]]
+call = "DescribeCarrierGateways"
+reason = "Not collected yet. Networks on Outposts, Local Zones and Wavelength are not shown. A VPC can be connected to them."
+hides_use = ["ec2/vpc"]
+
+[[skip]]
+call = "DescribeClassicLinkInstances"
+reason = "Returns nothing useful. AWS has retired this feature."
+
+[[skip]]
+call = "DescribeClientVpnAuthorizationRules"
+reason = "Not collected yet. Client VPN, which lets people into a VPC, is not shown."
+
+[[skip]]
+call = "DescribeClientVpnConnections"
+reason = "Shows live state, not configuration."
+
+[[skip]]
+call = "DescribeClientVpnEndpoints"
+reason = "Not collected yet. Client VPN, which lets people into a VPC, is not shown. An endpoint can use a VPC, subnets, security groups, certificates, a log group and a function."
+hides_use = ["ec2/vpc", "ec2/subnet", "ec2/security-group", "acm/certificate", "logs/log-group", "lambda/function"]
+about = ["ec2/client-vpn-endpoint"]
+
+[[skip]]
+call = "DescribeClientVpnRoutes"
+reason = "Not collected yet. Client VPN, which lets people into a VPC, is not shown. An endpoint can use a VPC, subnets, security groups, certificates, a log group and a function."
+hides_use = ["ec2/vpc", "ec2/subnet", "ec2/security-group", "acm/certificate", "logs/log-group", "lambda/function"]
+about = ["ec2/client-vpn-endpoint"]
+
+[[skip]]
+call = "DescribeClientVpnTargetNetworks"
+reason = "Not collected yet. Client VPN, which lets people into a VPC, is not shown. An endpoint can use a VPC, subnets, security groups, certificates, a log group and a function."
+hides_use = ["ec2/vpc", "ec2/subnet", "ec2/security-group", "acm/certificate", "logs/log-group", "lambda/function"]
+about = ["ec2/client-vpn-endpoint"]
+
+[[skip]]
+call = "DescribeCoipPools"
+reason = "Not collected yet. Networks on Outposts, Local Zones and Wavelength are not shown."
+
+[[skip]]
+call = "DescribeConversionTasks"
+reason = "Shows running or finished jobs, not configuration. The answer can hold signed links to files."
+
+[[skip]]
+call = "DescribeCustomerGateways"
+reason = "Not collected yet. The other end of VPN connections is not shown. It can have a certificate."
+hides_use = ["acm/certificate"]
+about = ["ec2/customer-gateway"]
+
+[[skip]]
+call = "DescribeDeclarativePoliciesReports"
+reason = "Shows reports about account settings, not configuration."
+
+[[skip]]
+call = "DescribeDhcpOptions"
+reason = "Not collected yet. VPCs show the ID of their DHCP options, but not the DNS servers in them."
+
+[[skip]]
+call = "DescribeEgressOnlyInternetGateways"
+reason = "Not collected yet. Egress-only internet gateways are not shown. Each belongs to a VPC. Route tables show the ID of theirs."
+hides_use = ["ec2/vpc"]
+about = ["ec2/egress-only-internet-gateway"]
+
+[[skip]]
+call = "DescribeElasticGpus"
+reason = "Returns nothing useful. AWS has retired this feature."
+
+[[skip]]
+call = "DescribeExportImageTasks"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeExportTasks"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeFastLaunchImages"
+reason = "Not collected yet. Windows images that start faster are not shown. This can use a launch template."
+hides_use = ["ec2/launch-template"]
+
+[[skip]]
+call = "DescribeFastSnapshotRestores"
+reason = "Not collected yet. Details of snapshots are not shown, because snapshots are not collected."
+
+[[skip]]
+call = "DescribeFleetHistory"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "DescribeFleetInstances"
+reason = "Not collected yet. Fleets are not shown. Their servers are."
+
+[[skip]]
+call = "DescribeFleets"
+reason = "Not collected yet. Fleets are not shown. Their servers are. A fleet names a launch template, and can name subnets and KMS keys."
+hides_use = ["ec2/launch-template", "ec2/subnet", "kms/key"]
+about = ["ec2/fleet"]
+
+[[skip]]
+call = "DescribeFlowLogs"
+reason = "Not collected yet. Where network traffic logs go is not shown. That can be a log group with a role, or a bucket."
+hides_use = ["logs/log-group", "s3/bucket", "iam/role"]
+about = ["ec2/vpc-flow-log"]
+often = true
+
+[[skip]]
+call = "DescribeFpgaImageAttribute"
+reason = "Not collected yet. FPGA images are not shown."
+
+[[skip]]
+call = "DescribeFpgaImages"
+reason = "Not collected yet. FPGA images are not shown."
+
+[[skip]]
+call = "DescribeHostReservationOfferings"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeHostReservations"
+reason = "Not collected yet. Reserved instances only change the price, so they are not shown."
+
+[[skip]]
+call = "DescribeHosts"
+reason = "Not collected yet. Dedicated Hosts are not shown. Servers show the ID of theirs."
+
+[[skip]]
+call = "DescribeIamInstanceProfileAssociations"
+reason = "Not collected yet. DescribeInstances already returns the instance profile. This would add changes that are still in progress."
+
+[[skip]]
+call = "DescribeIdFormat"
+reason = "Returns whether IDs are long or short, which no longer matters."
+
+[[skip]]
+call = "DescribeIdentityIdFormat"
+reason = "Returns whether IDs are long or short, which no longer matters."
+
+[[skip]]
+call = "DescribeImageAttribute"
+reason = "Not collected yet. Which accounts may use an AMI is not shown, nor the KMS keys of its disks. The answer can hold UEFI data, the reason GetInstanceUefiData is blocked, so it must be hidden first."
+hides_use = ["kms/key"]
+
+[[skip]]
+call = "DescribeImageReferences"
+reason = "Not collected yet. Details of AMIs are not shown, because AMIs are not collected."
+
+[[skip]]
+call = "DescribeImageUsageReportEntries"
+reason = "Not collected yet. Details of AMIs are not shown, because AMIs are not collected."
+
+[[skip]]
+call = "DescribeImageUsageReports"
+reason = "Not collected yet. Details of AMIs are not shown, because AMIs are not collected."
+
+[[skip]]
+call = "DescribeImages"
+reason = "Not collected yet. AMIs are not shown, not even the ones that are public. The disks in an AMI can have a KMS key."
+hides_use = ["kms/key"]
+about = ["ec2/image"]
+often = true
+
+[[skip]]
+call = "DescribeImportImageTasks"
+reason = "Shows running or finished jobs, not configuration. The answer can hold signed links to files."
+
+[[skip]]
+call = "DescribeImportSnapshotTasks"
+reason = "Shows running or finished jobs, not configuration. The answer can hold signed links to files."
+
+[[skip]]
+call = "DescribeInstanceAttribute"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "DescribeInstanceConnectEndpoints"
+reason = "Not collected yet. EC2 Instance Connect endpoints, which let people into a VPC, are not shown. Their network interfaces are. Each has a subnet and security groups."
+hides_use = ["ec2/vpc", "ec2/subnet", "ec2/security-group", "ec2/network-interface"]
+about = ["ec2/instance-connect-endpoint"]
+
+[[skip]]
+call = "DescribeInstanceCreditSpecifications"
+reason = "Not collected yet. The CPU credit setting of servers is not shown."
+
+[[skip]]
+call = "DescribeInstanceEventNotificationAttributes"
+reason = "Not collected yet. When AWS may do maintenance on servers, and which tags its notices include, is not shown."
+
+[[skip]]
+call = "DescribeInstanceEventWindows"
+reason = "Not collected yet. When AWS may do maintenance on servers, and which tags its notices include, is not shown."
+
+[[skip]]
+call = "DescribeInstanceImageMetadata"
+reason = "Not collected yet. Servers show the ID of their AMI, but not its name or owner."
+
+[[skip]]
+call = "DescribeInstanceSqlHaHistoryStates"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "DescribeInstanceSqlHaStates"
+reason = "Shows live state, not configuration."
+
+[[skip]]
+call = "DescribeInstanceStatus"
+reason = "Shows live state, not configuration."
+
+[[skip]]
+call = "DescribeInstanceTopology"
+reason = "Shows where servers sit inside a data center, not configuration."
+
+[[skip]]
+call = "DescribeInstanceTypeOfferings"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeInstanceTypes"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeIpamByoasn"
+reason = "Not collected yet. IP address ranges that the account brought to AWS are not shown."
+
+[[skip]]
+call = "DescribeIpamExternalResourceVerificationTokens"
+reason = "Not collected yet. The tokens that prove who owns an IP range are not shown. They must be hidden first."
+
+[[skip]]
+call = "DescribeIpamInternetRegistryAssociations"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "DescribeIpamPolicies"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "DescribeIpamPoolAllocations"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "DescribeIpamPools"
+reason = "Not collected yet. IPAM pools, which plan IP addresses, are not shown. One can plan the subnets of a VPC."
+hides_use = ["ec2/vpc"]
+
+[[skip]]
+call = "DescribeIpamPrefixListResolverTargets"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "DescribeIpamPrefixListResolvers"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "DescribeIpamResourceDiscoveries"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "DescribeIpamResourceDiscoveryAssociations"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "DescribeIpamScopes"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "DescribeIpams"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "DescribeIpv6Pools"
+reason = "Not collected yet. IP address ranges that the account brought to AWS are not shown."
+
+[[skip]]
+call = "DescribeKeyPairs"
+reason = "Not collected yet. Key pairs are not shown. Servers show the name of theirs."
+
+[[skip]]
+call = "DescribeLocalGatewayRouteTableVirtualInterfaceGroupAssociations"
+reason = "Not collected yet. Networks on Outposts, Local Zones and Wavelength are not shown."
+
+[[skip]]
+call = "DescribeLocalGatewayRouteTableVpcAssociations"
+reason = "Not collected yet. Networks on Outposts, Local Zones and Wavelength are not shown. A VPC can be connected to them."
+hides_use = ["ec2/vpc"]
+
+[[skip]]
+call = "DescribeLocalGatewayRouteTables"
+reason = "Not collected yet. Networks on Outposts, Local Zones and Wavelength are not shown."
+
+[[skip]]
+call = "DescribeLocalGatewayVirtualInterfaceGroups"
+reason = "Not collected yet. Networks on Outposts, Local Zones and Wavelength are not shown."
+
+[[skip]]
+call = "DescribeLocalGatewayVirtualInterfaces"
+reason = "Not collected yet. Networks on Outposts, Local Zones and Wavelength are not shown."
+
+[[skip]]
+call = "DescribeLocalGateways"
+reason = "Not collected yet. Networks on Outposts, Local Zones and Wavelength are not shown."
+
+[[skip]]
+call = "DescribeLockedSnapshots"
+reason = "Not collected yet. Details of snapshots are not shown, because snapshots are not collected."
+
+[[skip]]
+call = "DescribeMacHosts"
+reason = "Not collected yet. Dedicated Hosts are not shown. Servers show the ID of theirs."
+
+[[skip]]
+call = "DescribeMacModificationTasks"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeManagedPrefixLists"
+reason = "Not collected yet. Security group rules and routes show the ID of a prefix list, but not its addresses."
+
+[[skip]]
+call = "DescribeMetricCategories"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeMovingAddresses"
+reason = "Returns nothing useful. AWS has retired this feature."
+
+[[skip]]
+call = "DescribeNetworkInsightsAccessScopeAnalyses"
+reason = "Returns the result of a calculation, not configuration."
+
+[[skip]]
+call = "DescribeNetworkInsightsAccessScopes"
+reason = "Not collected yet. Saved network path checks are not shown."
+
+[[skip]]
+call = "DescribeNetworkInsightsAnalyses"
+reason = "Returns the result of a calculation, not configuration."
+
+[[skip]]
+call = "DescribeNetworkInsightsPaths"
+reason = "Not collected yet. Saved network path checks are not shown."
+
+[[skip]]
+call = "DescribeNetworkInterfaceAttribute"
+reason = "Not collected yet. DescribeNetworkInterfaces already returns most of it. This would add whether a public address is assigned."
+
+[[skip]]
+call = "DescribeNetworkInterfacePermissions"
+reason = "Not collected yet. Who else may attach a network interface is not shown."
+
+[[skip]]
+call = "DescribeNetworkingFlexCostAllocationPolicies"
+reason = "Not collected yet. How network costs are split between accounts is not shown."
+
+[[skip]]
+call = "DescribeNetworkingFlexCostAllocationPolicyAssociations"
+reason = "Not collected yet. How network costs are split between accounts is not shown."
+
+[[skip]]
+call = "DescribeOutpostLags"
+reason = "Not collected yet. Networks on Outposts, Local Zones and Wavelength are not shown."
+
+[[skip]]
+call = "DescribePlacementGroups"
+reason = "Not collected yet. Groups that keep servers together or apart are not shown. Servers show the name of theirs."
+
+[[skip]]
+call = "DescribePrefixLists"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribePrincipalIdFormat"
+reason = "Returns whether IDs are long or short, which no longer matters."
+
+[[skip]]
+call = "DescribePublicIpv4Pools"
+reason = "Not collected yet. IP address ranges that the account brought to AWS are not shown."
+
+[[skip]]
+call = "DescribeRegions"
+reason = "Lists the regions that are switched on. cloudlore only uses it to find those in use."
+
+[[skip]]
+call = "DescribeReplaceRootVolumeTasks"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeReservedInstances"
+reason = "Not collected yet. Reserved instances only change the price, so they are not shown."
+
+[[skip]]
+call = "DescribeReservedInstancesListings"
+reason = "Not collected yet. Reserved instances only change the price, so they are not shown."
+
+[[skip]]
+call = "DescribeReservedInstancesModifications"
+reason = "Not collected yet. Reserved instances only change the price, so they are not shown."
+
+[[skip]]
+call = "DescribeReservedInstancesOfferings"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeRouteServerEndpoints"
+reason = "Not collected yet. Route servers are not shown. They use a VPC, subnets, network interfaces and route tables, and can send messages to an SNS topic."
+hides_use = ["ec2/vpc", "ec2/subnet", "ec2/network-interface", "ec2/route-table", "sns/topic"]
+
+[[skip]]
+call = "DescribeRouteServerPeers"
+reason = "Not collected yet. Route servers are not shown. They use a VPC, subnets, network interfaces and route tables, and can send messages to an SNS topic."
+hides_use = ["ec2/vpc", "ec2/subnet", "ec2/network-interface", "ec2/route-table", "sns/topic"]
+
+[[skip]]
+call = "DescribeRouteServers"
+reason = "Not collected yet. Route servers are not shown. They use a VPC, subnets, network interfaces and route tables, and can send messages to an SNS topic."
+hides_use = ["ec2/vpc", "ec2/subnet", "ec2/network-interface", "ec2/route-table", "sns/topic"]
+
+[[skip]]
+call = "DescribeScheduledInstanceAvailability"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeScheduledInstances"
+reason = "Not collected yet. Servers that run on a schedule are not shown until they start."
+
+[[skip]]
+call = "DescribeSecondaryInterfaces"
+reason = "Not collected yet. Secondary networks are not shown."
+
+[[skip]]
+call = "DescribeSecondaryNetworkAclAssociations"
+reason = "Not collected yet. Secondary networks are not shown."
+
+[[skip]]
+call = "DescribeSecondaryNetworkAclEntries"
+reason = "Not collected yet. Secondary networks are not shown."
+
+[[skip]]
+call = "DescribeSecondaryNetworkAcls"
+reason = "Not collected yet. Secondary networks are not shown."
+
+[[skip]]
+call = "DescribeSecondaryNetworks"
+reason = "Not collected yet. Secondary networks are not shown."
+
+[[skip]]
+call = "DescribeSecondarySubnets"
+reason = "Not collected yet. Secondary networks are not shown."
+
+[[skip]]
+call = "DescribeSecurityGroupReferences"
+reason = "Not collected yet. Rules that allow a security group of another VPC are shown, but not which groups of a connected VPC in another account allow ours."
+hides_use = ["ec2/security-group"]
+
+[[skip]]
+call = "DescribeSecurityGroupRules"
+reason = "Not collected yet. DescribeSecurityGroups already returns the rules. This would add the ID and tags of each rule."
+
+[[skip]]
+call = "DescribeSecurityGroupVpcAssociations"
+reason = "Not collected yet. A security group that is also used in a second VPC only shows its first one."
+hides_use = ["ec2/vpc"]
+
+[[skip]]
+call = "DescribeServiceLinkVirtualInterfaces"
+reason = "Not collected yet. Networks on Outposts, Local Zones and Wavelength are not shown."
+
+[[skip]]
+call = "DescribeSnapshotAttribute"
+reason = "Not collected yet. Which snapshots are public or shared with other accounts is not shown."
+
+[[skip]]
+call = "DescribeSnapshotTierStatus"
+reason = "Not collected yet. Details of snapshots are not shown, because snapshots are not collected."
+
+[[skip]]
+call = "DescribeSnapshots"
+reason = "Not collected yet. Snapshots, and the KMS keys that encrypt them, are not shown. A key that only snapshots use can look unused."
+hides_use = ["kms/key"]
+about = ["ec2/snapshot"]
+often = true
+
+[[skip]]
+call = "DescribeSpotDatafeedSubscription"
+reason = "Not collected yet. The bucket that Spot usage reports go to is not shown."
+hides_use = ["s3/bucket"]
+
+[[skip]]
+call = "DescribeSpotFleetInstances"
+reason = "Not collected yet. Fleets are not shown. Their servers are."
+
+[[skip]]
+call = "DescribeSpotFleetRequestHistory"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "DescribeSpotFleetRequests"
+reason = "Not collected yet. Requests for Spot servers are not shown. They can use a role, an instance profile, security groups, subnets, network interfaces, a launch template, target groups and KMS keys. The answer can hold user data, so it must be hidden first."
+hides_use = ["iam/role", "iam/instance-profile", "ec2/security-group", "ec2/subnet", "ec2/network-interface", "ec2/launch-template", "elbv2/target-group", "kms/key"]
+about = ["ec2/spot-fleet-request", "ec2/spot-instances-request"]
+
+[[skip]]
+call = "DescribeSpotInstanceRequests"
+reason = "Not collected yet. Requests for Spot servers are not shown. They can use a role, an instance profile, security groups, subnets, network interfaces, a launch template, target groups and KMS keys. The answer can hold user data, so it must be hidden first."
+hides_use = ["iam/role", "iam/instance-profile", "ec2/security-group", "ec2/subnet", "ec2/network-interface", "ec2/launch-template", "elbv2/target-group", "kms/key"]
+about = ["ec2/spot-fleet-request", "ec2/spot-instances-request"]
+
+[[skip]]
+call = "DescribeSpotPriceHistory"
+reason = "Returns prices, not configuration."
+
+[[skip]]
+call = "DescribeStaleSecurityGroups"
+reason = "Not collected yet. Rules that name a security group which was deleted in another VPC are not marked."
+
+[[skip]]
+call = "DescribeStoreImageTasks"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeTags"
+reason = "Not collected yet. The resources we collect already come with their tags. This would add the tags of all others."
+
+[[skip]]
+call = "DescribeTrafficMirrorFilterRules"
+reason = "Not collected yet. Copies of network traffic that are sent elsewhere are not shown."
+
+[[skip]]
+call = "DescribeTrafficMirrorFilters"
+reason = "Not collected yet. Copies of network traffic that are sent elsewhere are not shown."
+
+[[skip]]
+call = "DescribeTrafficMirrorSessions"
+reason = "Not collected yet. Copies of network traffic that are sent elsewhere are not shown. They go from a network interface to another one, a load balancer or a VPC endpoint."
+hides_use = ["ec2/network-interface", "elbv2/load-balancer", "ec2/vpc-endpoint"]
+
+[[skip]]
+call = "DescribeTrafficMirrorTargets"
+reason = "Not collected yet. Copies of network traffic that are sent elsewhere are not shown. They go from a network interface to another one, a load balancer or a VPC endpoint."
+hides_use = ["ec2/network-interface", "elbv2/load-balancer", "ec2/vpc-endpoint"]
+
+[[skip]]
+call = "DescribeTransitGatewayAttachments"
+reason = "Not collected yet. Transit gateways, and the VPCs and subnets that are connected to them, are not shown. Route tables show the ID of theirs."
+hides_use = ["ec2/vpc", "ec2/subnet"]
+about = ["ec2/transit-gateway", "ec2/transit-gateway-attachment"]
+often = true
+
+[[skip]]
+call = "DescribeTransitGatewayConnectPeers"
+reason = "Not collected yet. Transit gateways, and what is connected to them, are not shown. Route tables show the ID of theirs."
+
+[[skip]]
+call = "DescribeTransitGatewayConnects"
+reason = "Not collected yet. Transit gateways, and what is connected to them, are not shown. Route tables show the ID of theirs."
+
+[[skip]]
+call = "DescribeTransitGatewayMeteringPolicies"
+reason = "Not collected yet. The policies and multicast groups of transit gateways are not shown."
+
+[[skip]]
+call = "DescribeTransitGatewayMulticastDomains"
+reason = "Not collected yet. The multicast groups of transit gateways, and the subnets in them, are not shown."
+hides_use = ["ec2/subnet"]
+
+[[skip]]
+call = "DescribeTransitGatewayNetworkFunctionAttachments"
+reason = "Not collected yet. Transit gateways, and what is connected to them, are not shown. Route tables show the ID of theirs."
+
+[[skip]]
+call = "DescribeTransitGatewayPeeringAttachments"
+reason = "Not collected yet. Transit gateways, and what is connected to them, are not shown. Route tables show the ID of theirs."
+
+[[skip]]
+call = "DescribeTransitGatewayPolicyTables"
+reason = "Not collected yet. The policies and multicast groups of transit gateways are not shown."
+
+[[skip]]
+call = "DescribeTransitGatewayRouteTableAnnouncements"
+reason = "Not collected yet. Transit gateways, and what is connected to them, are not shown. Route tables show the ID of theirs."
+
+[[skip]]
+call = "DescribeTransitGatewayRouteTables"
+reason = "Not collected yet. Transit gateways, and what is connected to them, are not shown. Route tables show the ID of theirs."
+
+[[skip]]
+call = "DescribeTransitGatewayVpcAttachments"
+reason = "Not collected yet. Transit gateways, and the VPCs and subnets that are connected to them, are not shown. Route tables show the ID of theirs."
+hides_use = ["ec2/vpc", "ec2/subnet"]
+about = ["ec2/transit-gateway", "ec2/transit-gateway-attachment"]
+often = true
+
+[[skip]]
+call = "DescribeTransitGateways"
+reason = "Not collected yet. Transit gateways, and what is connected to them, are not shown. Route tables show the ID of theirs."
+
+[[skip]]
+call = "DescribeTrunkInterfaceAssociations"
+reason = "Not collected yet. Links between a main network interface and its branches are not shown."
+hides_use = ["ec2/network-interface"]
+
+[[skip]]
+call = "DescribeVerifiedAccessEndpoints"
+reason = "Not collected yet. Verified Access, which lets people reach an application without a VPN, is not shown. It can use security groups, subnets, network interfaces, load balancers, databases, certificates, KMS keys, a bucket and a log group."
+hides_use = ["ec2/security-group", "ec2/subnet", "ec2/network-interface", "elbv2/load-balancer", "acm/certificate", "kms/key", "rds/db-instance", "rds/db-cluster", "s3/bucket", "logs/log-group"]
+
+[[skip]]
+call = "DescribeVerifiedAccessGroups"
+reason = "Not collected yet. Verified Access, which lets people reach an application without a VPN, is not shown. It can use security groups, subnets, network interfaces, load balancers, databases, certificates, KMS keys, a bucket and a log group."
+hides_use = ["ec2/security-group", "ec2/subnet", "ec2/network-interface", "elbv2/load-balancer", "acm/certificate", "kms/key", "rds/db-instance", "rds/db-cluster", "s3/bucket", "logs/log-group"]
+
+[[skip]]
+call = "DescribeVerifiedAccessInstanceLoggingConfigurations"
+reason = "Not collected yet. Verified Access, which lets people reach an application without a VPN, is not shown. It can use security groups, subnets, network interfaces, load balancers, databases, certificates, KMS keys, a bucket and a log group."
+hides_use = ["ec2/security-group", "ec2/subnet", "ec2/network-interface", "elbv2/load-balancer", "acm/certificate", "kms/key", "rds/db-instance", "rds/db-cluster", "s3/bucket", "logs/log-group"]
+
+[[skip]]
+call = "DescribeVerifiedAccessInstances"
+reason = "Not collected yet. Verified Access, which lets people reach an application without a VPN, is not shown. It can use security groups, subnets, network interfaces, load balancers, databases, certificates, KMS keys, a bucket and a log group."
+hides_use = ["ec2/security-group", "ec2/subnet", "ec2/network-interface", "elbv2/load-balancer", "acm/certificate", "kms/key", "rds/db-instance", "rds/db-cluster", "s3/bucket", "logs/log-group"]
+
+[[skip]]
+call = "DescribeVerifiedAccessTrustProviders"
+reason = "Not collected yet. The login providers of Verified Access are not shown. They can have a KMS key. The answer can hold a client secret, so it must be hidden first."
+hides_use = ["kms/key"]
+
+[[skip]]
+call = "DescribeVirtualEdgeNetworkGatewayAllowedAdvertisements"
+reason = "Not collected yet. Virtual edge network gateways are not shown."
+
+[[skip]]
+call = "DescribeVirtualEdgeNetworkGatewayRouteTableAssociations"
+reason = "Not collected yet. Virtual edge network gateways are not shown."
+
+[[skip]]
+call = "DescribeVirtualEdgeNetworkGatewayRouteTableFib"
+reason = "Shows live state, not configuration."
+
+[[skip]]
+call = "DescribeVirtualEdgeNetworkGatewayRouteTableRib"
+reason = "Shows live state, not configuration."
+
+[[skip]]
+call = "DescribeVirtualEdgeNetworkGatewayRouteTables"
+reason = "Not collected yet. Virtual edge network gateways are not shown."
+
+[[skip]]
+call = "DescribeVirtualEdgeNetworkGatewayRoutes"
+reason = "Not collected yet. Virtual edge network gateways are not shown."
+
+[[skip]]
+call = "DescribeVirtualEdgeNetworkGateways"
+reason = "Not collected yet. Virtual edge network gateways are not shown."
+
+[[skip]]
+call = "DescribeVirtualEdgeNetworkRouteServerPeers"
+reason = "Not collected yet. Virtual edge network gateways are not shown."
+
+[[skip]]
+call = "DescribeVolumeAttribute"
+reason = "Not collected yet. Whether a volume turns itself back on after a fault is not shown."
+
+[[skip]]
+call = "DescribeVolumeStatus"
+reason = "Shows live state, not configuration."
+
+[[skip]]
+call = "DescribeVolumesModifications"
+reason = "Not collected yet. Volume changes that are still in progress are not shown."
+
+[[skip]]
+call = "DescribeVpcAttribute"
+reason = "Not collected yet. Whether servers in a VPC get DNS names is not shown."
+
+[[skip]]
+call = "DescribeVpcBlockPublicAccessExclusions"
+reason = "Not collected yet. Which VPCs and subnets are left out of the account-wide block on internet access is not shown. DescribeVpcs and DescribeSubnets show the effect on each of them."
+hides_use = ["ec2/vpc", "ec2/subnet"]
+
+[[skip]]
+call = "DescribeVpcBlockPublicAccessOptions"
+reason = "Not collected yet. The account-wide block on internet access is not shown. DescribeVpcs and DescribeSubnets show its effect on each of them."
+
+[[skip]]
+call = "DescribeVpcClassicLink"
+reason = "Returns nothing useful. AWS has retired this feature."
+
+[[skip]]
+call = "DescribeVpcClassicLinkDnsSupport"
+reason = "Returns nothing useful. AWS has retired this feature."
+
+[[skip]]
+call = "DescribeVpcEncryptionControls"
+reason = "Adds nothing. DescribeVpcs already returns it."
+
+[[skip]]
+call = "DescribeVpcEndpointAssociations"
+reason = "Not collected yet. What the endpoints for VPC Lattice lead to is only shown by the ID or ARN in their settings."
+
+[[skip]]
+call = "DescribeVpcEndpointConnectionNotifications"
+reason = "Not collected yet. Which SNS topics are told about the connections of an endpoint is not shown."
+hides_use = ["sns/topic"]
+
+[[skip]]
+call = "DescribeVpcEndpointConnections"
+reason = "Not collected yet. Services that this account offers to other VPCs are not shown. Load balancers are behind them."
+hides_use = ["elbv2/load-balancer"]
+about = ["elbv2/load-balancer"]
+
+[[skip]]
+call = "DescribeVpcEndpointServiceConfigurations"
+reason = "Not collected yet. Services that this account offers to other VPCs are not shown. Load balancers are behind them."
+hides_use = ["elbv2/load-balancer"]
+about = ["elbv2/load-balancer"]
+
+[[skip]]
+call = "DescribeVpcEndpointServicePermissions"
+reason = "Not collected yet. Who may use the services that this account offers to other VPCs is not shown. That can be a role or a user."
+hides_use = ["iam/role", "iam/user"]
+about = ["elbv2/load-balancer"]
+
+[[skip]]
+call = "DescribeVpcEndpointServices"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "DescribeVpcPeeringConnections"
+reason = "Not collected yet. VPC peering connections are not shown. Each connects two VPCs. Route tables show the ID of theirs."
+hides_use = ["ec2/vpc"]
+about = ["ec2/vpc-peering-connection"]
+often = true
+
+[[skip]]
+call = "DescribeVpnConcentrators"
+reason = "Not collected yet. The other end of VPN connections is not shown."
+
+[[skip]]
+call = "DescribeVpnConnections"
+reason = "Blocked. VPN connections are not shown, because the answer has their shared keys. A connection can write to log groups, and keep its keys in a secret."
+hides_use = ["logs/log-group", "secretsmanager/secret"]
+about = ["ec2/vpn-connection"]
+
+[[skip]]
+call = "DescribeVpnGateways"
+reason = "Not collected yet. VPN gateways, and the VPC of each, are not shown. Route tables show the ID of theirs."
+hides_use = ["ec2/vpc"]
+about = ["ec2/vpn-gateway"]
+
+[[skip]]
+call = "GetActiveVpnTunnelStatus"
+reason = "Shows live state, not configuration."
+
+[[skip]]
+call = "GetAllowedImagesSettings"
+reason = "Not collected yet. Which AMIs the account allows is not shown."
+
+[[skip]]
+call = "GetAssociatedEnclaveCertificateIamRoles"
+reason = "Not collected yet. Which certificates a server may use inside an enclave, and with which role, is not shown. AWS keeps a copy of the certificate in a bucket."
+hides_use = ["acm/certificate", "iam/role", "s3/bucket"]
+about = ["acm/certificate"]
+
+[[skip]]
+call = "GetAssociatedIpv6PoolCidrs"
+reason = "Not collected yet. IP address ranges that the account brought to AWS are not shown."
+
+[[skip]]
+call = "GetAwsNetworkPerformanceData"
+reason = "Returns measurements, not configuration."
+
+[[skip]]
+call = "GetAwsOrganizationsFeatureState"
+reason = "Not collected yet. Which EC2 features are on for the whole organization is not shown."
+
+[[skip]]
+call = "GetCapacityManagerAttributes"
+reason = "Not collected yet. Settings of EC2 Capacity Manager are not shown."
+
+[[skip]]
+call = "GetCapacityManagerMetricData"
+reason = "Returns measurements, not configuration."
+
+[[skip]]
+call = "GetCapacityManagerMetricDimensions"
+reason = "Returns measurements, not configuration."
+
+[[skip]]
+call = "GetCapacityManagerMonitoredTagKeys"
+reason = "Not collected yet. Settings of EC2 Capacity Manager are not shown."
+
+[[skip]]
+call = "GetCapacityManagerSupportabilityScores"
+reason = "Returns the result of a calculation, not configuration."
+
+[[skip]]
+call = "GetCapacityReservationUsage"
+reason = "Not collected yet. Reserved capacity is not shown."
+
+[[skip]]
+call = "GetClientVpnEndpointAuthorizationPolicy"
+reason = "Not collected yet. Client VPN, which lets people into a VPC, is not shown."
+
+[[skip]]
+call = "GetCoipPoolUsage"
+reason = "Not collected yet. Networks on Outposts, Local Zones and Wavelength are not shown."
+
+[[skip]]
+call = "GetConsoleOutput"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetConsoleScreenshot"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetDeclarativePoliciesReportSummary"
+reason = "Shows reports about account settings, not configuration."
+
+[[skip]]
+call = "GetDefaultCreditSpecification"
+reason = "Not collected yet. The account's default for CPU credits is not shown."
+
+[[skip]]
+call = "GetEbsDefaultKmsKeyId"
+reason = "Not collected yet. The KMS key that encrypts new volumes is not shown. Volumes show their own key."
+hides_use = ["kms/key"]
+
+[[skip]]
+call = "GetEbsEncryptionByDefault"
+reason = "Not collected yet. Which key encrypts new volumes, and whether they are encrypted at all, is not shown. Volumes show their own key."
+
+[[skip]]
+call = "GetEnabledIpamPolicy"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "GetFlowLogsIntegrationTemplate"
+reason = "Returns the result of a calculation, not configuration."
+
+[[skip]]
+call = "GetGroupsForCapacityReservation"
+reason = "Not collected yet. Reserved capacity is not shown."
+
+[[skip]]
+call = "GetHostReservationPurchasePreview"
+reason = "Returns the result of a calculation, not configuration."
+
+[[skip]]
+call = "GetImageAncestry"
+reason = "Not collected yet. Details of AMIs are not shown, because AMIs are not collected."
+
+[[skip]]
+call = "GetImageBlockPublicAccessState"
+reason = "Not collected yet. The account-wide block on public AMIs and snapshots is not shown."
+
+[[skip]]
+call = "GetImageFindings"
+reason = "Returns security findings, not configuration."
+
+[[skip]]
+call = "GetInstanceMetadataDefaults"
+reason = "Not collected yet. The account's default for the metadata service is not shown. Servers show their own setting."
+
+[[skip]]
+call = "GetInstanceTpmEkPub"
+reason = "Returns the public key of a server's security chip, not configuration."
+
+[[skip]]
+call = "GetInstanceTypesFromInstanceRequirements"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "GetInstanceUefiData"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetIpamAddressHistory"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "GetIpamDiscoveredAccounts"
+reason = "Returns what IPAM noticed while watching the network, not configuration."
+
+[[skip]]
+call = "GetIpamDiscoveredPublicAddresses"
+reason = "Returns what IPAM noticed while watching the network, not configuration."
+
+[[skip]]
+call = "GetIpamDiscoveredResourceCidrs"
+reason = "Returns what IPAM noticed while watching the network, not configuration."
+
+[[skip]]
+call = "GetIpamDiscoveredRoutes"
+reason = "Returns what IPAM noticed while watching the network, not configuration."
+
+[[skip]]
+call = "GetIpamInternetRegistryAssociationAsns"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "GetIpamInternetRegistryAssociationCidrs"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "GetIpamPolicyAllocationRules"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "GetIpamPolicyOrganizationTargets"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "GetIpamPoolAllocations"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "GetIpamPoolCidrs"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "GetIpamPrefixListResolverRules"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "GetIpamPrefixListResolverVersionEntries"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "GetIpamPrefixListResolverVersions"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "GetIpamResourceCidrs"
+reason = "Returns what IPAM noticed while watching the network, not configuration."
+
+[[skip]]
+call = "GetIpamRouteOriginAuthorizations"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "GetIpamRouteProtectionFindings"
+reason = "Returns what IPAM noticed while watching the network, not configuration."
+
+[[skip]]
+call = "GetIpamRoutingPolicyRegistrationDeltas"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "GetIpamRoutingPolicyRegistrations"
+reason = "Not collected yet. IPAM, which plans IP addresses, is not shown."
+
+[[skip]]
+call = "GetLaunchTemplateData"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetManagedPrefixListAssociations"
+reason = "Not collected yet. Security group rules and routes show the ID of a prefix list, but not its addresses."
+
+[[skip]]
+call = "GetManagedPrefixListEntries"
+reason = "Not collected yet. Security group rules and routes show the ID of a prefix list, but not its addresses."
+
+[[skip]]
+call = "GetManagedResourceVisibility"
+reason = "Not collected yet. Whether AWS hides the resources it manages is not shown. We ask for them where we can."
+
+[[skip]]
+call = "GetNetworkInsightsAccessScopeAnalysisFindings"
+reason = "Returns the result of a calculation, not configuration."
+
+[[skip]]
+call = "GetNetworkInsightsAccessScopeContent"
+reason = "Not collected yet. Saved network path checks are not shown."
+
+[[skip]]
+call = "GetNetworkingFlexCostAllocationPolicyVersions"
+reason = "Not collected yet. How network costs are split between accounts is not shown."
+
+[[skip]]
+call = "GetPasswordData"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetReservedInstancesExchangeQuote"
+reason = "Returns the result of a calculation, not configuration."
+
+[[skip]]
+call = "GetRouteServerAssociations"
+reason = "Not collected yet. Route servers are not shown. They use a VPC, subnets, network interfaces and route tables, and can send messages to an SNS topic."
+hides_use = ["ec2/vpc", "ec2/subnet", "ec2/network-interface", "ec2/route-table", "sns/topic"]
+
+[[skip]]
+call = "GetRouteServerPropagations"
+reason = "Not collected yet. Route servers are not shown. They use a VPC, subnets, network interfaces and route tables, and can send messages to an SNS topic."
+hides_use = ["ec2/vpc", "ec2/subnet", "ec2/network-interface", "ec2/route-table", "sns/topic"]
+
+[[skip]]
+call = "GetRouteServerRoutingDatabase"
+reason = "Shows live state, not configuration."
+
+[[skip]]
+call = "GetSecurityGroupsForVpc"
+reason = "Returns a selection of the security groups that DescribeSecurityGroups returns, and shared ones that this account could use."
+
+[[skip]]
+call = "GetSerialConsoleAccessStatus"
+reason = "Not collected yet. Whether the serial console is allowed is not shown."
+
+[[skip]]
+call = "GetSnapshotBlockPublicAccessState"
+reason = "Not collected yet. The account-wide block on public AMIs and snapshots is not shown."
+
+[[skip]]
+call = "GetSpotPlacementScores"
+reason = "Returns the result of a calculation, not configuration."
+
+[[skip]]
+call = "GetSubnetCidrReservations"
+reason = "Not collected yet. Address ranges that are reserved inside a subnet are not shown."
+
+[[skip]]
+call = "GetTransitGatewayAttachmentNatConfiguration"
+reason = "Not collected yet. Transit gateways, and what is connected to them, are not shown. Route tables show the ID of theirs."
+
+[[skip]]
+call = "GetTransitGatewayAttachmentPropagations"
+reason = "Not collected yet. Transit gateways, and what is connected to them, are not shown. Route tables show the ID of theirs."
+
+[[skip]]
+call = "GetTransitGatewayMeteringPolicyEntries"
+reason = "Not collected yet. The policies and multicast groups of transit gateways are not shown."
+
+[[skip]]
+call = "GetTransitGatewayMulticastDomainAssociations"
+reason = "Not collected yet. The multicast groups of transit gateways, and the subnets in them, are not shown."
+hides_use = ["ec2/subnet"]
+
+[[skip]]
+call = "GetTransitGatewayPolicyTableAssociations"
+reason = "Not collected yet. The policies and multicast groups of transit gateways are not shown."
+
+[[skip]]
+call = "GetTransitGatewayPolicyTableEntries"
+reason = "Not collected yet. The policies and multicast groups of transit gateways are not shown."
+
+[[skip]]
+call = "GetTransitGatewayPrefixListReferences"
+reason = "Not collected yet. Transit gateways, and what is connected to them, are not shown. Route tables show the ID of theirs."
+
+[[skip]]
+call = "GetTransitGatewayRouteTableAssociations"
+reason = "Not collected yet. Transit gateways, and what is connected to them, are not shown. Route tables show the ID of theirs."
+
+[[skip]]
+call = "GetTransitGatewayRouteTablePropagations"
+reason = "Not collected yet. Transit gateways, and what is connected to them, are not shown. Route tables show the ID of theirs."
+
+[[skip]]
+call = "GetVerifiedAccessEndpointPolicy"
+reason = "Not collected yet. Verified Access, which lets people reach an application without a VPN, is not shown."
+
+[[skip]]
+call = "GetVerifiedAccessEndpointTargets"
+reason = "Not collected yet. Verified Access, which lets people reach an application without a VPN, is not shown."
+
+[[skip]]
+call = "GetVerifiedAccessGroupPolicy"
+reason = "Not collected yet. Verified Access, which lets people reach an application without a VPN, is not shown."
+
+[[skip]]
+call = "GetVpcResourcesBlockingEncryptionEnforcement"
+reason = "Lists what stands in the way of a setting that is not on, not configuration."
+
+[[skip]]
+call = "GetVpnConnectionDeviceSampleConfiguration"
+reason = "Blocked. It can return secrets or stored data."
+
+[[skip]]
+call = "GetVpnConnectionDeviceTypes"
+reason = "Lists what AWS offers, not what this account has."
+
+[[skip]]
+call = "GetVpnTunnelReplacementStatus"
+reason = "Shows live state, not configuration."
+
+[[skip]]
+call = "ListImagesInRecycleBin"
+reason = "Not collected yet. Deleted disks, snapshots and AMIs that can still be restored are not shown. They can need their KMS key again."
+hides_use = ["kms/key"]
+
+[[skip]]
+call = "ListSnapshotsInRecycleBin"
+reason = "Not collected yet. Deleted disks, snapshots and AMIs that can still be restored are not shown. They can need their KMS key again."
+hides_use = ["kms/key"]
+
+[[skip]]
+call = "ListVolumesInRecycleBin"
+reason = "Not collected yet. Deleted disks, snapshots and AMIs that can still be restored are not shown. They can need their KMS key again."
+hides_use = ["kms/key"]

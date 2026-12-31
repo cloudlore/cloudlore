@@ -1,0 +1,65 @@
+# One text with commas.
+[[link]]
+type = "group"
+field = "DescribeAutoScalingGroups.VPCZoneIdentifier"
+kind = "in_network"
+split = true
+
+[[link]]
+type = "group"
+field = "DescribeAutoScalingGroups.Instances.InstanceId"
+kind = "contains"
+
+[[link]]
+type = "group"
+field = "DescribeAutoScalingGroups.LaunchConfigurationName"
+kind = "runs"
+names = "launch-configuration"
+
+[[link]]
+type = "group"
+field = "DescribeAutoScalingGroups.LaunchTemplate.LaunchTemplateId"
+kind = "runs"
+
+[[link]]
+type = "group"
+field = "DescribeAutoScalingGroups.MixedInstancesPolicy.LaunchTemplate.LaunchTemplateSpecification.LaunchTemplateId"
+kind = "runs"
+
+[[link]]
+type = "group"
+field = "DescribeAutoScalingGroups.MixedInstancesPolicy.LaunchTemplate.Overrides.LaunchTemplateSpecification.LaunchTemplateId"
+kind = "runs"
+
+[[link]]
+type = "group"
+field = "DescribeAutoScalingGroups.TargetGroupARNs"
+kind = "routes_to"
+reverse = true
+
+[[link]]
+type = "group"
+field = "DescribeAutoScalingGroups.ServiceLinkedRoleARN"
+kind = "assumes_role"
+
+[[link]]
+type = "group"
+field = "DescribeLifecycleHooks.LifecycleHooks.RoleARN"
+kind = "assumes_role"
+
+# A profile can be given by its name or its ARN. Both work here.
+[[link]]
+type = "launch-configuration"
+field = "DescribeLaunchConfigurations.IamInstanceProfile"
+kind = "assumes_role"
+names = "iam/instance-profile"
+
+[[link]]
+type = "launch-configuration"
+field = "DescribeLaunchConfigurations.SecurityGroups"
+kind = "protected_by"
+
+[[link]]
+type = "launch-configuration"
+field = "DescribeLaunchConfigurations.ClassicLinkVPCSecurityGroups"
+kind = "protected_by"

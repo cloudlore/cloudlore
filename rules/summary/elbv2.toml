@@ -1,0 +1,38 @@
+[[summary]]
+type = "load-balancer"
+fields = [
+    "DescribeLoadBalancers.Scheme",
+    "DescribeLoadBalancers.Type",
+    "DescribeLoadBalancers.DNSName",
+    "DescribeLoadBalancers.State",
+    "DescribeLoadBalancers.IpAddressType",
+]
+
+[[summary]]
+type = "target-group"
+fields = [
+    "DescribeTargetGroups.TargetType",
+    "DescribeTargetGroups.Protocol",
+    "DescribeTargetGroups.Port",
+    "DescribeTargetHealth.TargetHealthDescriptions.TargetHealth.State",
+    "DescribeTargetGroups.HealthCheckPath",
+]
+
+[[summary]]
+type = "listener"
+fields = [
+    "DescribeListeners.Protocol",
+    "DescribeListeners.Port",
+    "DescribeListeners.DefaultActions.Type",
+    "DescribeListeners.SslPolicy",
+]
+
+[[summary]]
+type = "listener-rule"
+fields = [
+    "DescribeRules.Priority",
+    "DescribeRules.Conditions.Field",
+    "DescribeRules.Conditions.Values",
+    "DescribeRules.Actions.Type",
+    "DescribeRules.IsDefault",
+]

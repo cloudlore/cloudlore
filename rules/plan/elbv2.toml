@@ -1,0 +1,161 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "elbv2"
+signing_name = "elasticloadbalancing"
+host = "elasticloadbalancing.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_query"
+version = "2015-12-01"
+
+[[list]]
+call = "DescribeLoadBalancers"
+paging = { input = "Marker", output = "NextMarker" }
+
+[[list.find]]
+type = "load-balancer"
+items = "LoadBalancers"
+name = "LoadBalancerName"
+arn = "LoadBalancerArn"
+arn_like = "arn:aws:elasticloadbalancing:{region}:{account}:loadbalancer/{kind}/{name}/{id}"
+refs = ["DNSName"]
+
+[[list]]
+call = "DescribeTargetGroups"
+paging = { input = "Marker", output = "NextMarker" }
+
+[[list.find]]
+type = "target-group"
+items = "TargetGroups"
+name = "TargetGroupName"
+arn = "TargetGroupArn"
+arn_like = "arn:aws:elasticloadbalancing:{region}:{account}:targetgroup/{name}/{id}"
+
+# Listeners and rules have no name of their own, only an ID at the end of their ARN.
+[[list]]
+call = "DescribeListeners"
+for_each = "load-balancer"
+bind = { LoadBalancerArn = "LoadBalancerArn" }
+paging = { input = "Marker", output = "NextMarker" }
+
+[[list.find]]
+type = "listener"
+items = "Listeners"
+name = "ListenerArn"
+name_after_last = "/"
+arn = "ListenerArn"
+arn_like = "arn:aws:elasticloadbalancing:{region}:{account}:listener/{kind}/{name}/{id}/{listener}"
+title = "Port"
+
+[[list]]
+call = "DescribeRules"
+for_each = "listener"
+bind = { ListenerArn = "ListenerArn" }
+paging = { input = "Marker", output = "NextMarker" }
+
+[[list.find]]
+type = "listener-rule"
+items = "Rules"
+name = "RuleArn"
+name_after_last = "/"
+arn = "RuleArn"
+arn_like = "arn:aws:elasticloadbalancing:{region}:{account}:listener-rule/{kind}/{name}/{id}/{listener}/{rule}"
+
+[[join]]
+call = "DescribeTags"
+type = "load-balancer"
+batch = { input = "ResourceArns", path = "LoadBalancerArn", size = 20 }
+items = "TagDescriptions"
+key = "ResourceArn"
+single = true
+tags = "Tags"
+
+[[join]]
+call = "DescribeTags"
+type = "target-group"
+batch = { input = "ResourceArns", path = "TargetGroupArn", size = 20 }
+items = "TagDescriptions"
+key = "ResourceArn"
+single = true
+tags = "Tags"
+
+[[join]]
+call = "DescribeTags"
+type = "listener"
+batch = { input = "ResourceArns", path = "ListenerArn", size = 20 }
+items = "TagDescriptions"
+key = "ResourceArn"
+single = true
+tags = "Tags"
+
+[[join]]
+call = "DescribeTags"
+type = "listener-rule"
+batch = { input = "ResourceArns", path = "RuleArn", size = 20 }
+items = "TagDescriptions"
+key = "ResourceArn"
+single = true
+tags = "Tags"
+
+# The only call that says which servers, functions or addresses are behind a target group.
+[[detail]]
+call = "DescribeTargetHealth"
+type = "target-group"
+bind = { TargetGroupArn = "TargetGroupArn" }
+
+[[skip]]
+call = "DescribeAccountLimits"
+reason = "Returns the limits of the account, not configuration."
+
+[[skip]]
+call = "DescribeCapacityReservation"
+reason = "Not collected yet. Reserved load balancer capacity is not shown."
+
+[[skip]]
+call = "DescribeListenerAttributes"
+reason = "Not collected yet. Listener settings such as added response headers are not shown."
+
+[[skip]]
+call = "DescribeListenerCertificates"
+reason = "Not collected yet. Only the default certificate of a listener is shown. A listener can have more, and those can look unused."
+hides_use = ["acm/certificate"]
+about = ["elbv2/listener"]
+often = true
+
+[[skip]]
+call = "DescribeLoadBalancerAttributes"
+reason = "Not collected yet. Deletion protection, and the bucket that access logs go to, are not shown."
+hides_use = ["s3/bucket"]
+about = ["elbv2/load-balancer"]
+often = true
+
+[[skip]]
+call = "DescribeSSLPolicies"
+reason = "Not collected yet. What each TLS policy allows is not shown. Listeners show the name of theirs."
+
+[[skip]]
+call = "DescribeTargetGroupAttributes"
+reason = "Not collected yet. Settings such as stickiness and the time to finish requests are not shown."
+
+[[skip]]
+call = "DescribeTrustStoreAssociations"
+reason = "Not collected yet. Trust stores for client certificates are not shown. Listeners show the ARN of theirs."
+
+[[skip]]
+call = "DescribeTrustStoreRevocations"
+reason = "Not collected yet. Trust stores for client certificates are not shown. Listeners show the ARN of theirs."
+
+[[skip]]
+call = "DescribeTrustStores"
+reason = "Not collected yet. Trust stores for client certificates are not shown. Listeners show the ARN of theirs."
+
+[[skip]]
+call = "GetResourcePolicy"
+reason = "Not collected yet. The access policy of a shared trust store is not shown."
+
+[[skip]]
+call = "GetTrustStoreCaCertificatesBundle"
+reason = "Blocked. Returns a signed link that downloads a file without a login."
+
+[[skip]]
+call = "GetTrustStoreRevocationContent"
+reason = "Blocked. Returns a signed link that downloads a file without a login."

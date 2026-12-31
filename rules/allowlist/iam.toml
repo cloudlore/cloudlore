@@ -1,0 +1,28 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+
+[[call]]
+name = "iam:GetAccountAuthorizationDetails"
+approved = true
+returns = "Every user, group, role and policy, and how they are connected. No passwords or keys. This is a full map of who can do what, so the copy must stay private."
+
+[[call]]
+name = "iam:ListRoles"
+approved = true
+returns = "Role descriptions and session lengths. Descriptions are free text, scanned before saving."
+
+[[call]]
+name = "iam:ListInstanceProfiles"
+approved = true
+returns = "Which role each EC2 instance profile carries."
+
+# The owner approved this call by name on 2026-12-28.
+[[call]]
+name = "iam:ListInstanceProfileTags"
+approved = true
+returns = "The tags of one instance profile. Free text, scanned before saving."
+
+# The owner approved this call by name on 2026-12-28.
+[[call]]
+name = "iam:ListPolicyTags"
+approved = true
+returns = "The tags of one policy of this account. Free text, scanned before saving."

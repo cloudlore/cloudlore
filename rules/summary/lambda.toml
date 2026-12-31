@@ -1,0 +1,12 @@
+[[summary]]
+type = "function"
+fields = [
+    "ListFunctionUrlConfigs.FunctionUrlConfigs.AuthType",
+    "ListFunctionUrlConfigs.FunctionUrlConfigs.FunctionUrl",
+    "GetPolicy.Policy.Statement[Effect=Allow].Principal",
+    "ListEventSourceMappings.State",
+    "ListFunctions.Runtime",
+    "ListFunctions.PackageType",
+    "ListFunctions.Timeout",
+    "ListFunctions.MemorySize",
+]

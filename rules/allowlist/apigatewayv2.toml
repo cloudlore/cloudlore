@@ -1,0 +1,50 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "apigatewayv2:GetIntegrations"
+http = "GET /v2/apis/{ApiId}/integrations"
+approved = true
+returns = "RISKIEST CALL. What an API calls. Fixed header values and templates can hold secrets, so cloudlore hides them before saving. Of the address of a web service, only the host stays."
+
+[[call]]
+name = "apigatewayv2:GetStages"
+http = "GET /v2/apis/{ApiId}/stages"
+approved = true
+returns = "The stages of an API, such as prod, with their variables, which can hold secrets. cloudlore hides the values before saving."
+
+[[call]]
+name = "apigatewayv2:GetAuthorizers"
+http = "GET /v2/apis/{ApiId}/authorizers"
+approved = true
+returns = "What decides who may use an API: functions or login providers. No logins."
+
+[[call]]
+name = "apigatewayv2:GetApis"
+http = "GET /v2/apis"
+approved = true
+returns = "Every HTTP and WebSocket API with its address and tags. Free text, scanned before saving. No API keys."
+
+[[call]]
+name = "apigatewayv2:GetRoutes"
+http = "GET /v2/apis/{ApiId}/routes"
+approved = true
+returns = "The paths of an API, and who may use them."
+
+[[call]]
+name = "apigatewayv2:GetDomainNames"
+http = "GET /v2/domainnames"
+approved = true
+returns = "Custom domains with their certificates and tags. Not the certificates themselves."
+
+[[call]]
+name = "apigatewayv2:GetApiMappings"
+http = "GET /v2/domainnames/{DomainName}/apimappings"
+approved = true
+returns = "Which API is behind a custom domain."
+
+[[call]]
+name = "apigatewayv2:GetVpcLinks"
+http = "GET /v2/vpclinks"
+approved = true
+returns = "Connections from APIs into a network, with their subnets and security groups."

@@ -1,0 +1,16 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+
+[[call]]
+name = "sqs:ListQueues"
+approved = true
+returns = "The address of every queue. No settings and no messages."
+
+[[call]]
+name = "sqs:GetQueueAttributes"
+approved = true
+returns = "A queue's settings: size limits, encryption key, access policy, dead-letter queue and message counts. No messages. The access policy is free text written by the user."
+
+[[call]]
+name = "sqs:ListQueueTags"
+approved = true
+returns = "A queue's tags. Free text written by the user, so it may hold a secret. It is scanned before saving."

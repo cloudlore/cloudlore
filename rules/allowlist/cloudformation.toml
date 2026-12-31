@@ -1,0 +1,12 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "cloudformation:DescribeStacks"
+approved = true
+returns = "RISKIEST CALL. Every stack with its parameters and outputs, which can hold passwords. AWS only masks the ones that the template marks. cloudlore reads the values in memory to find links, then hides all of them. No template."
+
+[[call]]
+name = "cloudformation:ListStackResources"
+approved = true
+returns = "What each stack made, as names and IDs. A resource type written by the user can put any text into the ID, which is scanned before saving. No settings."

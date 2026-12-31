@@ -1,0 +1,11 @@
+note = "Checked against the CloudFront model on 2026-12-28. AWS marks both fields below as sensitive. Paths and tags are free text and are scanned."
+
+# Often a secret that proves to the server that a request came through CloudFront. The names of the
+# headers stay visible.
+[[hide]]
+type = "distribution"
+field = "ListDistributions.Origins.Items.Origin.CustomHeaders.Items.OriginCustomHeader.HeaderValue"
+
+[[hide]]
+type = "distribution"
+field = "ListDistributions.Comment"

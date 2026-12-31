@@ -1,0 +1,1053 @@
+# Mistakes that scripts/check-plan-mistakes.py plants in copies of the rule files, one at a time.
+# expected: a part of the message that refuses it.
+
+[[mistake]]
+name = "kms ResourceOwners dropped"
+file = "plan/kms.toml"
+old = "input = { ResourceOwners = [\"SELF\", \"OTHER_ACCOUNTS_VIA_RAM\"] }"
+new = ""
+expected = "ResourceOwners has to be sent"
+
+[[mistake]]
+name = "rds IncludeShared dropped"
+file = "plan/rds.toml"
+old = "input = { IncludeShared = true }"
+new = ""
+expected = "IncludeShared is not sent"
+
+[[mistake]]
+name = "ec2 IncludeManagedResources dropped"
+file = "plan/ec2.toml"
+old = "input = { IncludeManagedResources = true, MaxResults = 1000 }"
+new = "input = { MaxResults = 1000 }"
+expected = "IncludeManagedResources is not sent"
+
+[[mistake]]
+name = "sqs MaxResults dropped"
+file = "plan/sqs.toml"
+old = "input = { MaxResults = 1000 }"
+new = ""
+expected = "MaxResults is not sent"
+
+[[mistake]]
+name = "acm EC key types dropped"
+file = "plan/acm.toml"
+old = '''
+    "EC_secp384r1",
+'''
+new = ""
+expected = "leaves out"
+
+[[mistake]]
+name = "acm bogus enum"
+file = "plan/acm.toml"
+old = "\"EC_secp384r1\""
+new = "\"EC_bogus\""
+expected = "EC_bogus"
+
+[[mistake]]
+name = "acm nested key typo"
+file = "plan/acm.toml"
+old = "keyTypes = ["
+new = "keyTypez = ["
+expected = "keyTypez"
+
+[[mistake]]
+name = "route tables MaxResults over max"
+file = "plan/ec2.toml"
+old = "input = { MaxResults = 100 }"
+new = "input = { MaxResults = 1000 }"
+expected = "is not between"
+
+[[mistake]]
+name = "ecr maxResults over max"
+file = "plan/ecr.toml"
+old = "input = { maxResults = 1000 }"
+new = "input = { maxResults = 5000 }"
+expected = "is not between"
+
+[[mistake]]
+name = "wrong input type"
+file = "plan/rds.toml"
+old = "IncludeShared = true"
+new = "IncludeShared = \"maybe\""
+expected = "says boolean"
+
+[[mistake]]
+name = "ecs batch too big"
+file = "plan/ecs.toml"
+old = "path = \".\", size = 10 }"
+new = "path = \".\", size = 100 }"
+expected = "batch size is 100"
+
+[[mistake]]
+name = "elbv2 batch too big"
+file = "plan/elbv2.toml"
+old = "size = 20"
+new = "size = 200"
+expected = "batch size is 200"
+
+[[mistake]]
+name = "wrong api version"
+file = "plan/rds.toml"
+old = "version = \"2014-10-31\""
+new = "version = \"2012-01-01\""
+expected = "version is"
+
+[[mistake]]
+name = "wrong json target"
+file = "plan/kms.toml"
+old = "TrentService"
+new = "WrongService"
+expected = "target is"
+
+[[mistake]]
+name = "wrong signing name"
+file = "plan/elbv2.toml"
+old = "signing_name = \"elasticloadbalancing\""
+new = "signing_name = \"elbv2\""
+expected = "signing_name is"
+
+[[mistake]]
+name = "wrong host"
+file = "plan/ecr.toml"
+old = "api.ecr."
+new = "ecr."
+expected = "host is"
+
+[[mistake]]
+name = "global dropped"
+file = "plan/route53.toml"
+old = '''
+global = true
+'''
+new = ""
+expected = "global is"
+
+[[mistake]]
+name = "wrong format"
+file = "plan/sqs.toml"
+old = "format = \"aws_json\""
+new = "format = \"aws_query\""
+expected = "format is"
+
+[[mistake]]
+name = "wrong arn template"
+file = "plan/ec2.toml"
+old = ":natgateway/"
+new = ":nat-gateway/"
+expected = "nat-gateway"
+
+[[mistake]]
+name = "wrong arn_like"
+file = "plan/rds.toml"
+old = ":subgrp:"
+new = ":subnetgroup:"
+expected = "subnetgroup"
+
+[[mistake]]
+name = "not_set hides AccessDenied (s3)"
+file = "plan/s3.toml"
+old = "not_set = [\"NoSuchBucketPolicy\"]"
+new = "not_set = [\"AccessDenied\"]"
+expected = "AccessDenied is a failure"
+
+[[mistake]]
+name = "not_set hides ResourceNotFound (dynamodb)"
+file = "plan/dynamodb.toml"
+old = "[\"PolicyNotFoundException\"]"
+new = "[\"ResourceNotFoundException\"]"
+expected = "means that the resource is gone"
+
+[[mistake]]
+name = "paging removed, unmarked (events)"
+file = "plan/events.toml"
+old = '''
+paging = { input = "NextToken", output = "NextToken" }
+'''
+new = ""
+expected = "no `paging`"
+
+[[mistake]]
+name = "ecs parent dropped"
+file = "plan/ecs.toml"
+old = "bind = { cluster = \".\" }"
+new = ""
+expected = "cluster is not sent"
+
+[[mistake]]
+name = "limit names unused call"
+file = "plan/ecs.toml"
+old = '''
+call = "ListTaskDefinitionFamilies"
+reason'''
+new = '''
+call = "ListNonsense"
+reason'''
+expected = "ListNonsense"
+
+[[mistake]]
+name = "limit removed"
+file = "plan/ssm.toml"
+old = "[[limit]]"
+new = "[[ignored]]"
+expected = "`ignored` is not a section"
+
+[[mistake]]
+name = "leaves_out removed"
+file = "plan/secretsmanager.toml"
+old = '''
+leaves_out = "Secrets that wait for their deletion are left out."
+'''
+new = ""
+expected = "needs a [[limit]] or leaves_out"
+
+[[mistake]]
+name = "skip reason emptied"
+file = "plan/iam.toml"
+old = "reason = \"Not collected yet. Which users have access keys, and how old those are, is not shown.\""
+new = "reason = \"\""
+expected = "the reason is empty"
+
+[[mistake]]
+name = "ec2 DescribeInstances: Filter running only"
+file = "plan/ec2.toml"
+old = '''
+call = "DescribeInstances"
+input = { IncludeManagedResources = true, MaxResults = 1000 }'''
+new = '''
+call = "DescribeInstances"
+input = { IncludeManagedResources = true, MaxResults = 1000, Filter = [{ Name = "instance-state-name", Values = ["running"] }] }'''
+expected = "DescribeInstances: Filter is always [{ Name = \"instance-state-name\", V"
+
+[[mistake]]
+name = "logs DescribeLogGroups: logGroupNamePrefix /aws/"
+file = "plan/logs.toml"
+old = '''
+call = "DescribeLogGroups"
+input = { limit = 50 }'''
+new = '''
+call = "DescribeLogGroups"
+input = { limit = 50, logGroupNamePrefix = "/aws/" }'''
+expected = "DescribeLogGroups: logGroupNamePrefix is always \"/aws/\", which can lea"
+
+[[mistake]]
+name = "ssm DescribeParameters: ParameterFilters Type=String"
+file = "plan/ssm.toml"
+old = "input = { MaxResults = 50 }"
+new = "input = { MaxResults = 50, ParameterFilters = [{ Key = \"Type\", Values = [\"String\"] }] }"
+expected = "DescribeParameters: ParameterFilters is always [{ Key = \"Type\", Values"
+
+[[mistake]]
+name = "iam ListInstanceProfiles: PathPrefix /app/"
+file = "plan/iam.toml"
+old = '''
+call = "ListInstanceProfiles"
+paging = { input = "Marker", output = "Marker", more = "IsTruncated" }'''
+new = '''
+call = "ListInstanceProfiles"
+input = { PathPrefix = "/app/" }
+paging = { input = "Marker", output = "Marker", more = "IsTruncated" }'''
+expected = "ListInstanceProfiles: PathPrefix is always \"/app/\", which can leave so"
+
+[[mistake]]
+name = "s3 ListBuckets: bucket-region us-east-1"
+file = "plan/s3.toml"
+old = "input = { max-buckets = 1000 }"
+new = "input = { max-buckets = 1000, bucket-region = \"us-east-1\" }"
+expected = "ListBuckets: bucket-region is always \"us-east-1\", which can leave some"
+
+[[mistake]]
+name = "autoscaling DescribePolicies: PolicyTypes one kind"
+file = "plan/autoscaling.toml"
+old = '''
+call = "DescribePolicies"
+type = "group"
+input = { IncludeManagedResources = true, MaxRecords = 100 }'''
+new = '''
+call = "DescribePolicies"
+type = "group"
+input = { IncludeManagedResources = true, MaxRecords = 100, PolicyTypes = ["TargetTrackingScaling"] }'''
+expected = "DescribePolicies: PolicyTypes is always [\"TargetTrackingScaling\"], whi"
+
+[[mistake]]
+name = "route53 ListHostedZones: hostedzonetype private"
+file = "plan/route53.toml"
+old = "input = { maxitems = 100 }"
+new = "input = { maxitems = 100, hostedzonetype = \"PrivateHostedZone\" }"
+expected = "ListHostedZones: hostedzonetype is always \"PrivateHostedZone\", which c"
+
+[[mistake]]
+name = "ecs ListServices: launchType FARGATE"
+file = "plan/ecs.toml"
+old = '''
+bind = { cluster = "." }
+input = { maxResults = 100 }'''
+new = '''
+bind = { cluster = "." }
+input = { maxResults = 100, launchType = "FARGATE" }'''
+expected = "ListServices: launchType is always \"FARGATE\", which can leave somethin"
+
+[[mistake]]
+name = "iam GetAccountAuthorizationDetails: Filter User,Role"
+file = "plan/iam.toml"
+old = '''
+call = "GetAccountAuthorizationDetails"
+paging = { input = "Marker", output = "Marker", more = "IsTruncated" }'''
+new = '''
+call = "GetAccountAuthorizationDetails"
+input = { Filter = ["User", "Role"] }
+paging = { input = "Marker", output = "Marker", more = "IsTruncated" }'''
+expected = "GetAccountAuthorizationDetails: Filter is always [\"User\", \"Role\"], whi"
+
+[[mistake]]
+name = "elasticache ShowCacheClustersNotInReplicationGroups = true"
+file = "plan/elasticache.toml"
+old = "input = { ShowCacheNodeInfo = true, MaxRecords = 100 }"
+new = "input = { ShowCacheNodeInfo = true, ShowCacheClustersNotInReplicationGroups = true, MaxRecords = 100 }"
+expected = "DescribeCacheClusters: ShowCacheClustersNotInReplicationGroups is true"
+
+[[mistake]]
+name = "rds DescribeDBClusters IncludeShared = false"
+file = "plan/rds.toml"
+old = "input = { IncludeShared = true }"
+new = "input = { IncludeShared = false }"
+expected = "DescribeDBClusters: IncludeShared is not sent, and AWS may leave somet"
+
+[[mistake]]
+name = "elasticache ShowCacheNodeInfo = false"
+file = "plan/elasticache.toml"
+old = "input = { ShowCacheNodeInfo = true, MaxRecords = 100 }"
+new = "input = { ShowCacheNodeInfo = false, MaxRecords = 100 }"
+expected = "DescribeCacheClusters: ShowCacheNodeInfo has to be sent as true, see r"
+
+[[mistake]]
+name = "autoscaling IncludeInstances = false"
+file = "plan/autoscaling.toml"
+old = "input = { IncludeInstances = true, IncludeManagedResources = true, MaxRecords = 100 }"
+new = "input = { IncludeInstances = false, IncludeManagedResources = true, MaxRecords = 100 }"
+expected = "DescribeAutoScalingGroups: IncludeInstances is not sent, and AWS may l"
+
+[[mistake]]
+name = "acm: Includes dropped in the first of two entries"
+file = "plan/acm.toml"
+old = '''
+CertificateKeyPairOrigins = ["AWS_MANAGED", "ACME", "CUSTOMER_PROVIDED"]
+
+[list.input.Includes]
+keyTypes = [
+    "RSA_1024",
+    "RSA_2048",
+    "RSA_3072",
+    "RSA_4096",
+    "EC_prime256v1",
+    "EC_secp384r1",
+    "EC_secp521r1",
+]
+'''
+new = '''
+CertificateKeyPairOrigins = ["AWS_MANAGED", "ACME", "CUSTOMER_PROVIDED"]
+
+'''
+expected = "ListCertificates: Includes has to be sent every time, see rules/fixes/"
+
+[[mistake]]
+name = "acm: ACME origin dropped in the first of two entries"
+file = "plan/acm.toml"
+old = '''
+# another tool requested through ACME.
+[[list]]
+call = "ListCertificates"
+paging = { input = "NextToken", output = "NextToken" }
+
+[list.input]
+MaxItems = 1000
+CertificateKeyPairOrigins = ["AWS_MANAGED", "ACME", "CUSTOMER_PROVIDED"]'''
+new = '''
+# another tool requested through ACME.
+[[list]]
+call = "ListCertificates"
+paging = { input = "NextToken", output = "NextToken" }
+
+[list.input]
+MaxItems = 1000
+CertificateKeyPairOrigins = ["AWS_MANAGED", "CUSTOMER_PROVIDED"]'''
+expected = "ListCertificates: CertificateKeyPairOrigins is [\"AWS_MANAGED\", \"CUSTOM"
+
+[[mistake]]
+name = "kms: default GetKeyPolicy removed, RAM one stays"
+file = "plan/kms.toml"
+old = '''
+[[detail]]
+call = "GetKeyPolicy"
+type = "key"
+bind = { KeyId = "KeyArn" }
+json = ["Policy"]
+'''
+new = ""
+expected = "GetKeyPolicy: the call has to be made without PolicyName too, see rule"
+
+[[mistake]]
+name = "kms: save_as removed, so one policy overwrites the other"
+file = "plan/kms.toml"
+old = '''
+save_as = "GetKeyPolicyOfRam"
+type = "key"'''
+new = "type = \"key\""
+expected = "GetKeyPolicy: it is there twice, and needs save_as"
+
+[[mistake]]
+name = "elbv2: DescribeTags for listener-rule removed"
+file = "plan/elbv2.toml"
+old = '''
+[[join]]
+call = "DescribeTags"
+type = "listener-rule"
+batch = { input = "ResourceArns", path = "RuleArn", size = 20 }
+items = "TagDescriptions"
+key = "ResourceArn"
+single = true
+tags = "Tags"
+
+# The only call that says which servers, functions or addresses are behind a target group.
+[[detail]]'''
+new = "[[detail]]"
+expected = "type `listener-rule` has no tags. Read them, or explain it in rules/fi"
+
+[[mistake]]
+name = "elasticache: ListTagsForResource for cluster removed"
+file = "plan/elasticache.toml"
+old = '''
+type = "cluster"
+bind = { ResourceName = "ARN" }
+tags = "TagList"
+bulk_tags = "elasticache"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "serverless-cache"'''
+new = "type = \"serverless-cache\""
+expected = "type `cluster` has no tags. Read them, or explain it in rules/fixes/in"
+
+[[mistake]]
+name = "apigateway GetResources: embed dropped"
+file = "plan/apigateway.toml"
+old = "input = { embed = [\"methods\"], limit = 500 }"
+new = "input = { limit = 500 }"
+expected = "GetResources: embed has to be sent as [\"methods\"], see rules/fixes/inp"
+
+[[mistake]]
+name = "sqs GetQueueAttributes: AttributeNames dropped"
+file = "plan/sqs.toml"
+old = '''
+input = { AttributeNames = ["All"] }
+arn = "Attributes.QueueArn"'''
+new = "arn = \"Attributes.QueueArn\""
+expected = "GetQueueAttributes: AttributeNames has to be sent as [\"All\"], see rule"
+
+[[mistake]]
+name = "ec2 DescribeLaunchTemplateVersions: only $Latest"
+file = "plan/ec2.toml"
+old = "input = { LaunchTemplateVersion = [\"$Latest\", \"$Default\"], IncludeManagedResources = true, MaxResults = 200 }"
+new = "input = { LaunchTemplateVersion = [\"$Latest\"], IncludeManagedResources = true, MaxResults = 200 }"
+expected = "DescribeLaunchTemplateVersions: LaunchTemplateVersion is [\"$Latest\"], "
+
+[[mistake]]
+name = "ecs DescribeServices: same cluster dropped"
+file = "plan/ecs.toml"
+old = '''
+same = ["cluster"]
+input = { include = ["TAGS"] }'''
+new = "input = { include = [\"TAGS\"] }"
+expected = "DescribeServices: cluster is not sent, and AWS may leave something out"
+
+[[mistake]]
+name = "events ListTargetsByRule: same EventBusName dropped"
+file = "plan/events.toml"
+old = '''
+same = ["EventBusName"]
+input = { Limit = 100 }'''
+new = "input = { Limit = 100 }"
+expected = "ListTargetsByRule: EventBusName is not sent, and AWS may leave somethi"
+
+[[mistake]]
+name = "route53 paging without type/identifier"
+file = "plan/route53.toml"
+old = '''
+also = { type = "NextRecordType", identifier = "NextRecordIdentifier" }
+'''
+new = ""
+expected = "ListResourceRecordSets: paging: it does not use NextRecordIdentifier"
+
+[[mistake]]
+name = "iam: find for groups removed"
+file = "plan/iam.toml"
+old = '''
+type = "group"
+items = "GroupDetailList"
+name = "GroupName"
+arn = "Arn"
+arn_like = "arn:aws:iam::{account}:group/{path}"
+
+[[list.find]]
+type = "role"'''
+new = "type = \"role\""
+expected = "links: GetAccountAuthorizationDetails.AttachedManagedPolicies.PolicyAr"
+
+[[mistake]]
+name = "iam: json RolePolicyList.PolicyDocument removed"
+file = "plan/iam.toml"
+old = '''
+    "RoleDetailList.RolePolicyList.PolicyDocument",
+    "RoleDetailList.InstanceProfileList.Roles.AssumeRolePolicyDocument",'''
+new = "    \"RoleDetailList.InstanceProfileList.Roles.AssumeRolePolicyDocument\","
+expected = "links: GetAccountAuthorizationDetails.RolePolicyList.PolicyDocument.St"
+
+[[mistake]]
+name = "secretsmanager: json ResourcePolicy removed"
+file = "plan/secretsmanager.toml"
+old = '''
+json = ["ResourcePolicy"]
+'''
+new = ""
+expected = "GetResourcePolicy: ResourcePolicy looks like JSON, and is not in `json"
+
+[[mistake]]
+name = "eks: json association.policy removed"
+file = "plan/eks.toml"
+old = '''
+json = ["association.policy"]
+tags = "association.tags"'''
+new = "tags = \"association.tags\""
+expected = "DescribePodIdentityAssociation: association.policy looks like JSON, an"
+
+[[mistake]]
+name = "ec2: tags misspelled in a find (tag = tagSet)"
+file = "plan/ec2.toml"
+old = '''
+refs = ["instanceId", "dnsName"]
+tags = "tagSet"'''
+new = '''
+refs = ["instanceId", "dnsName"]
+tag = "tagSet"'''
+expected = "type `instance` has no tags. Read them, or explain it in rules/fixes/i"
+
+[[mistake]]
+name = "sqs: json misspelled as jsons"
+file = "plan/sqs.toml"
+old = "json = [\"Attributes.Policy\", \"Attributes.RedrivePolicy\", \"Attributes.RedriveAllowPolicy\"]"
+new = "jsons = [\"Attributes.Policy\", \"Attributes.RedrivePolicy\", \"Attributes.RedriveAllowPolicy\"]"
+expected = "links: GetQueueAttributes.Attributes.RedrivePolicy.deadLetterTargetArn"
+
+[[mistake]]
+name = "ec2 volume: tags removed"
+file = "plan/ec2.toml"
+old = '''
+refs = ["volumeId"]
+tags = "tagSet"
+'''
+new = '''
+refs = ["volumeId"]
+'''
+expected = "type `volume` has no tags. Read them, or explain it in rules/fixes/inp"
+
+[[mistake]]
+name = "ec2 subnet: owner removed, arn still says {owner}"
+file = "plan/ec2.toml"
+old = '''
+arn = "arn:aws:ec2:{region}:{owner}:subnet/{name}"
+owner = "ownerId"
+title = "tagSet[key=Name].value"'''
+new = '''
+arn = "arn:aws:ec2:{region}:{owner}:subnet/{name}"
+title = "tagSet[key=Name].value"'''
+expected = "DescribeSubnets: type `subnet`: {owner} needs `owner`"
+
+[[mistake]]
+name = "dynamodb DescribeTable: ResourceNotFoundException"
+file = "plan/dynamodb.toml"
+old = '''
+call = "DescribeTable"
+type = "table"'''
+new = '''
+call = "DescribeTable"
+not_set = ["ResourceNotFoundException"]
+type = "table"'''
+expected = "DescribeTable: not_set: ResourceNotFoundException is not explained in "
+
+[[mistake]]
+name = "ec2 DescribeAddresses: AuthFailure, OptInRequired"
+file = "plan/ec2.toml"
+old = '''
+call = "DescribeAddresses"
+'''
+new = '''
+call = "DescribeAddresses"
+not_set = ["AuthFailure", "OptInRequired"]
+'''
+expected = "DescribeAddresses: not_set: AuthFailure is not explained in rules/fixe"
+
+[[mistake]]
+name = "s3 GetBucketAcl: NoSuchBucket"
+file = "plan/s3.toml"
+old = "http = \"GET /{Bucket}?acl\""
+new = '''
+not_set = ["NoSuchBucket"]
+http = "GET /{Bucket}?acl"'''
+expected = "GetBucketAcl: not_set: NoSuchBucket is not explained in rules/fixes/in"
+
+[[mistake]]
+name = "s3 GetBucketPolicy: MethodNotAllowed added"
+file = "plan/s3.toml"
+old = "not_set = [\"NoSuchBucketPolicy\"]"
+new = "not_set = [\"NoSuchBucketPolicy\", \"MethodNotAllowed\"]"
+expected = "GetBucketPolicy: not_set: MethodNotAllowed is not explained in rules/f"
+
+[[mistake]]
+name = "ec2: limit on launch template versions removed"
+file = "plan/ec2.toml"
+old = '''
+[[limit]]
+call = "DescribeLaunchTemplateVersions"
+reason = "Only the latest and the default version of each launch template are read. Other versions can have security groups, subnets, network interfaces, an instance profile with its role, KMS keys and parameters of their own."
+hides_use = ["ec2/security-group", "ec2/subnet", "ec2/network-interface", "iam/instance-profile", "iam/role", "kms/key", "ssm/parameter"]
+about = ["ec2/launch-template"]
+
+[[skip]]'''
+new = "[[skip]]"
+expected = "DescribeLaunchTemplateVersions: without LaunchTemplateVersion somethin"
+
+[[mistake]]
+name = "secretsmanager: reason replaced by \"TODO\""
+file = "plan/secretsmanager.toml"
+old = "reason = \"Policies that AWS services add next to the default one are not shown. They can allow access to the secret too, for example for a role.\""
+new = "reason = \"TODO\""
+expected = "GetResourcePolicy: without PolicyName something is left out, so the pl"
+
+[[mistake]]
+name = "s3control: not_set hides AccessDenied"
+file = "plan/s3control.toml"
+old = "not_set = [\"NoSuchPublicAccessBlockConfiguration\"]"
+new = "not_set = [\"NoSuchPublicAccessBlockConfiguration\", \"AccessDenied\"]"
+expected = "GetPublicAccessBlock: not_set: AccessDenied is not explained in rules/"
+
+[[mistake]]
+name = "fixes: [[arn]] for a type that does not exist"
+file = "fixes/inputs.toml"
+old = '''
+reason = "The service reference leaves out the ID at the end. The answer of ListApiDestinations has it."
+'''
+new = '''
+reason = "The service reference leaves out the ID at the end. The answer of ListApiDestinations has it."
+
+[[arn]]
+type = "ecs/clutser"
+reason = "x"
+'''
+expected = "rules/fixes/inputs.toml explains ecs/clutser, which the plan does not "
+
+[[mistake]]
+name = "sqs ListQueues: QueueNamePrefix"
+file = "plan/sqs.toml"
+old = "input = { MaxResults = 1000 }"
+new = "input = { MaxResults = 1000, QueueNamePrefix = \"prod\" }"
+expected = "ListQueues: QueueNamePrefix is always \"prod\", which can leave somethin"
+
+[[mistake]]
+name = "rds DescribeDBInstances: Filters engine=postgres"
+file = "plan/rds.toml"
+old = '''
+call = "DescribeDBInstances"
+paging = { input = "Marker", output = "Marker" }'''
+new = '''
+call = "DescribeDBInstances"
+input = { Filters = [{ Name = "engine", Values = ["postgres"] }] }
+paging = { input = "Marker", output = "Marker" }'''
+expected = "DescribeDBInstances: Filters is always [{ Name = \"engine\", Values = [\""
+
+[[mistake]]
+name = "events ListRules: NamePrefix"
+file = "plan/events.toml"
+old = '''
+bind = { EventBusName = "Name" }
+input = { Limit = 100 }'''
+new = '''
+bind = { EventBusName = "Name" }
+input = { Limit = 100, NamePrefix = "a" }'''
+expected = "ListRules: NamePrefix is always \"a\", which can leave something out. Ex"
+
+[[mistake]]
+name = "lambda GetPolicy: Qualifier = \"1\""
+file = "plan/lambda.toml"
+old = "http = \"GET /2015-03-31/functions/{FunctionName}/policy\""
+new = '''
+input = { Qualifier = "1" }
+http = "GET /2015-03-31/functions/{FunctionName}/policy"'''
+expected = "GetPolicy: Qualifier is \"1\", and rules/fixes/inputs.toml does not say "
+
+[[mistake]]
+name = "ecs: limit about retired families removed"
+file = "plan/ecs.toml"
+old = '''
+[[limit]]
+call = "ListTaskDefinitionFamilies"
+reason = "Task definitions whose versions were all retired are only shown if a service or a rule still runs one. A state machine or a single task can still run one, with its own roles, images, log groups, secrets, parameters and buckets."
+hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket"]
+
+[[skip]]'''
+new = "[[skip]]"
+expected = "ListTaskDefinitionFamilies: without status something is left out, so t"
+
+[[mistake]]
+name = "logs subscription filters: bind filterNamePrefix = group name"
+file = "plan/logs.toml"
+old = "bind = { logGroupName = \"logGroupName\" }"
+new = "bind = { logGroupName = \"logGroupName\", filterNamePrefix = \"logGroupName\" }"
+expected = "DescribeSubscriptionFilters: filterNamePrefix comes from `logGroupName"
+
+[[mistake]]
+name = "eks ListPodIdentityAssociations: bind namespace = cluster name"
+file = "plan/eks.toml"
+old = '''
+http = "GET /clusters/{clusterName}/pod-identity-associations"
+for_each = "cluster"
+bind = { clusterName = "." }'''
+new = '''
+http = "GET /clusters/{clusterName}/pod-identity-associations"
+for_each = "cluster"
+bind = { clusterName = ".", namespace = "." }'''
+expected = "ListPodIdentityAssociations: namespace comes from `.`, and as a filter"
+
+[[mistake]]
+name = "kms ListGrants: bind GranteePrincipal = KeyArn"
+file = "plan/kms.toml"
+old = '''
+call = "ListGrants"
+list = "Grants"
+type = "key"
+bind = { KeyId = "KeyArn" }'''
+new = '''
+call = "ListGrants"
+list = "Grants"
+type = "key"
+bind = { KeyId = "KeyArn", GranteePrincipal = "KeyArn" }'''
+expected = "ListGrants: GranteePrincipal comes from `KeyArn`, and as a filter it c"
+
+[[mistake]]
+name = "elbv2 target health: bind Targets"
+file = "plan/elbv2.toml"
+old = "bind = { TargetGroupArn = \"TargetGroupArn\" }"
+new = "bind = { TargetGroupArn = \"TargetGroupArn\", Targets = \"TargetGroupName\" }"
+expected = "DescribeTargetHealth: Targets comes from `TargetGroupName`, and as a f"
+
+[[mistake]]
+name = "ec2 instance: tags = blockDeviceMapping"
+file = "plan/ec2.toml"
+old = '''
+refs = ["instanceId", "dnsName"]
+tags = "tagSet"'''
+new = '''
+refs = ["instanceId", "dnsName"]
+tags = "blockDeviceMapping"'''
+expected = "DescribeInstances: tags: blockDeviceMapping has no keys and values"
+
+[[mistake]]
+name = "rds instance: tags = VpcSecurityGroups"
+file = "plan/rds.toml"
+old = '''
+refs = ["Endpoint.Address", "ListenerEndpoint.Address", "DbiResourceId"]
+tags = "TagList"'''
+new = '''
+refs = ["Endpoint.Address", "ListenerEndpoint.Address", "DbiResourceId"]
+tags = "VpcSecurityGroups"'''
+expected = "DescribeDBInstances: tags: VpcSecurityGroups has no keys and values"
+
+[[mistake]]
+name = "sqs: arn = Attributes.QueueARN (map key typo)"
+file = "plan/sqs.toml"
+old = "arn = \"Attributes.QueueArn\""
+new = "arn = \"Attributes.QueueARN\""
+expected = "GetQueueAttributes: arn: `Attributes` has no `QueueARN`"
+
+[[mistake]]
+name = "sns: json Attributes.Polcy (map key typo)"
+file = "plan/sns.toml"
+old = "    \"Attributes.Policy\","
+new = "    \"Attributes.Polcy\","
+expected = "summary: GetTopicAttributes.Attributes.Policy.Statement[Effect=Allow]."
+
+[[mistake]]
+name = "iam: role find reads GroupDetailList.. user items = RoleDetailList"
+file = "plan/iam.toml"
+old = '''
+items = "UserDetailList"
+name = "UserName"'''
+new = '''
+items = "RoleDetailList"
+name = "RoleName"'''
+expected = "links: GetAccountAuthorizationDetails.UserPolicyList.PolicyDocument.St"
+
+[[mistake]]
+name = "ec2 volume: region and account swapped"
+file = "plan/ec2.toml"
+old = "arn = \"arn:aws:ec2:{region}:{account}:volume/{name}\""
+new = "arn = \"arn:aws:ec2:{account}:{region}:volume/{name}\""
+expected = "type `volume`: AWS has no ARN like arn:aws:ec2:{account}:{region}:volu"
+
+[[mistake]]
+name = "ec2 subnet: {account} instead of {owner}"
+file = "plan/ec2.toml"
+old = "arn = \"arn:aws:ec2:{region}:{owner}:subnet/{name}\""
+new = "arn = \"arn:aws:ec2:{region}:{account}:subnet/{name}\""
+expected = "type `subnet`: its ARN needs {owner}"
+
+[[mistake]]
+name = "eks node group: real ARN not read"
+file = "plan/eks.toml"
+old = '''
+arn = "nodegroup.nodegroupArn"
+tags = "nodegroup.tags"'''
+new = "tags = \"nodegroup.tags\""
+expected = "type `node-group`: AWS has no ARN like arn:aws:eks:{region}:{account}:"
+
+[[mistake]]
+name = "sqs: RedriveAllowPolicy not read as JSON"
+file = "plan/sqs.toml"
+old = "json = [\"Attributes.Policy\", \"Attributes.RedrivePolicy\", \"Attributes.RedriveAllowPolicy\"]"
+new = "json = [\"Attributes.Policy\", \"Attributes.RedrivePolicy\"]"
+expected = "GetQueueAttributes: Attributes.RedriveAllowPolicy looks like JSON, and"
+
+[[mistake]]
+name = "sns: Attributes.Policy not read as JSON"
+file = "plan/sns.toml"
+old = '''
+    "Attributes.Policy",
+    "Attributes.DeliveryPolicy",'''
+new = "    \"Attributes.DeliveryPolicy\","
+expected = "summary: GetTopicAttributes.Attributes.Policy.Statement[Effect=Allow]."
+
+[[mistake]]
+name = "events: Rules.EventPattern not read as JSON"
+file = "plan/events.toml"
+old = '''
+json = ["Rules.EventPattern"]
+'''
+new = ""
+expected = "summary: ListRules.EventPattern.source: `Rules.EventPattern` has no `s"
+
+[[mistake]]
+name = "s3 GetBucketPolicy: json_body removed"
+file = "plan/s3.toml"
+old = '''
+json_body = "Policy"
+not_set = ["NoSuchBucketPolicy"]'''
+new = "not_set = [\"NoSuchBucketPolicy\"]"
+expected = "summary: GetBucketPolicy.Policy.Statement[Effect=Allow].Principal: the"
+
+[[mistake]]
+name = "ec2: names = \"iam/instance-profil\""
+file = "links/ec2.toml"
+old = "names = \"iam/instance-profile\""
+new = "names = \"iam/instance-profil\""
+expected = "links: DescribeLaunchTemplateVersions.launchTemplateData.iamInstancePr"
+
+[[mistake]]
+name = "ec2: when main=true -> main=yes"
+file = "links/ec2.toml"
+old = "when = \"DescribeRouteTables.associationSet[main=true]\""
+new = "when = \"DescribeRouteTables.associationSet[main=yes]\""
+expected = "links: when DescribeRouteTables.associationSet[main=yes]: nothing can "
+
+[[mistake]]
+name = "[[arn]] and [[no_tags]] for a service that does not exist"
+file = "fixes/inputs.toml"
+old = '''
+reason = "The service reference leaves out the ID at the end. The answer of ListApiDestinations has it."
+'''
+new = '''
+reason = "The service reference leaves out the ID at the end. The answer of ListApiDestinations has it."
+
+[[arn]]
+type = "esc/cluster"
+reason = "x"
+[[no_tags]]
+type = "esc/cluster"
+reason = "x"
+'''
+expected = "esc/cluster: there is no such service"
+
+[[mistake]]
+name = "[[not_set]] for lamda:GetPolicy"
+file = "fixes/inputs.toml"
+old = '''
+reason = "The service reference leaves out the ID at the end. The answer of ListApiDestinations has it."
+'''
+new = '''
+reason = "The service reference leaves out the ID at the end. The answer of ListApiDestinations has it."
+
+[[not_set]]
+call = "lamda:GetPolicy"
+code = "X"
+reason = "x"
+'''
+expected = "lamda:GetPolicy: there is no such service"
+
+[[mistake]]
+name = "second [[input]] for the same input says something else"
+file = "fixes/inputs.toml"
+old = '''
+reason = "The service reference leaves out the ID at the end. The answer of ListApiDestinations has it."
+'''
+new = '''
+reason = "The service reference leaves out the ID at the end. The answer of ListApiDestinations has it."
+
+[[input]]
+call = "sqs:GetQueueAttributes"
+input = "AttributeNames"
+sends = [["Policy"]]
+reason = "Only the policy."
+'''
+expected = "sqs:GetQueueAttributes, AttributeNames is there twice"
+
+[[mistake]]
+name = "[[arn]] for a type that has no ARN"
+file = "fixes/inputs.toml"
+old = '''
+reason = "The service reference leaves out the ID at the end. The answer of ListApiDestinations has it."
+'''
+new = '''
+reason = "The service reference leaves out the ID at the end. The answer of ListApiDestinations has it."
+
+[[arn]]
+type = "ecr/pull-through-cache-rule"
+reason = "x"
+'''
+expected = "rules/fixes/inputs.toml explains ecr/pull-through-cache-rule, but it h"
+
+[[mistake]]
+name = "dynamodb: DescribeTimeToLive removed"
+file = "plan/dynamodb.toml"
+old = '''
+call = "DescribeTimeToLive"
+type = "table"
+bind = { TableName = "." }
+
+# The next two refuse a plain table name, and ListTables returns nothing else.
+[[detail]]
+call = "GetResourcePolicy"'''
+new = "call = \"GetResourcePolicy\""
+expected = "DescribeTimeToLive is in the model, but not in the plan"
+
+[[mistake]]
+name = "kms default GetKeyPolicy also gets not_set NotFoundException"
+file = "plan/kms.toml"
+old = '''
+bind = { KeyId = "KeyArn" }
+json = ["Policy"]'''
+new = '''
+bind = { KeyId = "KeyArn" }
+not_set = ["NotFoundException"]
+json = ["Policy"]'''
+expected = "GetKeyPolicy: not_set: NotFoundException is not explained in rules/fix"
+
+[[mistake]]
+name = "acm N2 call sends other origins? both lists N2"
+file = "plan/acm.toml"
+old = '''
+# another tool requested through ACME.
+[[list]]
+call = "ListCertificates"
+paging = { input = "NextToken", output = "NextToken" }
+
+[list.input]
+MaxItems = 1000
+CertificateKeyPairOrigins = ["AWS_MANAGED", "ACME", "CUSTOMER_PROVIDED"]'''
+new = '''
+# another tool requested through ACME.
+[[list]]
+call = "ListCertificates"
+paging = { input = "NextToken", output = "NextToken" }
+
+[list.input]
+MaxItems = 1000
+SortBy = "CREATED_AT"
+CertificateKeyPairOrigins = ["AWS_MANAGED", "ACME", "CUSTOMER_PROVIDED"]'''
+expected = "ListCertificates: SortBy is always \"CREATED_AT\", which can leave somet"
+
+[[mistake]]
+name = "rds tags = Endpoint"
+file = "plan/rds.toml"
+old = '''
+refs = ["Endpoint.Address", "ListenerEndpoint.Address", "DbiResourceId"]
+tags = "TagList"'''
+new = '''
+refs = ["Endpoint.Address", "ListenerEndpoint.Address", "DbiResourceId"]
+tags = "Endpoint"'''
+expected = "DescribeDBInstances: tags: Endpoint has no keys and values"
+
+[[mistake]]
+name = "ec2: hides_use names a type that no plan finds"
+file = "plan/ec2.toml"
+old = "hides_use = [\"ec2/security-group\", \"ec2/subnet\", \"ec2/network-interface\", \"iam/instance-profile\""
+new = "hides_use = [\"ec2/securitygroup\", \"ec2/subnet\", \"ec2/network-interface\", \"iam/instance-profile\""
+expected = "DescribeLaunchTemplateVersions: hides_use: no plan finds a ec2/securitygroup"
+
+[[mistake]]
+name = "secretsmanager: hides_use is empty"
+file = "plan/secretsmanager.toml"
+old = "hides_use = [\"iam/role\", \"iam/user\"]"
+new = "hides_use = []"
+expected = "hides_use is empty"
+
+[[mistake]]
+name = "ec2: launch template version from a type that does not exist"
+file = "plan/ec2.toml"
+old = '''
+from = "autoscaling/group"
+field = "DescribeAutoScalingGroups.LaunchTemplate"'''
+new = '''
+from = "autoscaling/groups"
+field = "DescribeAutoScalingGroups.LaunchTemplate"'''
+expected = "the plan has no call DescribeAutoScalingGroups for type `groups`"
+
+[[mistake]]
+name = "ec2: launch template version in a field that does not exist"
+file = "plan/ec2.toml"
+old = "field = \"DescribeAutoScalingGroups.LaunchTemplate\""
+new = "field = \"DescribeAutoScalingGroups.LaunchTemplates\""
+expected = "DescribeAutoScalingGroups.LaunchTemplates"
+
+[[mistake]]
+name = "eks: access entries switched off by a field that does not exist"
+file = "plan/eks.toml"
+old = "field = \"cluster.accessConfig.authenticationMode\""
+new = "field = \"cluster.accessConfig.mode\""
+expected = "cluster.accessConfig.mode"
+
+[[mistake]]
+name = "eks: access entries switched off without a reason"
+file = "plan/eks.toml"
+old = "reason = \"this cluster uses the config map, so who has access inside is not known\""
+new = "reason = \"\""
+expected = "ListAccessEntries: off: the reason is empty"
+
+[[mistake]]
+name = "kms: aliases without a key have no reason"
+file = "plan/kms.toml"
+old = "no_key = \"AWS reserves aliases for keys that it only makes when a service first needs them.\""
+new = "no_key = \"\""
+expected = "no_key of a [[join]] is empty"
+
+[[mistake]]
+name = "events the list of ListTargetsByRule dropped"
+file = "plan/events.toml"
+old = "list = \"Targets\"\n"
+new = ""
+expected = "ListTargetsByRule: it has pages, but no `list`"
+
+[[mistake]]
+name = "route53 a field next to the zones dropped"
+file = "plan/route53.toml"
+old = "other_fields = [\"Marker\", \"MaxItems\"]"
+new = "other_fields = [\"Marker\"]"
+expected = "ListHostedZones: MaxItems is missing in `other_fields`"

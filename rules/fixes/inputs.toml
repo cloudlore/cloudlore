@@ -1,0 +1,370 @@
+# What a person decided about inputs, errors, tags and ARNs in `rules/plan/`, each with a reason.
+# `cloudlore-plan check` fails if something is not explained here, or no longer needs to be.
+#
+# [[input]]: what a call may leave out, because an input is not sent, or because of what is sent.
+#   sends: every value that the plan sends. It has to send each of them, and nothing else.
+#   binds: the path that the value comes from, if it is another one for each resource.
+#   also_without: the plan makes the call twice, and once without this input.
+#   skips: choices that AWS offers and `sends` does not ask for.
+#   leaves_out: a word from the `[[limit]]` or `leaves_out` in the plan, which has to be there
+#     because the answer lacks something that people may look for.
+# [[not_set]]: an error that means "nothing is set", and never a failure.
+# [[no_tags]]: a type without tags in the copy.
+# [[arn]]: an ARN that differs from what AWS's service reference says.
+
+[[input]]
+call = "acm:ListCertificates"
+input = "Includes"
+sends = [{ keyTypes = ["RSA_1024", "RSA_2048", "RSA_3072", "RSA_4096", "EC_prime256v1", "EC_secp384r1", "EC_secp521r1"] }]
+reason = "Without a list of key types, ACM leaves out certificates with other keys than RSA of 2048 bits or less."
+
+[[input]]
+call = "acm:ListCertificates"
+input = "CertificateStatuses"
+reason = "A filter. Without it, certificates in every state are returned."
+
+[[input]]
+call = "ecr:DescribeRepositories"
+input = "registryId"
+reason = "Every account has one registry of its own, which is the default."
+
+[[input]]
+call = "ecr:DescribePullThroughCacheRules"
+input = "registryId"
+reason = "Every account has one registry of its own, which is the default."
+
+[[input]]
+call = "ecr:GetRepositoryPolicy"
+input = "registryId"
+reason = "Every account has one registry of its own, which is the default."
+
+[[input]]
+call = "ecr:GetLifecyclePolicy"
+input = "registryId"
+reason = "Every account has one registry of its own, which is the default."
+
+[[input]]
+call = "ecs:DescribeClusters"
+input = "include"
+sends = [["ATTACHMENTS", "CONFIGURATIONS", "SETTINGS", "TAGS"]]
+skips = ["STATISTICS"]
+reason = "Leaves out STATISTICS, which counts running tasks and is not a setting."
+
+[[input]]
+call = "ecs:ListTaskDefinitionFamilies"
+input = "status"
+sends = ["ACTIVE"]
+skips = ["INACTIVE"]
+leaves_out = "retired"
+reason = "Leaves out families whose versions were all retired."
+
+[[input]]
+call = "eks:ListClusters"
+input = "include"
+leaves_out = "outside of EKS"
+reason = "Leaves out Kubernetes clusters outside of EKS that someone connected to it."
+
+[[input]]
+call = "elasticache:DescribeCacheClusters"
+input = "ShowCacheClustersNotInReplicationGroups"
+reason = "A filter. Without it, all clusters are returned."
+
+[[input]]
+call = "elbv2:DescribeTargetHealth"
+input = "Include"
+reason = "Adds whether a target behaves in an unusual way right now, which is not a setting."
+
+[[input]]
+call = "lambda:ListFunctions"
+input = "FunctionVersion"
+leaves_out = "Published versions"
+reason = "Leaves out published versions."
+
+[[input]]
+call = "logs:DescribeLogGroups"
+input = "includeLinkedAccounts"
+reason = "Adds log groups of other accounts, for an account that monitors them. A copy is about one account."
+
+[[input]]
+call = "logs:DescribeResourcePolicies"
+input = "policyScope"
+sends = ["ACCOUNT"]
+skips = ["RESOURCE"]
+leaves_out = "one log group"
+reason = "Leaves out policies that belong to one log group."
+
+[[input]]
+call = "secretsmanager:ListSecrets"
+input = "IncludePlannedDeletion"
+leaves_out = "wait for their deletion"
+reason = "Leaves out secrets that wait for their deletion. AWS refuses the call for their policy."
+
+[[input]]
+call = "secretsmanager:GetResourcePolicy"
+input = "PolicyName"
+leaves_out = "next to the default one"
+reason = "Leaves out policies that AWS services add next to the default one. Their names need a call to ListResourcePolicies, which is not approved."
+
+[[input]]
+call = "sfn:DescribeStateMachine"
+input = "includedData"
+reason = "Without it, everything is returned."
+
+[[input]]
+call = "ssm:DescribeParameters"
+input = "Shared"
+leaves_out = "other accounts share"
+reason = "Leaves out parameters that other accounts share with this one."
+
+[[input]]
+call = "apigateway:GetStages"
+input = "deploymentId"
+reason = "A filter. Without it, the stages of all deployments of the API are returned."
+
+[[input]]
+call = "autoscaling:DescribePolicies"
+input = "AutoScalingGroupName"
+reason = "A filter. Without it, the policies of all groups are returned."
+
+[[input]]
+call = "autoscaling:DescribeScheduledActions"
+input = "AutoScalingGroupName"
+reason = "A filter. Without it, the scheduled actions of all groups are returned."
+
+[[input]]
+call = "autoscaling:DescribeNotificationConfigurations"
+input = "AutoScalingGroupNames"
+reason = "A filter. Without it, the notifications of all groups are returned."
+
+[[input]]
+call = "ec2:DescribeLaunchTemplateVersions"
+input = "LaunchTemplateId"
+reason = "Has to be left out to get the latest and default versions of all launch templates."
+
+[[input]]
+call = "ec2:DescribeLaunchTemplateVersions"
+input = "LaunchTemplateName"
+reason = "Has to be left out to get the latest and default versions of all launch templates."
+
+[[input]]
+call = "elbv2:DescribeTargetGroups"
+input = "LoadBalancerArn"
+reason = "A filter. Without it, all target groups are returned."
+
+[[input]]
+call = "events:ListApiDestinations"
+input = "ConnectionArn"
+reason = "A filter. Without it, the API destinations of all connections are returned."
+
+[[input]]
+call = "kms:ListAliases"
+input = "KeyId"
+reason = "A filter. Without it, the aliases of all keys are returned."
+
+[[input]]
+call = "lambda:ListEventSourceMappings"
+input = "FunctionName"
+reason = "A filter. Without it, the mappings of all functions are returned."
+
+[[input]]
+call = "logs:DescribeMetricFilters"
+input = "logGroupName"
+reason = "A filter. Without it, the metric filters of all log groups are returned."
+
+[[input]]
+call = "route53:ListHostedZones"
+input = "delegationsetid"
+reason = "A filter. Without it, all hosted zones are returned."
+
+[[input]]
+call = "acm:ListCertificates"
+input = "CertificateKeyPairOrigins"
+sends = [["AWS_MANAGED", "ACME", "CUSTOMER_PROVIDED"]]
+reason = "Without it, ACM leaves out certificates that another tool requested through ACME."
+
+[[input]]
+call = "acm:ListCertificates"
+input = "RootHierarchyTypes"
+sends = [["N2_AMAZON_MANAGED", "N2_SFG2_AMAZON_MANAGED"]]
+also_without = true
+reason = "ACM returns certificates below Amazon's newer root only to those who ask for nothing else. So this needs two calls."
+
+[[input]]
+call = "apigateway:GetResources"
+input = "embed"
+sends = [["methods"]]
+reason = "Without it, the answer has no methods, so nobody sees which function an API calls."
+
+[[input]]
+call = "ec2:DescribeLaunchTemplateVersions"
+input = "LaunchTemplateVersion"
+sends = [["$Latest", "$Default"]]
+leaves_out = "latest and the default version"
+reason = "Older versions are left out. The description says to ask for these two to get every launch template."
+
+[[input]]
+call = "ecs:DescribeClusters"
+input = "clusters"
+binds = "."
+reason = "The ARNs from ListClusters. Without them, ECS only describes the default cluster."
+
+[[input]]
+call = "events:DescribeEventBus"
+input = "Name"
+binds = "Name"
+reason = "The name from ListEventBuses. Without it, EventBridge only describes the default bus."
+
+[[input]]
+call = "ecs:DescribeServices"
+input = "include"
+sends = [["TAGS"]]
+reason = "Without it, the answer has no tags."
+
+[[input]]
+call = "ecs:DescribeTaskDefinition"
+input = "include"
+sends = [["TAGS"]]
+reason = "Without it, the answer has no tags."
+
+[[input]]
+call = "elasticache:DescribeCacheClusters"
+input = "ShowCacheNodeInfo"
+sends = [true]
+reason = "Without it, the answer has no nodes and none of their addresses."
+
+[[input]]
+call = "kms:GetKeyPolicy"
+input = "PolicyName"
+sends = ["AWS_RAM"]
+also_without = true
+reason = "A key can have two policies, its own and the one of Resource Access Manager. So this needs two calls."
+
+[[input]]
+call = "kms:ListKeys"
+input = "ResourceOwners"
+sends = [["SELF", "OTHER_ACCOUNTS_VIA_RAM"]]
+reason = "Without it, KMS leaves out keys that other accounts share with this one."
+
+[[input]]
+call = "lambda:GetPolicy"
+input = "Qualifier"
+leaves_out = "alias"
+reason = "Leaves out policies of a version or an alias."
+
+[[input]]
+call = "sqs:GetQueueAttributes"
+input = "AttributeNames"
+sends = [["All"]]
+reason = "Without it, the answer is empty."
+
+[[not_set]]
+call = "dynamodb:GetResourcePolicy"
+code = "PolicyNotFoundException"
+reason = "By its name, an error for this setting only."
+
+[[not_set]]
+call = "ecr:GetRepositoryPolicy"
+code = "RepositoryPolicyNotFoundException"
+reason = "By its name, an error for this setting only."
+
+[[not_set]]
+call = "ecr:GetLifecyclePolicy"
+code = "LifecyclePolicyNotFoundException"
+reason = "By its name, an error for this setting only."
+
+[[not_set]]
+call = "kms:GetKeyPolicy"
+save_as = "GetKeyPolicyOfRam"
+code = "NotFoundException"
+reason = "The key has no policy of Resource Access Manager. AWS's description of PolicyName says so."
+
+[[not_set]]
+call = "kms:GetKeyRotationStatus"
+code = "UnsupportedOperationException"
+reason = "Keys that KMS cannot rotate, such as those for signatures, have no such setting."
+
+[[not_set]]
+call = "lambda:GetPolicy"
+code = "ResourceNotFoundException"
+reason = "The function has no policy. Lambda has no other error for that. A function that was just deleted gives the same one."
+
+[[not_set]]
+call = "s3:GetBucketPolicy"
+code = "NoSuchBucketPolicy"
+reason = "By its name, an error for this setting only."
+
+[[not_set]]
+call = "s3:GetPublicAccessBlock"
+code = "NoSuchPublicAccessBlockConfiguration"
+reason = "By its name, an error for this setting only."
+
+[[not_set]]
+call = "s3:GetBucketOwnershipControls"
+code = "OwnershipControlsNotFoundError"
+reason = "By its name, an error for this setting only."
+
+[[not_set]]
+call = "s3:GetBucketEncryption"
+code = "ServerSideEncryptionConfigurationNotFoundError"
+reason = "By its name, an error for this setting only."
+
+[[not_set]]
+call = "s3:GetBucketTagging"
+code = "NoSuchTagSet"
+reason = "By its name, an error for this setting only."
+
+[[not_set]]
+call = "s3:GetBucketReplication"
+code = "ReplicationConfigurationNotFoundError"
+reason = "By its name, an error for this setting only."
+
+[[not_set]]
+call = "s3:GetBucketWebsite"
+code = "NoSuchWebsiteConfiguration"
+reason = "By its name, an error for this setting only."
+
+[[not_set]]
+call = "s3:GetBucketLifecycleConfiguration"
+code = "NoSuchLifecycleConfiguration"
+reason = "By its name, an error for this setting only."
+
+[[not_set]]
+call = "s3control:GetPublicAccessBlock"
+code = "NoSuchPublicAccessBlockConfiguration"
+reason = "The account has no such setting."
+
+[[no_tags]]
+type = "apigateway/account"
+reason = "Settings of the whole account, which cannot have tags."
+
+[[no_tags]]
+type = "autoscaling/launch-configuration"
+reason = "AWS has no tags for it."
+
+[[no_tags]]
+type = "ecr/pull-through-cache-rule"
+reason = "AWS has no tags for it."
+
+[[no_tags]]
+type = "events/connection"
+reason = "AWS has no tags for it."
+
+[[no_tags]]
+type = "events/api-destination"
+reason = "AWS has no tags for it."
+
+[[no_tags]]
+type = "iam/group"
+reason = "AWS has no tags for it."
+
+[[no_tags]]
+type = "logs/resource-policy"
+reason = "AWS has no tags for it."
+
+[[arn]]
+type = "events/connection"
+reason = "The service reference leaves out the ID at the end. The answer of ListConnections has it."
+
+[[arn]]
+type = "events/api-destination"
+reason = "The service reference leaves out the ID at the end. The answer of ListApiDestinations has it."

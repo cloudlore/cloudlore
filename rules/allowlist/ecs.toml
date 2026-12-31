@@ -1,0 +1,32 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "ecs:DescribeTaskDefinition"
+approved = true
+returns = "RISKIEST CALL. How each container is started, including environment variables, which often hold passwords. cloudlore reads the values in memory to find links, then hides all of them before saving. Commands, health checks and labels are free text and can hold secrets too. They are scanned, and a password that looks like an ordinary word can slip through."
+
+[[call]]
+name = "ecs:DescribeServices"
+approved = true
+returns = "The settings of each service: networks, load balancers, roles and recent deployments, with the last 100 event messages. Log settings can hold a token, so their values are hidden. Tags are free text, scanned before saving."
+
+[[call]]
+name = "ecs:DescribeClusters"
+approved = true
+returns = "The settings and tags of each cluster. No containers and no logs."
+
+[[call]]
+name = "ecs:ListServices"
+approved = true
+returns = "The names of all services."
+
+[[call]]
+name = "ecs:ListTaskDefinitionFamilies"
+approved = true
+returns = "The names of all task definitions."
+
+[[call]]
+name = "ecs:ListClusters"
+approved = true
+returns = "The names of all clusters."

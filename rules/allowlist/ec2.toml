@@ -1,0 +1,79 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-31.
+
+[[call]]
+name = "ec2:DescribeLaunchTemplateVersions"
+approved = true
+returns = "RISKIEST CALL. The newest and the default version of every launch template, including user data. That is a script that runs when a server starts, and it often holds passwords. cloudlore reads it in memory to find links, then hides all of it before saving."
+
+[[call]]
+name = "ec2:DescribeInstances"
+approved = true
+returns = "Every server and its settings: type, addresses, disks, networks, role and tags. No user data, no console output and no passwords. Tags are free text, scanned before saving."
+
+[[call]]
+name = "ec2:DescribeSecurityGroups"
+approved = true
+returns = "Every firewall rule, with the addresses it lets in. Descriptions are free text, scanned before saving."
+
+[[call]]
+name = "ec2:DescribeNetworkInterfaces"
+approved = true
+returns = "Every network card and its addresses. This also shows which AWS services run in a network. Descriptions are free text, scanned before saving."
+
+[[call]]
+name = "ec2:DescribeLaunchTemplates"
+approved = true
+returns = "The names and version numbers of launch templates. No user data."
+
+[[call]]
+name = "ec2:DescribeVolumes"
+approved = true
+returns = "Every disk: size, encryption and the server that uses it. No data from the disk."
+
+[[call]]
+name = "ec2:DescribeAddresses"
+approved = true
+returns = "Every fixed public IP address and what uses it."
+
+[[call]]
+name = "ec2:DescribeVpcs"
+approved = true
+returns = "Every network and its address range."
+
+[[call]]
+name = "ec2:DescribeSubnets"
+approved = true
+returns = "Every subnet and its address range."
+
+[[call]]
+name = "ec2:DescribeRouteTables"
+approved = true
+returns = "Where each network sends its traffic."
+
+[[call]]
+name = "ec2:DescribeNetworkAcls"
+approved = true
+returns = "The allow and deny rules of each subnet."
+
+[[call]]
+name = "ec2:DescribeInternetGateways"
+approved = true
+returns = "Which networks are connected to the internet."
+
+[[call]]
+name = "ec2:DescribeNatGateways"
+approved = true
+returns = "The gateways that private networks use to reach the internet, and their addresses."
+
+# The owner approved this call by name on 2026-12-28.
+[[call]]
+name = "ec2:DescribeVpcEndpoints"
+approved = true
+returns = "Every private way from a network to an AWS service: its network, addresses, security groups, policy and tags. No traffic."
+
+# The owner approved this call by name on 2026-12-28.
+[[call]]
+name = "ec2:DescribeRegions"
+approved = true
+returns = "The names and addresses of the AWS regions that the account can use. Nothing about what is in them."

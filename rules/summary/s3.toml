@@ -1,0 +1,12 @@
+[[summary]]
+type = "bucket"
+fields = [
+    "GetBucketPolicy.Policy.Statement[Effect=Allow].Principal",
+    "GetPublicAccessBlock.BlockPublicPolicy",
+    "GetPublicAccessBlock.RestrictPublicBuckets",
+    "GetPublicAccessBlock.IgnorePublicAcls",
+    "GetBucketAcl.AccessControlList.Grantee.URI",
+    "GetBucketOwnershipControls.Rule.ObjectOwnership",
+    "GetBucketEncryption.Rule.ApplyServerSideEncryptionByDefault.SSEAlgorithm",
+    "GetBucketVersioning.Status",
+]
