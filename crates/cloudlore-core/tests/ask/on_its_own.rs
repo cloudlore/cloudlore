@@ -234,6 +234,9 @@ fn what_runs_is_not_called_unused() {
             "{text}"
         );
     }
+    for text in answers(&copy, "ecs/service", "sleeps") {
+        assert!(text.contains("scaling can start it"), "{text}");
+    }
     for text in answers(&copy, "ecs/service", "stopped") {
         assert!(
             !text.contains("it is running") && !text.contains("scaling can"),
