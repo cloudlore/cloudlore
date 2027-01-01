@@ -534,7 +534,8 @@ fn agents(
          look at its trust policy and `RoleLastUsed` before you call it unused. `unused` also \
          lists what only a stack contains, or only its own parts, such as a load balancer with nothing but a listener. Its `maybe_used_by` names who may use it by a policy \
          with a wildcard or an exception, or by its own policy, grants or access list, but not who may do everything. For what has an address, such as a database or an API, it says that \
-         programs may know it, for users that someone may log in, and for a rule or a schedule that is on that events or its schedule start it. With `(not in this copy)`, it names what the resource is \
+         programs may know it, for users that someone may log in, and for a rule or a schedule that is on that events or its schedule start it. \
+         It also says what starts a function by itself, such as a queue, what is running, and that a stack takes what it made with it. With `(not in this copy)`, it names what the resource is \
          attached to or used by. AWS may have deleted that, or cloudlore did not collect it. With a text in `not_read`, \
          something that cloudlore does not read can use it, so do not call it unused.\n\n",
     );

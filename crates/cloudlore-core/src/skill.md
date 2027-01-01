@@ -30,6 +30,6 @@ What to know:
 - Lists in an answer are complete for this copy, unless it says that something was left out. You do not need to check them with a second command. What has no link: a name inside a longer text, without an ARN or address.
 - `mentions` is weaker evidence than other links.
 - A deny wins over an allow. The commands list both and leave the result to you. `NotAction: x` allows everything but `x`, and `NotResource: y` allows it on everything but `y`. Its own policy, a condition, a permission boundary or a limit of the AWS organization can change the result. cloudlore does not read the last one.
-- `unused` puts what its own policy, grants or access list let others use in a list of its own. Never call these unused. Look at who that is with `used-by`.
+- `unused` puts what its own policy, grants or access list let others use in a list of its own. Never call these unused. Look at who that is with `used-by`. The same goes for what programs reach by address, and for what events, a queue or its scaling start, or what is running.
 - `used-by` does not follow who can take on the roles that it lists. Ask it for the role too.
 - Another account or region, a type that cloudlore does not read, a person or a tool outside AWS can use something without a trace here.
