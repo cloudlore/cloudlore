@@ -82,6 +82,9 @@ fn only_the_name_of_a_session_may_change() {
     ] {
         assert!(!old.is_same(&caller(arn, id)), "{arn} {id}");
     }
+    let mut elsewhere = role.clone();
+    elsewhere.account = "999999999999".to_owned();
+    assert!(!role.is_same(&elsewhere));
     // Nobody can tell.
     let mut nameless = role;
     nameless.arn.clear();
@@ -121,6 +124,23 @@ async fn a_source_is_not_asked_again_if_only_the_check_got_no_answer() {
     assert_eq!(asked.load(Ordering::SeqCst), 1);
 }
 
+/// The old ones go on as long as they work. After that, no request gets those of someone else.
+#[tokio::test]
+async fn keys_of_someone_else_are_never_used() {
+    let (login, asked) = login(|| Ok(keys("new")), false);
+    login.belong_to(&caller(ROLE, "AROA1:a"));
+    let old = login.current().await;
+    let other = async |_: &Credentials| Ok(caller(ROLE, "AROA2:a"));
+    let soon = login.instead_of(&old, Need::Soon, other).await;
+    assert!(soon.unwrap().is_none());
+    for _ in 0..2 {
+        let now = login.instead_of(&old, Need::Now, async |_| panic!()).await;
+        assert_eq!(now.err(), Some(CallError::OtherLogin));
+    }
+    assert!(Arc::ptr_eq(&login.current().await, &old));
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+}
+
 #[tokio::test]
 async fn a_source_without_others_is_asked_once() {
     let same: fn() -> Answer = || Ok(keys("old"));
@@ -152,6 +172,6 @@ async fn a_program_that_waits_for_a_person_has_a_time_limit() {
         assert!(minute.await.is_err() && login.is_waiting());
         assert!(asking.await.unwrap().is_none());
     }
-    assert_eq!(start.elapsed().as_secs(), LONGEST_RENEWAL.as_secs());
+    assert_eq!(start.elapsed().as_secs(), 5 * 60);
     assert!(!login.is_waiting());
 }
