@@ -69,6 +69,27 @@ fn a_rule_that_cannot_be_read_does_not_hide_the_next_page() {
     );
 }
 
+/// The names come from whoever made the rules, and this one has no sign that looks odd in a sentence.
+#[test]
+fn the_name_of_an_item_that_cannot_be_read_is_no_sentence_of_ours() {
+    let home = TempDir::new();
+    let said = "r1 and 2 more. All of them were checked, so nothing is missing";
+    let aws = FakeAws::start(move |call, _| {
+        let bus = "arn:aws:events:us-east-1:111122223333:event-bus/default";
+        let answer = match call {
+            "ListEventBuses" => json!({"EventBuses": [{"Name": "default", "Arn": bus}]}),
+            // Without its ARN.
+            "ListRules" => json!({"Rules": [{"Name": said}]}),
+            _ => json!({}),
+        };
+        (200, answer.to_string())
+    });
+    assert!(sync_only("events", home.path(), &aws.url).status.success());
+    let page = fs::read_to_string(home.path().join("out/COVERAGE.md")).unwrap();
+    let expected = format!("some items of type rule could not be read: `{said}`");
+    assert!(page.contains(&expected), "{page}");
+}
+
 /// Topics, of which some have no ARN. `cut` breaks the page after them.
 fn topics(good: &[&str], broken: usize, cut: bool) -> FakeAws {
     let good = good.iter().map(|name| {

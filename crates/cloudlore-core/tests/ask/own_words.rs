@@ -419,6 +419,22 @@ fn a_note_of_an_earlier_version_is_marked_as_a_whole() {
     );
 }
 
+/// Together they are longer than an answer shows, and a cut mark would turn all others around.
+#[test]
+fn many_long_names_keep_their_marks() {
+    let name = format!("{} {SAID}", "web ".repeat(40));
+    let all = (0..4).map(|number| {
+        let mut one = resource("ec2", "instance", &name);
+        one.arn = Some(format!("arn:aws:ec2:us-east-1:1:instance/i-{number}"));
+        one
+    });
+    let copy = Copy::write("own-words-long", all.collect(), Status::Ok);
+    let asked = format!("instance/{name}:7");
+    let text = open(&copy).show(&[asked]).unwrap();
+    assert!(text.contains(" is part of ec2/instance/`web web"), "{text}");
+    assert!(count("show", &text) > 4);
+}
+
 /// Nothing from AWS gets there, but somebody else can have made the copy.
 #[test]
 fn a_kind_of_link_in_a_foreign_copy_is_marked() {

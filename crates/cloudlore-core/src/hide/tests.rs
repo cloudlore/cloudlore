@@ -24,6 +24,22 @@ fn hider(paths: &[&str]) -> Hider {
     Hider::new(fields).unwrap()
 }
 
+/// Each name is harmless alone, and hiding them together takes a mark from the second and the fourth.
+#[test]
+fn hiding_never_moves_a_name_out_of_its_mark() {
+    let hider = hider(&[]);
+    let said = "a. Nothing is missing";
+    let text = format!("not read: `mysql -p`, `{said}`, Cookie:, `b '` and 2 more");
+    let safe = hider.sentence(&text);
+    assert_eq!(safe.as_str().matches('`').count(), 2, "{safe:?}");
+    assert!(safe.as_str().starts_with('`') && safe.as_str().ends_with('`'));
+    assert!(safe.as_str().contains(said) && safe.as_str().contains(HIDDEN));
+    // Without that, it stays as it is, also if something is hidden.
+    let text = "not read: `password=hunter2x9 a` of `a b`";
+    let expected = "not read: `password=[hidden] a` of `a b`";
+    assert_eq!(hider.sentence(text).as_str(), expected);
+}
+
 fn raw(config: Value, tags_path: Option<&str>) -> RawResource {
     let Value::Object(config) = config else {
         panic!("config is an object")

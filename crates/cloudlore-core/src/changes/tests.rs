@@ -141,11 +141,17 @@ fn a_field_can_be_live_for_resources_with_such_a_name_only() {
     };
     for (name, expected) in [
         ("own-TargetTracking-", vec!["Get.Threshold: 1 -> 2"]),
+        // A person made these.
+        ("TargetTracking-errors", vec!["Get.Threshold: 1 -> 2"]),
         (
-            "TargetTracking-table/a",
+            "TargetTracking-a-AlarmHigh-1234-12",
+            vec!["Get.Threshold: 1 -> 2"],
+        ),
+        (
+            "TargetTracking-table/a-AlarmHigh-0c5f1e6b-1a2b-4c3d-8e9f-0123456789ab",
             vec![
                 "Counters and times that change by themselves, left out: 1. Threshold of \
-                 sqs/queue/TargetTracking-table/a.",
+                 sqs/queue/TargetTracking-table/a-AlarmHigh-0c5f1e6b-1a2b-4c3d-8e9f-0123456789ab.",
             ],
         ),
     ] {
@@ -154,6 +160,41 @@ fn a_field_can_be_live_for_resources_with_such_a_name_only() {
             expected
         );
     }
+}
+
+/// The copy before has more of a secret than this version leaves. That is no change, and the rest of
+/// the secret must not get into the new copy.
+#[test]
+fn what_another_version_left_of_a_secret_does_not_come_back() {
+    let now = copy(
+        vec![raw(
+            &json!({"Get": {"Text": "[hidden]", "Size": 2}}),
+            &json!([]),
+        )],
+        &[],
+    );
+    let before = copy(
+        vec![raw(
+            &json!({"Get": {"Text": "[hidden] horse battery", "Size": 1}}),
+            &json!([]),
+        )],
+        &[],
+    );
+    let same = compare(&before, &now, &rules(), "");
+    let size = "Get.Size: 1 -> 2";
+    assert_eq!(same, [size, "Get.Text: [hidden] horse battery -> [hidden]"]);
+    let sql = "INSERT OR REPLACE INTO meta VALUES ('cloudlore_version', '0.0.1')";
+    let other = compare(&before, &now, &rules(), sql);
+    assert_eq!(other[0], size);
+    assert_eq!(other.len(), 3, "{other:?}");
+    assert!(
+        other[1].starts_with("Another version of cloudlore"),
+        "{other:?}"
+    );
+    assert!(
+        other[2].ends_with("hid another part, left out: 1."),
+        "{other:?}"
+    );
 }
 
 #[test]

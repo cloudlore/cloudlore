@@ -499,7 +499,7 @@ impl Run<'_> {
             reach,
             parent: parent.map(|parent| self.hider.text(parent)),
             status,
-            reason: self.hider.text(reason),
+            reason: self.hider.sentence(reason),
             count,
         });
     }

@@ -16,8 +16,9 @@ versions = ["ecs/task-definition"]
 # Policies of AWS itself are only read while a user, group or role has them. The start of the ARN.
 only_in_use = ["arn:aws:iam::aws:policy/"]
 
-# The same as `live` below, but only for resources whose name starts like this. Auto scaling makes these
-# alarms by itself, and moves their thresholds together with the capacity of a DynamoDB table.
+# The same as `live` below, but only for resources whose name starts like this and ends in a UUID. Auto
+# scaling makes these alarms by itself, and moves their thresholds together with the capacity of a
+# DynamoDB table. An alarm that a person named like this has no UUID, so its changes show.
 live_if_named = [
     { service = "cloudwatch", start = "TargetTracking-", fields = ["Threshold"] },
 ]

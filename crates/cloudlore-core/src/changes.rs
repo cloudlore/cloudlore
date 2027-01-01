@@ -98,7 +98,9 @@ impl Changes {
             return Ok(None);
         }
         let mut notes = Vec::new();
-        if meta("cloudlore_version")?.as_ref() != now.meta.get("cloudlore_version") {
+        let is_other_version =
+            meta("cloudlore_version")?.as_ref() != now.meta.get("cloudlore_version");
+        if is_other_version {
             notes.push(
                 "Another version of cloudlore made the copy before, so some changes can come from \
                  that."
@@ -109,6 +111,7 @@ impl Changes {
         let before = hider.resources(resources(&db)?);
         let calls_before = Calls::of_copy(&db)?;
         let mut compare = Compare::new(calls_before, Calls::of_snapshot(now), rules, hider);
+        compare.is_other_version = is_other_version;
         compare.all(&before, &now.resources);
         notes.extend(compare.notes());
         Ok(Some(Self {

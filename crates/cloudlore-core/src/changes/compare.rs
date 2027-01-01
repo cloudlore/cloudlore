@@ -23,6 +23,10 @@ pub(super) struct Compare<'a> {
     rules: &'a FieldRules,
     hider: &'a Hider,
     pub(super) rows: Vec<Change>,
+    /// Another version of cloudlore made the copy before. It can have hidden more or less of a value.
+    pub(super) is_other_version: bool,
+    /// How many values with something hidden were left out because of that.
+    hidden: usize,
     /// Services with their region that only one of the copies has.
     not_read: BTreeSet<String>,
     not_read_before: BTreeSet<String>,
@@ -50,6 +54,8 @@ impl<'a> Compare<'a> {
             rules,
             hider,
             rows: Vec::new(),
+            is_other_version: false,
+            hidden: 0,
             not_read: BTreeSet::new(),
             not_read_before: BTreeSet::new(),
             now_in_use: Vec::new(),
@@ -293,7 +299,12 @@ impl Compare<'_> {
             found: Vec::new(),
             live_count: 0,
             live_names: BTreeSet::new(),
+            skips_hidden: self.is_other_version,
+            hidden_count: 0,
         };
+        let may_be_two = [&self.before, &self.now]
+            .iter()
+            .any(|calls| calls.may_have_two_of(now, self.rules));
         // An earlier version may have used a secret as a name.
         let (old, new) = (self.hidden(before.name()), self.hidden(shown.name()));
         if old != new {
@@ -303,23 +314,14 @@ impl Compare<'_> {
                 .into_iter()
                 .flat_map(|kind| &kind.name_calls);
             // Without the call that gives the name, the ID takes its place.
-            if calls.all(|call| self.before.worked(before, call) && self.now.worked(now, call)) {
+            if !may_be_two
+                && calls.all(|call| self.before.worked(before, call) && self.now.worked(now, call))
+            {
                 fields.add("name", Some(&old.into()), Some(&new.into()));
             } else {
                 self.skip("name", now);
             }
         }
-        // The tags are read in several ways, so only the result is compared.
-        let is_tag_call = |call: &str, answer: &Value| {
-            // An earlier version stored them under the name of the call alone.
-            let is_only_tags = || {
-                let fields = answer.as_object();
-                fields.is_some_and(|fields| fields.len() == 1 && fields.contains_key("Tags"))
-            };
-            [TAGS, BULK_TAGS].contains(&call)
-                || call.contains("Tag")
-                || call == "GetResources" && is_only_tags()
-        };
         let calls = |resource: &SafeResource| -> BTreeSet<String> {
             let calls = resource.config().iter();
             let calls = calls.filter(|(call, answer)| !is_tag_call(call, answer));
@@ -344,13 +346,15 @@ impl Compare<'_> {
             if old == new {
                 continue;
             }
-            if self.before.worked(before, &call) && self.now.worked(now, &call) {
+            let is_from_other = may_be_two && (old.is_none() || new.is_none());
+            if !is_from_other && self.before.worked(before, &call) && self.now.worked(now, &call) {
                 fields.compare(&call, old, new);
             } else {
                 self.skip(&call, now);
             }
         }
         self.live += fields.live_count;
+        self.hidden += fields.hidden_count;
         for name in fields.live_names {
             let label = self.label(now);
             self.live_in.entry(name).or_default().push(label);
@@ -441,6 +445,13 @@ impl Compare<'_> {
                 first(&names.collect::<Vec<_>>(), "; ")
             ));
         }
+        if self.hidden > 0 {
+            notes.push(format!(
+                "Values with something hidden that look different, but maybe only because the other \
+                 version of cloudlore hid another part, left out: {}.",
+                self.hidden
+            ));
+        }
         if self.live > 0 {
             let fields = self.live_in.iter().map(|(field, names)| match &names[..] {
                 [name] => format!("{} of {name}", value(field)),
@@ -491,4 +502,16 @@ fn version(arn: &str) -> u64 {
     version
         .and_then(|version| version.parse().ok())
         .unwrap_or(0)
+}
+
+/// The tags are read in several ways, so only the result is compared.
+fn is_tag_call(call: &str, answer: &Value) -> bool {
+    // An earlier version stored them under the name of the call alone.
+    let is_only_tags = || {
+        let fields = answer.as_object();
+        fields.is_some_and(|fields| fields.len() == 1 && fields.contains_key("Tags"))
+    };
+    [TAGS, BULK_TAGS].contains(&call)
+        || call.contains("Tag")
+        || call == "GetResources" && is_only_tags()
 }

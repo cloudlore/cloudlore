@@ -23,7 +23,8 @@ pub struct FieldRules {
     pub kinds: HashMap<String, KindRules>,
 }
 
-/// Fields that change by themselves if AWS made the resource, which only its name tells.
+/// Fields that change by themselves if AWS made the resource, which only its name tells. AWS ends such
+/// a name in a UUID, and people who take the same start do not.
 #[derive(Clone, Debug, Default)]
 pub struct LiveIfNamed {
     /// Of the resource.
@@ -57,7 +58,9 @@ impl FieldRules {
     /// The fields of this one that change without anybody changing a setting, in lower case.
     pub(super) fn live_in(&self, resource: &SafeResource) -> Vec<&HashSet<String>> {
         let by_name = self.live_if_named.iter().filter(|rule| {
-            rule.service == resource.service() && resource.name().starts_with(rule.start.as_str())
+            rule.service == resource.service()
+                && resource.name().starts_with(rule.start.as_str())
+                && ends_in_uuid(resource.name())
         });
         let always = self.live.get(resource.service()).into_iter();
         always.chain(by_name.map(|rule| &rule.fields)).collect()
@@ -78,6 +81,16 @@ impl FieldRules {
         }
         calls
     }
+}
+
+/// Whether a name ends in a hyphen and a UUID, such as `-0f3c...`.
+fn ends_in_uuid(name: &str) -> bool {
+    let parts: Vec<&str> = name.rsplitn(6, '-').collect();
+    let lengths = [12, 4, 4, 4, 8];
+    parts.len() > lengths.len()
+        && parts.iter().zip(lengths).all(|(part, length)| {
+            part.len() == length && part.bytes().all(|c| c.is_ascii_hexdigit())
+        })
 }
 
 pub(super) fn kind_of(resource: &SafeResource) -> String {

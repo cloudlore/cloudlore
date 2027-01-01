@@ -107,8 +107,10 @@ impl Copy {
                 return Ok(Some((Vec::new(), note)));
             }
             if !found.is_empty() {
-                let labels: Vec<String> = found.iter().map(Resource::label).collect();
-                let labels = cut(&labels.join(", "), 1000).into_owned();
+                // Only whole names. A cut one would lose the end of its mark.
+                let mut labels = String::new();
+                list(&mut labels, found.iter().map(Resource::label), MAX_FEW);
+                let labels = labels.trim_end();
                 let note = if session.is_some() {
                     format!("{shown} is a session of {labels}. This is about {labels}.\n")
                 } else if name.ends_with(":*") {

@@ -666,6 +666,44 @@ fn a_task_definition_that_could_not_be_read_is_not_gone_or_new() {
     has(&diff, &[": no changes.", note]);
 }
 
+/// Without the call that describes it, the newest version that a service runs is there twice, as
+/// `cron` from the list and as `cron:5` from the service.
+#[test]
+fn a_task_definition_that_was_there_twice_did_not_change() {
+    let works = Arc::new(Mutex::new(false));
+    let state = Arc::clone(&works);
+    let aws = FakeAws::start_in_regions(move |_, call, body| {
+        let service = "arn:aws:ecs:us-east-1:111122223333:service/c/s";
+        let version = "arn:aws:ecs:us-east-1:111122223333:task-definition/cron:5";
+        let is_read = *state.lock().unwrap() || body["taskDefinition"] == version;
+        let body = match call {
+            "ListClusters" => {
+                json!({"clusterArns": ["arn:aws:ecs:us-east-1:111122223333:cluster/c"]})
+            }
+            "ListServices" => json!({"serviceArns": [service]}),
+            "DescribeServices" => json!({"services": [
+                {"serviceArn": service, "serviceName": "s", "taskDefinition": version}]}),
+            "ListTaskDefinitionFamilies" => json!({"families": ["cron"]}),
+            "DescribeTaskDefinition" if !is_read => {
+                return Some((400, json!({"__type": "ClientException"}).to_string()));
+            }
+            "DescribeTaskDefinition" => {
+                json!({"taskDefinition": {"taskDefinitionArn": version}, "tags": []})
+            }
+            _ => return None,
+        };
+        Some((200, body.to_string()))
+    });
+    let home = TempDir::new();
+    sync_all(home.path(), &aws, "ecs", "us-east-1");
+    *works.lock().unwrap() = true;
+    let diff = sync_all(home.path(), &aws, "ecs", "us-east-1");
+    has(
+        &diff,
+        &[": no changes.", "name of ecs/task-definition/cron"],
+    );
+}
+
 /// Somebody else chose the name, and it only has signs that cloudlore uses in its own sentences.
 #[test]
 fn a_name_that_reads_like_a_sentence_is_marked_as_data() {

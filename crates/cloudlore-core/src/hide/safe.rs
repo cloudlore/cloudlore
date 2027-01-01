@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use super::Hider;
 use super::tags::tag_map;
-use crate::markdown::cut;
+use crate::markdown::{code_span, cut};
 use crate::path::values_at;
 use crate::{FoundLink, RawResource};
 
@@ -100,6 +100,20 @@ impl Hider {
     /// Hides the secrets in one text. JSON is read as JSON.
     pub fn text(&self, text: &str) -> SafeText {
         SafeText(self.scan(text).into_owned())
+    }
+
+    /// The same for a sentence of ours, where each text from AWS is in a code span of its own.
+    ///
+    /// A secret can begin in one of them and end in the next, and then the mark between them goes with
+    /// it. If that happens twice, a text in the middle would stand there as our own words.
+    pub fn sentence(&self, text: &str) -> SafeText {
+        let safe = self.scan(text);
+        let marks = |text: &str| text.matches('`').count();
+        if marks(&safe) == marks(text) {
+            SafeText(safe.into_owned())
+        } else {
+            SafeText(code_span(&safe))
+        }
     }
 
     /// Hides all resources together. A link to one of them is kept as it is, because its name
