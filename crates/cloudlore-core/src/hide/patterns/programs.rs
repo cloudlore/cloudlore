@@ -63,12 +63,12 @@ pub(super) const PROGRAMS: &[(&str, &str)] = &[
     ),
     // create_superuser('name', 'email', 'x')
     (
-        r#"(\bcreate_(?:super)?user\(\s*\\*["'][^"'\\]*\\*["']\s*,\s*(?:\\*["'][^"'\\]*\\*["']|None)\s*,\s*\\*["'])[^"'\\]+"#,
+        r#"(\bcreate_(?:super)?user\(\s*\\*["'][^"'\\]*\\*["']\s*,\s*(?:\\*["'][^"'\\]*\\*["']|None)\s*,\s*\\*(?:"'?|'"?))[^"'\\]+"#,
         "${1}[hidden]",
     ),
     // db.auth('name', 'x')
     (
-        r#"((?:\bdb(?:\.getSiblingDB\([^()]*\))?\.auth|\bchangeUserPassword|\bsp_addlogin)[ \t(]+\\*["'][^"'\\]*\\*["']\s*,\s*\\*["'])[^"'\\]+"#,
+        r#"((?:\bdb(?:\.getSiblingDB\([^()]*\))?\.auth|\bchangeUserPassword|\bsp_addlogin)[ \t(]+\\*["'][^"'\\]*\\*["']\s*,\s*\\*(?:"'?|'"?))[^"'\\]+"#,
         "${1}[hidden]",
     ),
     // process.env.DB_PASSWORD || 'x'. A space first means that SQL goes on there. In a sentence, `or`
@@ -83,7 +83,9 @@ pub(super) const PROGRAMS: &[(&str, &str)] = &[
             short!(),
             "|",
             any_key!(),
-            r#")\\*["']?[ \t]*(?:[)\]]*[ \t]*(?:\|\||\?\?|\?:)|[)\]]+[ \t]*or)[ \t]*\\*["'])[^\s"'\\$][^"'\\$]*"#
+            r#")\\*["']?[ \t]*(?:[)\]]*[ \t]*(?:\|\||\?\?|\?:)|[)\]]+[ \t]*or)[ \t]*"#,
+            open_quote!(),
+            r#")[^\s"'\\$][^"'\\$]*"#
         ),
         "${start}[hidden]",
     ),

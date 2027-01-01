@@ -39,7 +39,10 @@ pub(crate) const AUDITED_THRICE: &[&str] = &[
     "Authorization:\nsshpass -p @ ssh x",
     "api key: mysql -u a -p@ db",
     "password: redis-cli -a @ ping",
+    "Authorization:\napiKey = '@'",
     "cookie:\napiKey = '@'",
+    "cookie:ab apiKey = '@'",
+    "cookie: \"password\": \"@\"",
     "requirepass \"password\": \"@\"",
     "api key:\nenv: --password @",
 ];

@@ -86,6 +86,13 @@ macro_rules! label {
     };
 }
 
+/// The quote in front of a value. The value itself can start with one of the other kind.
+macro_rules! open_quote {
+    () => {
+        r#"\\*(?:"'?|'"?)"#
+    };
+}
+
 /// A quote as HTML writes it.
 macro_rules! quote_code {
     () => {

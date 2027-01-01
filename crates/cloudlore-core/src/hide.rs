@@ -15,8 +15,10 @@ mod words;
 mod arguments;
 mod by_name;
 mod encoded;
+mod ends;
 mod json;
 mod keys;
+mod logins;
 mod looks;
 mod next_name;
 mod patterns;
@@ -38,8 +40,10 @@ use arguments::{
 };
 use by_name::{KEY_NAME, Names, PUBLIC_KEY_NAME, SECRET_KEY, SECRET_NAME};
 use encoded::{BASE64, ENCODED};
+use ends::Ends;
 use json::IMAGE;
 use keys::{KEY_ID, KEY_SECRET, MIXED_KEY};
+use logins::Logins;
 use next_name::NextName;
 use patterns::{NAMES, Pattern, patterns};
 use settings::Plain;
@@ -99,6 +103,8 @@ pub struct Hider {
     other_word: Regex,
     plain: Plain,
     next_name: NextName,
+    ends: Ends,
+    logins: Logins,
 }
 
 impl Hider {
@@ -156,6 +162,8 @@ impl Hider {
             other_word: compile("(?i)tokeni[sz](?:er|ation|ed?)|secretar(?:y|ies)|passwordless")?,
             plain: Plain::new()?,
             next_name: NextName::new()?,
+            ends: Ends::new()?,
+            logins: Logins::new()?,
         })
     }
 

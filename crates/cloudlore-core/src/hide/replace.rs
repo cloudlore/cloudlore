@@ -2,6 +2,7 @@
 
 use regex::Regex;
 
+use super::ends::{Found, Quotes};
 use super::looks::{is_code, is_long_code, is_made_up, is_plain_path, is_random, is_variable};
 use super::{HIDDEN, Hider};
 
@@ -14,6 +15,8 @@ use super::{HIDDEN, Hider};
 /// the groups `unsure`, `odd`, `made`, `any` and `long` that does not look like a secret, for a `path`, and for
 /// a variable as `all` of the value.
 ///
+/// The group `line` goes on up to the end of the line, or to the quote around it.
+///
 /// After the group `open`, all goes up to the brace that belongs to that one. After `marker`, all goes
 /// up to the line that has only that.
 pub(super) fn replace(
@@ -24,6 +27,8 @@ pub(super) fn replace(
 ) -> Option<String> {
     let mut clean = String::new();
     let (mut done, mut at) = (0, 0);
+    let mut quotes = Quotes::default();
+    let ends_with_value = replacement.ends_with("}[hidden]") && !replacement.contains("${tag}");
     while let Some(found) = pattern.captures_at(text, at) {
         let whole = found.get(0)?;
         let mut groups = ["keep", "kms", "file", "ssh", "image"].iter();
@@ -34,7 +39,10 @@ pub(super) fn replace(
                 && hider
                     .plain
                     .is_setting(&text[..start.end()], &text[start.end()..whole.end()]);
-            (is_plain || is_only_a_word(text, &found)).then_some(start)
+            let is_other = found
+                .name("signs")
+                .is_some_and(|signs| !hider.ends.is_value(signs.as_str()));
+            (is_plain || is_other || is_only_a_word(text, &found)).then_some(start)
         });
         // What another pattern hid can have a bracket behind it, which is no part of the value.
         let start = found.name("start").or_else(|| found.get(1));
@@ -77,6 +85,26 @@ pub(super) fn replace(
             } else {
                 whole.end()
             };
+            if ends_with_value && found.name("open").is_none() {
+                quotes.go_to(text, from);
+                let place = Found {
+                    text,
+                    start: whole.start(),
+                    value: from..done,
+                    is_line: found.name("line").is_some(),
+                };
+                let (end, all) = hider.ends.end_of(&place, &quotes);
+                done = end;
+                if let Some(all) = all {
+                    // The quote that closes the value
+                    let quote = text[end..]
+                        .find(['"', '\'', '`'])
+                        .map_or(end, |at| end + at + 1);
+                    clean.push_str(&text[end..quote]);
+                    done = all;
+                }
+                quotes.skip_to(text, done);
+            }
             done
         };
         if !text.is_char_boundary(at) {

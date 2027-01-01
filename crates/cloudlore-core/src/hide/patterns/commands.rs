@@ -197,7 +197,7 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
         "${1}[hidden]",
     ),
     (
-        r#"(--from-literal(?:=|\s+)\\*["']?[^\s="'\\]+=)(?:"[^"]*"|'[^']*'|[^\s"'\\]+)"#,
+        r#"(--from-literal(?:=|\s+)\\*["']?[^\s="'\\]+=)(?:"[^"]*"|'[^']*'|["']?[^\s"'\\]+)"#,
         "${1}[hidden]",
     ),
     (r#"(\bPSK\s+\\*["'])[^"'\\]+"#, "${1}[hidden]"),
@@ -300,7 +300,11 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
     ),
     // SQL
     (
-        r#"(?i)(\b(?:password|secret_access_key|session_token|identified\s+(?:with\s+\S+\s+)?(?:by(?:\s+values)?|as))\s+\\*["'])(?:>[^"'\\\s>/&.~$]|[^"'\\\s>])[^"'\\\r\n]*"#,
+        concat!(
+            r"(?i)(\b(?:password|secret_access_key|session_token|identified\s+(?:with\s+\S+\s+)?(?:by(?:\s+values)?|as))\s+",
+            open_quote!(),
+            r#")(?:>[^"'\\\s>/&.~$]|[^"'\\\s>])[^"'\\\r\n]*"#
+        ),
         "${1}[hidden]",
     ),
     // A space at the start. `"IDENTIFIED BY " + password` is code.

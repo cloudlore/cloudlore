@@ -10,6 +10,7 @@
 
 mod commands;
 mod encoded;
+mod ends;
 mod examples;
 mod fields;
 mod speed;

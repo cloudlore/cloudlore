@@ -27,7 +27,11 @@ pub(super) const NAMED: &[(&str, &str)] = &[
         "${start}[hidden]",
     ),
     (
-        r#"(?i)(\bset\s+password\s+for\s+\S+\s*(?:=|\bto\b)\s*(?:password\s*\(\s*)?\\*["'])[^"'\\]+"#,
+        concat!(
+            r"(?i)(\bset\s+password\s+for\s+\S+\s*(?:=|\bto\b)\s*(?:password\s*\(\s*)?",
+            open_quote!(),
+            r#")[^"'\\]+"#
+        ),
         "${1}[hidden]",
     ),
     // getenv("DB_PASSWORD", "x"), setHeader("x-api-key", "x")
@@ -37,7 +41,9 @@ pub(super) const NAMED: &[(&str, &str)] = &[
             public_key!(),
             r#")\\*["']|(?P<start>(?:env|header|property|\.(?:set|put|add|append)|environ\.get|setdefault|define|option|config|fetch|getordefault|environmentvariable)\(\s*\\*["']"#,
             option_name!(),
-            r#"\\*["']\s*,\s*\\*["'])[^"'\\]+"#
+            r#"\\*["']\s*,\s*"#,
+            open_quote!(),
+            r#")[^"'\\]+"#
         ),
         "${start}[hidden]",
     ),
@@ -71,7 +77,9 @@ pub(super) const NAMED: &[(&str, &str)] = &[
         concat!(
             "(?i)(<[^<>]*",
             word!(),
-            r#"[^<>]*\svalue\s*=\s*\\*["'])[^"'<>\\]+"#
+            r"[^<>]*\svalue\s*=\s*",
+            open_quote!(),
+            r#")[^"'<>\\]+"#
         ),
         "${1}[hidden]",
     ),
@@ -175,7 +183,9 @@ pub(super) const NAMED: &[(&str, &str)] = &[
     (
         concat!(
             named!(),
-            r#")(?P<tag>(?:string|str)[ \t]*=[ \t]*\\*["'])[^"'\\]+"#
+            r")(?P<tag>(?:string|str)[ \t]*=[ \t]*",
+            open_quote!(),
+            r#")[^"'\\]+"#
         ),
         "${start}${tag}[hidden]",
     ),
@@ -205,6 +215,11 @@ pub(super) const NAMED: &[(&str, &str)] = &[
             named!(),
             r#")(?:[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+(?:--?[a-z][a-z0-9_-]*[ \t]+|[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+)*)?[^\s&;,"'\\]+"#
         ),
+        "${start}[hidden]",
+    ),
+    // The value starts with a sign that can also end one.
+    (
+        concat!(named!(), r#")(?P<signs>[&;,\\][^\s"'\\][!-~]{1,100})"#),
         "${start}[hidden]",
     ),
     // --password x

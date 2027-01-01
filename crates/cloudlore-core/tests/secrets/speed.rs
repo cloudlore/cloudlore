@@ -108,6 +108,14 @@ const REPEATED: &[&str] = &[
     "00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "s.aaaaaaaaaaaaaaaaaaaaaaaa",
     "echo a \\\n",
+    "password=a;b,c&",
+    "password=;a",
+    "password: a\"b'",
+    "password: a b ",
+    "\npassword=\"a\"b",
+    "cookie: \"",
+    "://a:b'@",
+    "u:a'b@tcp(",
 ];
 
 /// Each of the parts, many times. `start` stands once in front of them.

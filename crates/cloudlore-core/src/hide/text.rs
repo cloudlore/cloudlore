@@ -64,6 +64,9 @@ impl Hider {
         for secret in self.key_secrets(&clean).into_iter().rev() {
             clean.to_mut().replace_range(secret, HIDDEN);
         }
+        if let Some(hidden) = self.logins.hide(&clean) {
+            clean = Cow::Owned(hidden);
+        }
         if let Some(hidden) = self.scan_patterns(&clean) {
             clean = Cow::Owned(hidden);
         }
