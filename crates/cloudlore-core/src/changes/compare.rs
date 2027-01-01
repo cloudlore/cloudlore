@@ -317,17 +317,6 @@ impl Compare<'_> {
                 self.skip("name", now);
             }
         }
-        // The tags are read in several ways, so only the result is compared.
-        let is_tag_call = |call: &str, answer: &Value| {
-            // An earlier version stored them under the name of the call alone.
-            let is_only_tags = || {
-                let fields = answer.as_object();
-                fields.is_some_and(|fields| fields.len() == 1 && fields.contains_key("Tags"))
-            };
-            [TAGS, BULK_TAGS].contains(&call)
-                || call.contains("Tag")
-                || call == "GetResources" && is_only_tags()
-        };
         let calls = |resource: &SafeResource| -> BTreeSet<String> {
             let calls = resource.config().iter();
             let calls = calls.filter(|(call, answer)| !is_tag_call(call, answer));
@@ -507,4 +496,16 @@ fn version(arn: &str) -> u64 {
     version
         .and_then(|version| version.parse().ok())
         .unwrap_or(0)
+}
+
+/// The tags are read in several ways, so only the result is compared.
+fn is_tag_call(call: &str, answer: &Value) -> bool {
+    // An earlier version stored them under the name of the call alone.
+    let is_only_tags = || {
+        let fields = answer.as_object();
+        fields.is_some_and(|fields| fields.len() == 1 && fields.contains_key("Tags"))
+    };
+    [TAGS, BULK_TAGS].contains(&call)
+        || call.contains("Tag")
+        || call == "GetResources" && is_only_tags()
 }
