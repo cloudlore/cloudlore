@@ -133,8 +133,8 @@ fn a_name_is_only_compared_if_its_call_worked_both_times() {
     };
     let gap = |name: &str| {
         format!(
-            "Settings not compared, because a call did not work in one of the copies: 1. name of \
-             sqs/queue/{name}."
+            "Settings not compared, because a call did not work, or was not made, in one of the \
+             copies: 1. name of sqs/queue/{name}."
         )
     };
     for (before, now, wanted) in [
@@ -327,4 +327,103 @@ fn a_copy_with_damaged_settings_is_not_compared() {
         unknown.as_deref(),
         Some("not compared, because it could not be read")
     );
+}
+
+/// Without the call that describes it, only the name of all versions is known. The first and the last
+/// two are about the same task definitions, and nothing happened to any of them.
+#[test]
+fn a_version_that_could_not_be_read_is_not_gone_or_new() {
+    let mut rules = rules();
+    rules.versions = HashSet::from([SQS.to_owned()]);
+    rules.kinds.get_mut(SQS).unwrap().arn_calls = BTreeSet::from(["Get".to_owned()]);
+    let one = |end: &str| {
+        let config = if end.contains(':') {
+            json!({"Get": {"Size": end}})
+        } else {
+            json!({"List": end})
+        };
+        let mut raw = raw(&config, &json!([]));
+        raw.name = end.into();
+        raw.arn = Some(format!("arn:aws:sqs:us-east-1:1:{end}"));
+        raw
+    };
+    let all = |names: &[&str]| copy(names.iter().map(|name| one(name)).collect(), &["Get"]);
+    let unread = |name: &str| {
+        format!(
+            "Settings not compared, because a call did not work, or was not made, in one of the \
+             copies: 1. Get of sqs/queue/{name}."
+        )
+    };
+    for (before, now, expected) in [
+        (&["cron"][..], &["cron:5"][..], vec![unread("cron:5")]),
+        (&["cron:5"], &["cron"], vec![unread("cron")]),
+        // Something still uses an older one.
+        (
+            &["cron", "cron:3"],
+            &["cron:3", "cron:5"],
+            vec![unread("cron:5")],
+        ),
+        (
+            &["cron:3", "cron:5"],
+            &["cron", "cron:3"],
+            vec![unread("cron")],
+        ),
+        (&["cron"], &["cron"], vec![]),
+        (
+            &["cron"],
+            &[],
+            vec![
+                "gone arn:aws:sqs:us-east-1:1:cron".to_owned(),
+                "Gone, because every version of these was retired or deleted: sqs/queue/cron."
+                    .to_owned(),
+            ],
+        ),
+        (
+            &[],
+            &["cron"],
+            vec!["added arn:aws:sqs:us-east-1:1:cron".to_owned()],
+        ),
+    ] {
+        let lines = compare(&all(before), &all(now), &rules, "");
+        assert_eq!(lines, expected, "{before:?} {now:?}");
+    }
+}
+
+/// The version before left the call out on purpose. So its copy does not say what the answer was.
+#[test]
+fn a_call_that_nobody_made_before_is_no_change() {
+    let with = |answer: &Value, status: Status| {
+        let config = if answer.is_null() {
+            json!({})
+        } else {
+            json!({ "Get": answer })
+        };
+        let mut all = copy(vec![raw(&config, &json!([]))], &[]);
+        for row in all.coverage.iter_mut().filter(|row| row.call == "Get") {
+            row.status = status;
+        }
+        all
+    };
+    let without = with(&Value::Null, Status::NotSupported);
+    let read = with(&json!({"Streams": ["x"]}), Status::Ok);
+    let note = "Settings not compared, because a call did not work, or was not made, in one of the \
+        copies: 1. Get of sqs/queue/jobs.";
+    assert_eq!(compare(&without, &read, &rules(), ""), [note]);
+    assert_eq!(compare(&read, &without, &rules(), ""), [note]);
+    // If it was made and there was nothing, then this is new.
+    let empty = with(&Value::Null, Status::NotSet);
+    let lines = compare(&empty, &read, &rules(), "");
+    assert!(
+        lines.iter().any(|line| line.contains(": nothing -> ")),
+        "{lines:?}"
+    );
+
+    // What only a call finds that nobody made before may have been there all the time.
+    let mut before = copy(Vec::new(), &[]);
+    for row in before.coverage.iter_mut().filter(|row| row.call == "List") {
+        row.status = Status::NotSupported;
+    }
+    let now = copy(vec![raw(&json!({}), &json!([]))], &[]);
+    let lines = compare(&before, &now, &rules(), "");
+    assert_eq!(lines, ["maybe added arn:aws:sqs:us-east-1:1:jobs"]);
 }
