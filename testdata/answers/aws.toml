@@ -28,9 +28,11 @@ made = [
   { id = "eks/access-entry/*role/aws-service-role/eks.amazonaws.com/AWSServiceRoleForAmazonEKS", count = 1 },
   # The login of the seed script.
   { id = "iam/user/emulator", count = 1 },
-  # Two that every account has, and two that scale services and tables.
-  { id = "iam/role/AWSServiceRoleFor*", count = 4 },
+  # Two that every account has, two that scale services and tables, and since the emulator of
+  # 2027-01-01 one that scales groups of servers.
+  { id = "iam/role/AWSServiceRoleFor*", count = 5 },
   { id = "iam/policy/AWS*Policy", count = 4 },
+  { id = "iam/policy/AutoScalingServiceRolePolicy", count = 1 },
   # The keys of AWS services.
   { id = "kms/key/aws/*", count = 10 },
   # EventBridge keeps the login of a connection there.
@@ -110,6 +112,7 @@ made_link = [
   { from = "cloudwatch/alarm/TargetTracking-table/visits-*", kind = "invokes", to = "application-autoscaling/scaling-policy/visits-read" },
   # Roles that AWS made for itself. The copy has them.
   { from = "application-autoscaling/scalable-target/*", kind = "assumes_role", to = "iam/role/AWSServiceRoleForApplicationAutoScaling_*" },
+  { from = "autoscaling/group/*", kind = "assumes_role", to = "iam/role/AWSServiceRoleForAutoScaling" },
   { from = "eks/cluster/tools", kind = "protected_by", to = "ec2/security-group/eks-cluster-sg-tools-*" },
   { from = "eks/node-group/workers", kind = "contains", to = "autoscaling/group/eks-workers-*" },
   { from = "autoscaling/group/eks-workers-*", kind = "in_network", to = "ec2/subnet/public-a" },
@@ -120,13 +123,13 @@ made_link = [
   { from = "eks/access-entry/*AWSServiceRoleForAmazonEKS", kind = "grants_access_to", to = "eks/cluster/tools" },
   # Policies that AWS owns and that no role of this account has, and roles that it hides.
   { from = "eks/access-entry/*", kind = "has_policy", to = "-" },
-  { from = "autoscaling/group/*", kind = "assumes_role", to = "-" },
   { from = "ecs/service/*", kind = "assumes_role", to = "-" },
   # Public images.
   { from = "ecs/task-definition/*", kind = "runs", to = "-" },
   # Access to `*`.
   { from = "iam/policy/A*", kind = "grants_access_to", to = "-" },
   { from = "iam/role/AWSServiceRoleFor*", kind = "has_policy", to = "iam/policy/AWS*Policy" },
+  { from = "iam/role/AWSServiceRoleForAutoScaling", kind = "has_policy", to = "iam/policy/AutoScalingServiceRolePolicy" },
   { from = "iam/user/emulator", kind = "has_policy", to = "iam/policy/AdministratorAccess" },
   # These say who made them.
   { from = "ec2/launch-template/*", kind = "mentions", to = "iam/user/emulator" },
