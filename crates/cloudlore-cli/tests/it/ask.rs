@@ -241,6 +241,17 @@ fn commands_work_in_every_folder_of_the_copy() {
     assert!(!output.unwrap().status.success());
 }
 
+/// With a file for the sort, this query has enough memory, and fills the disk with 600 MB.
+#[test]
+fn a_sort_that_needs_a_file_is_refused() {
+    let (home, aws) = (TempDir::new(), account());
+    text(&sync(home.path(), &aws.url));
+    let query = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600)
+        SELECT sum(length(x)) FROM (SELECT randomblob(1000000) AS x FROM n ORDER BY x LIMIT 600)";
+    let error = refused(home.path(), query);
+    assert!(error.contains("out of memory"), "{error}");
+}
+
 #[test]
 fn the_skill_names_the_copy_and_replaces_only_itself() {
     let (home, aws) = (TempDir::new(), account());
