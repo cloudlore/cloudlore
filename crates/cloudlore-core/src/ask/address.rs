@@ -1,6 +1,6 @@
 //! Finds what has an address, such as the URL of a queue or the host name of a database.
 
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 
 use super::{AskError, Copy, Resource};
 use crate::on_its_own::BY_ADDRESS;
@@ -78,7 +78,7 @@ impl Copy {
             kinds.join(", ")
         ))?;
         let mut rows = query.query([wanted])?;
-        let mut ids = HashSet::new();
+        let mut ids = BTreeSet::new();
         while let Some(row) = rows.next()? {
             let atom: String = row.get(1)?;
             if host(&atom).as_deref() == Some(wanted) {
