@@ -11,6 +11,45 @@
 - The activity stream of a database, logs of ElastiCache in Firehose, and IDs inside hidden text, such as in the start script of a server, now give links.
 - If you use `policy/allow.json`, update the role. Without that, the new calls become gaps.
 
+Security:
+
+- A name, tag or ID from AWS could look like a sentence of cloudlore, for example in the notes of `diff`. All of them are marked as data now.
+- An address that other programs read as another machine, such as `http://0177.0.0.1`, is refused.
+- `--strict` refuses a profile if AWS's answer leaves out a list of its policies.
+
+Answers:
+
+- `unused` no longer lists functions that read from a queue, a stream or Kafka or have a URL, parts of an EKS cluster, and the default event bus. Things that run, and stacks, have lists of their own. `used-by`, `show` and the view `unused` say the same.
+- `used-by` shows policies for what is inside an API or a custom domain, and counts `application-autoscaling` actions for scaling policies and scheduled actions.
+- A policy that lets everyone in the account use something counts as possible use.
+- Log groups that AWS names itself belong to their database, cluster, API stage or SNS topic.
+- New links: pull-through cache rules and their images, ECS Exec, the providers of a Cognito app, CloudFront to a function URL, the secret of an EventBridge connection, and 14 more kinds of metrics for alarms.
+- A name with a space or bracket no longer leads to another resource.
+- Alarms with their actions off, Firehose settings that are off and EFS replicas no longer look active.
+- `used-by`, `show` and `find` take addresses, such as the URL of a queue, `s3://bucket/key` or the host name of a database.
+- `sql` says if tags could not be read, and takes a query that starts with a comment.
+
+`diff`:
+
+- It no longer says that a task definition is gone when one call had failed, or that every DynamoDB table changed after an update of cloudlore.
+- One changed tag of a Cognito pool or an EKS cluster is one change.
+
+Sync:
+
+- If the AWS login ends during a sync, cloudlore asks its source for new keys and goes on. It stops if they are of another account, role or user.
+- A login that gets no answer ends after about a minute. The message for a login that fails tells an ended login from a missing network, a busy AWS, a wrong clock or a wrong setting.
+- `retry_mode = legacy` in the AWS config no longer crashes cloudlore.
+- If some regions cannot be reached, `sync` reads the others and names the missing ones.
+- `sync` no longer crashes if the program that reads its output stops early, as in `cloudlore sync | head -1`. It finishes the copy.
+- Kinesis and other services that say in their own words that they are busy are asked again.
+- Two different things with the same ID are a gap. Before, one was left out in silence.
+- An error or a web page that comes instead of settings is a gap, and so is an answer above 64 MB or two minutes.
+- A sync deleted links that you had put into the copy. It now stops and names them.
+- Small and empty regions are read about three times as fast, and copies with many equal names are written much faster.
+- A wrong `--region` or `--only` ends with exit code 2, as `--help` says.
+
+The program is about 40% smaller, and the installer gives up when the server stops answering.
+
 ## 0.1.0 (2026-12-31)
 
 The first release.
