@@ -41,7 +41,8 @@ impl Sync<'_> {
                 }
             }
             if run.all_listed {
-                listed.extend(run.tags.keys().cloned());
+                let tags = run.tags.get().into_iter().flat_map(HashMap::keys);
+                listed.extend(tags.cloned());
             }
             incomplete.extend(run.incomplete);
             coverage.extend(run.coverage);

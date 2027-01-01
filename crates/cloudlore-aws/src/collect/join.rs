@@ -163,10 +163,6 @@ impl Run<'_> {
 
     /// Asks once, without naming any resource.
     fn one_for_all(&self, join: &JoinCall, entries: &[Entry]) -> Requests {
-        let ask = Ask {
-            region: self.reader.client.region().to_owned(),
-            input: join.call.input.clone(),
-        };
         let mut all = BTreeSet::new();
         for (position, entry) in entries.iter().enumerate() {
             if join.every && entry.found.resource.kind == join.kind {
@@ -174,7 +170,7 @@ impl Run<'_> {
             }
         }
         Requests {
-            asks: vec![ask],
+            asks: vec![self.ask_here(&join.call)],
             waiting: vec![all],
         }
     }
@@ -280,7 +276,14 @@ impl Run<'_> {
             resource.name = title.to_owned();
         }
         if join.single {
-            resource.config.insert(call.name.clone(), item.clone());
+            let known = resource.config.insert(call.name.clone(), item.clone());
+            if known.is_some_and(|known| known != *item) {
+                let id = resource.id();
+                let reason =
+                    "AWS said two different things about it, and only the last one is here";
+                let (one, status) = (Reach::One, Status::Partial);
+                self.row(service, &call.name, one, Some(&id), status, reason, 0);
+            }
             return true;
         }
         if let Value::Array(list) = resource

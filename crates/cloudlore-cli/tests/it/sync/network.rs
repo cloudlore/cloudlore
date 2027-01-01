@@ -32,7 +32,7 @@ fn throttled_calls_are_tried_again() {
     });
     assert!(sync(home.path(), &aws.url).status.success());
     assert_eq!(
-        aws.calls(),
+        aws.sorted_calls(),
         [
             "GetCallerIdentity",
             "GetResources",
