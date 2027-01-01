@@ -248,6 +248,72 @@ fn no_way_to_compare_shows_values_of_a_type_with_another_name() {
     }
 }
 
+/// If the call that finds the type did not work or was never made, a resource can be there anyway.
+#[test]
+fn what_only_one_copy_has_is_only_sure_if_the_other_one_looked() {
+    let one = || copy(vec![raw(&json!({"Get": {}}), &json!([]))], &[]);
+    let none = || copy(vec![], &[]);
+    let id = "arn:aws:sqs:us-east-1:1:jobs";
+    assert_eq!(
+        compare(&none(), &one(), &rules(), ""),
+        [format!("added {id}")]
+    );
+    assert_eq!(
+        compare(&one(), &none(), &rules(), ""),
+        [format!("gone {id}")]
+    );
+    // The copy before is read from its database.
+    for status in [
+        Status::Denied,
+        Status::Failed,
+        Status::Partial,
+        Status::Blocked,
+    ] {
+        assert!(status.is_gap());
+        let sql = format!("UPDATE coverage SET status = '{status}' WHERE call = 'List'");
+        let lines = compare(&none(), &one(), &rules(), &sql);
+        assert_eq!(lines, [format!("maybe added {id}")], "{status}");
+    }
+    // Another version of cloudlore uses another call to find it.
+    let mut rules = rules();
+    let other = ("sqs".to_owned(), "ListNew".to_owned());
+    rules.kinds.get_mut(SQS).unwrap().found_by = BTreeSet::from([other]);
+    assert_eq!(
+        compare(&none(), &one(), &rules, ""),
+        [format!("maybe added {id}")]
+    );
+    assert_eq!(
+        compare(&one(), &none(), &rules, ""),
+        [format!("maybe gone {id}")]
+    );
+}
+
+/// Somebody deleted one and made another with the same name. Its settings are no change of the first.
+#[test]
+fn two_real_arns_with_the_same_name_are_two_resources() {
+    let named = |arn: &str, size: u32| {
+        let mut raw = raw(&json!({"Get": {"Size": size}}), &json!([]));
+        raw.arn = Some(format!("arn:aws:sqs:us-east-1:1:{arn}"));
+        raw
+    };
+    let mut rules = rules();
+    rules.kinds.get_mut(SQS).unwrap().arn_calls = BTreeSet::from(["Get".to_owned()]);
+    let (old, new) = (|| vec![named("jobs/1", 1)], || vec![named("jobs/2", 2)]);
+    assert_eq!(
+        compare(&copy(old(), &[]), &copy(new(), &[]), &rules, ""),
+        [
+            "added arn:aws:sqs:us-east-1:1:jobs/2",
+            "gone arn:aws:sqs:us-east-1:1:jobs/1",
+        ]
+    );
+    // If one of them may be a guess, it can be the same one.
+    let lines = compare(&copy(old(), &["Get"]), &copy(new(), &[]), &rules, "");
+    assert!(
+        !lines.iter().any(|line| line.contains("jobs/1")),
+        "{lines:?}"
+    );
+}
+
 #[test]
 fn what_changes_by_itself_is_named_in_a_note() {
     let before = copy(

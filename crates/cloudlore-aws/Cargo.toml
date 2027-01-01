@@ -32,3 +32,7 @@ thiserror.workspace = true
 tokio.workspace = true
 toml.workspace = true
 url = "2"
+
+[dev-dependencies]
+# For a test of a time limit that does not wait for it.
+tokio = { workspace = true, features = ["test-util"] }

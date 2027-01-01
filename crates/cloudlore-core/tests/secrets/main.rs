@@ -12,6 +12,7 @@ mod commands;
 mod encoded;
 mod examples;
 mod fields;
+mod settings;
 mod speed;
 mod texts;
 mod tokens;

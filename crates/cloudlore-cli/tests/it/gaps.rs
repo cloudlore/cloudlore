@@ -1,6 +1,7 @@
 //! A copy that is worse than the one before it, and gaps that nobody would see.
 
 mod lists;
+mod pages;
 
 use std::fs;
 use std::path::Path;

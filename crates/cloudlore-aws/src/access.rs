@@ -510,6 +510,47 @@ mod tests {
         assert_eq!(read("arn:aws:apigateway:*::/restapis"), Access::ReadOnly);
     }
 
+    /// One resource that our policy knows must not make up for another one in the same statement.
+    #[test]
+    fn every_resource_of_a_statement_has_to_be_one_of_ours() {
+        let read = |resources: &[&str]| {
+            let mut policy = ours();
+            let statement =
+                json!({"Effect": "Allow", "Action": "apigateway:GET", "Resource": resources});
+            policy["Statement"].as_array_mut().unwrap().push(statement);
+            role(&policy)
+        };
+        let (known, other) = (
+            "arn:aws:apigateway:*::/restapis",
+            "arn:aws:apigateway:*::/usageplans",
+        );
+        assert_eq!(read(&[known]), Access::ReadOnly);
+        assert!(is_more(&read(&[other])));
+        assert!(is_more(&read(&[known, other])) && is_more(&read(&[other, known])));
+    }
+
+    #[test]
+    fn a_role_that_keeps_the_login_out_does_not_trust_it() {
+        for principal in [json!("*"), json!({"AWS": USER})] {
+            let deny =
+                json!({"Effect": "Deny", "Principal": principal, "Action": "sts:AssumeRole"});
+            let details = |statements: Value| {
+                json!({
+                    "RoleDetailList": [{"RoleName": "admin",
+                        "AssumeRolePolicyDocument": {"Statement": statements}}],
+                    "UserDetailList": [{"Arn": USER, "UserName": "ann",
+                        "UserPolicyList": [{"PolicyDocument": ours()}]}],
+                })
+            };
+            let found = judge(USER, &Details::of(&details(json!([deny]))));
+            assert_eq!(found, Access::ReadOnly);
+            let mut allow = deny.clone();
+            allow["Effect"] = json!("Allow");
+            let found = judge(USER, &Details::of(&details(json!([deny, allow]))));
+            assert!(is_more(&found));
+        }
+    }
+
     #[test]
     fn a_role_that_trusts_the_login_is_more() {
         let access = |login: &str, trust: Value| {
