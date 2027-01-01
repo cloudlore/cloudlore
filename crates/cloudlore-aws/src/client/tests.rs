@@ -163,6 +163,17 @@ fn all_forms_of_throttling_are_recognized() {
         aws("RequestLimitExceeded", 503),
         aws("TooManyRequestsException", 400),
         aws("SlowDown", 503),
+        // What Kinesis and Firehose say.
+        aws("LimitExceededException", 400),
+        // The rest of the list that AWS has for its own SDKs.
+        aws("ThrottledException", 400),
+        aws("RequestThrottledException", 400),
+        aws("RequestThrottled", 400),
+        aws("EC2ThrottledException", 400),
+        aws("ProvisionedThroughputExceededException", 400),
+        aws("TransactionInProgressException", 400),
+        aws("PriorRequestNotComplete", 400),
+        aws("BandwidthLimitExceeded", 400),
         CallError::Status(429),
     ] {
         assert!(throttled.is_throttling(), "{throttled}");
@@ -187,6 +198,8 @@ fn errors_are_sorted_by_what_to_do_next() {
     for (error, expected) in [
         (aws("NoSuchBucket", 404), (true, true, false)),
         (aws("ResourceNotFoundException", 400), (true, true, false)),
+        (aws("WAFNonexistentItemException", 400), (true, true, false)),
+        (aws("RequestTimeout", 400), (false, false, true)),
         (aws("NotFound", 500), (false, false, true)),
         (aws("ValidationError", 400), (false, true, false)),
         (aws("InternalError", 500), (false, false, true)),
@@ -323,5 +336,88 @@ fn the_region_cannot_change_the_host() {
             Some(CallError::Region),
             "{region}"
         );
+    }
+}
+
+/// Sends the parts of one answer with a pause before each. Then closes the connection.
+fn server(parts: Vec<(u64, Vec<u8>)>) -> Endpoint {
+    use std::io::{Read, Write};
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", server.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for stream in server.incoming() {
+            let (mut stream, parts) = (stream.unwrap(), parts.clone());
+            std::thread::spawn(move || {
+                let _ = stream.read(&mut [0; 10_000]);
+                for (pause, part) in parts {
+                    std::thread::sleep(Duration::from_millis(pause));
+                    // The client may have hung up.
+                    let _ = stream.write_all(&part);
+                }
+            });
+        }
+    });
+    local(&address).unwrap()
+}
+
+/// Sends one request, without another try.
+async fn ask(endpoint: Endpoint, limits: Limits) -> Result<Value, CallError> {
+    let list = include_str!("../../../../testdata/allowlist.toml");
+    let list = Allowlist::for_tests(list).unwrap();
+    let credentials = Credentials::new("test", "test", None, None, "test");
+    let client = Client::with_limits(list, endpoint, credentials, "us-east-1", limits).unwrap();
+    let plan = &crate::Plan::load("sqs").unwrap()[0];
+    let call = &plan.list[0].call;
+    let approved = client.allowlist.check("sqs", &call.name, None).unwrap();
+    let place = Place {
+        account: "111122223333",
+        region: "us-east-1",
+    };
+    let sent = client.send(&plan.service, approved, call, place, &call.input);
+    sent.await
+}
+
+const HEAD: &[u8] = b"HTTP/1.1 200 X\r\ncontent-length: 7\r\nconnection: close\r\n\r\n";
+
+/// A large answer on a slow line is fine, but nothing may take for ever.
+#[tokio::test]
+async fn an_answer_may_be_slow_as_long_as_more_of_it_comes() {
+    let limits = |silence, total| Limits {
+        silence: Duration::from_millis(silence),
+        total: Duration::from_millis(total),
+        bytes: 100,
+    };
+    let part = |text: &str| (400, text.as_bytes().to_vec());
+    let parts = vec![
+        (0, HEAD.to_vec()),
+        part("{"),
+        part("  "),
+        part("  "),
+        part(" }"),
+    ];
+    let slow = || server(parts.clone());
+    assert!(ask(slow(), limits(5_000, 20_000)).await.is_ok());
+    let late = Err(CallError::Network("AWS took too long to answer"));
+    assert_eq!(ask(slow(), limits(100, 20_000)).await, late);
+    assert_eq!(ask(slow(), limits(5_000, 600)).await, late);
+    let never = server(vec![(60_000, Vec::new())]);
+    assert_eq!(ask(never, limits(100, 20_000)).await, late);
+}
+
+#[tokio::test]
+async fn an_answer_that_is_too_large_is_not_read_to_its_end() {
+    let megabyte = vec![b' '; 1024 * 1024];
+    for status in ["200", "500"] {
+        // Without a length, so that nobody can know it before.
+        let head = format!("HTTP/1.1 {status} X\r\nconnection: close\r\n\r\n");
+        let mut parts = vec![(0, head.into_bytes())];
+        parts.extend((0..50).map(|_| (0, megabyte.clone())));
+        let limits = Limits {
+            bytes: 2 * 1024 * 1024,
+            ..LIMITS
+        };
+        let error = ask(server(parts), limits).await.unwrap_err();
+        assert_eq!(error, CallError::TooLarge(2));
+        assert!(!error.is_temporary() && !error.is_no_answer());
     }
 }

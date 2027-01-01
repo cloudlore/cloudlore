@@ -2,8 +2,9 @@
 //!
 //! Logging in is separate: `aws-config` may contact AWS's login services on its own.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+mod pace;
+
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
 use aws_credential_types::Credentials;
@@ -18,20 +19,23 @@ use thiserror::Error;
 use tokio::sync::Semaphore;
 use url::{Host, Url};
 
+use self::pace::Paces;
+
 use crate::allowlist::{Allowlist, ApprovedCall, Refused};
 use crate::format;
 use crate::login::proxy_in_variables;
 use crate::rules::{Call, Protocol, Service};
 
 const ATTEMPTS: u32 = 5;
-/// More, because this says that the account is busy and not that something is broken. All requests
-/// wait together, so this does not add to the load.
+/// More, because this says that the account is busy and not that something is broken. All requests to
+/// the service wait together, so this does not add to the load.
 const THROTTLED_ATTEMPTS: u32 = 8;
-/// How much of a quota of AWS cloudlore takes at most, in percent. The systems of the account share
-/// it. The owner chose this on 2026-12-28.
-const QUOTA_SHARE: u32 = 50;
 const LONGEST_WAIT: Duration = Duration::from_secs(10);
-const TIMEOUT: Duration = Duration::from_secs(30);
+const LIMITS: Limits = Limits {
+    silence: Duration::from_secs(30),
+    total: Duration::from_secs(120),
+    bytes: 64 * 1024 * 1024,
+};
 /// How many requests are on their way at the same time, in all regions together. macOS lets a
 /// program open 256 files and connections.
 const IN_FLIGHT: usize = 60;
@@ -41,6 +45,16 @@ const IDLE_PER_HOST: usize = 2;
 const IDLE_TIME: Duration = Duration::from_secs(2);
 /// Shorter, so that a lost network is noticed sooner.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// What an answer may cost. A long one on a slow line is fine, as long as more of it comes.
+#[derive(Clone, Copy)]
+struct Limits {
+    /// How long nothing may come.
+    silence: Duration,
+    /// Until the whole answer is there.
+    total: Duration,
+    bytes: usize,
+}
 
 /// Where requests go. Anything but AWS itself must be on this machine.
 #[derive(Clone, Debug)]
@@ -155,6 +169,9 @@ pub enum CallError {
     /// AWS said yes, but the answer is not in the form that the plan expects.
     #[error("the answer could not be read")]
     Unreadable,
+    /// The rest of the answer was not read. Holds the limit in megabytes.
+    #[error("the answer has more than {0} MB, which is more than cloudlore reads")]
+    TooLarge(usize),
     /// Nothing was sent.
     #[error("the request could not be signed")]
     Signing,
@@ -223,7 +240,16 @@ impl CallError {
                     || code.contains("Throttl")
                     || matches!(
                         code.as_str(),
-                        "RequestLimitExceeded" | "TooManyRequestsException" | "SlowDown"
+                        "RequestLimitExceeded"
+                            | "TooManyRequestsException"
+                            | "SlowDown"
+                            | "BandwidthLimitExceeded"
+                            | "PriorRequestNotComplete"
+                            | "TransactionInProgressException"
+                            | "ProvisionedThroughputExceededException"
+                            // What Kinesis and Firehose say. It can also be about how many of
+                            // something an account may have, but no call that only reads runs into that.
+                            | "LimitExceededException"
                     )
             }
             Self::Status(status) => *status == 429,
@@ -233,8 +259,16 @@ impl CallError {
 
     /// The resource that was asked about does not exist. Between two calls, someone can delete it.
     pub fn is_gone(&self) -> bool {
+        // The last one is how WAF writes it.
+        const GONE: [&str; 5] = [
+            "NotFound",
+            "NoSuch",
+            "DoesNotExist",
+            "NonExistent",
+            "Nonexistent",
+        ];
         matches!(self, Self::Aws { code, status } if *status < 500
-            && ["NotFound", "NoSuch", "DoesNotExist", "NonExistent"]
+            && GONE
                 .iter()
                 .any(|part| code.contains(part)))
     }
@@ -243,7 +277,7 @@ impl CallError {
     pub fn is_about_the_input(&self) -> bool {
         matches!(self, Self::Aws { status, .. } if *status < 500)
             && !self.is_denied()
-            && !self.is_throttling()
+            && !self.is_temporary()
             && !self.is_login_problem()
     }
 
@@ -262,10 +296,16 @@ impl CallError {
         matches!(self, Self::Aws { .. } | Self::Status(_)) && !self.is_temporary()
     }
 
-    fn is_temporary(&self) -> bool {
+    /// Another try can work.
+    pub(crate) fn is_temporary(&self) -> bool {
         self.is_throttling()
             || match self {
-                Self::Aws { status, .. } | Self::Status(status) => *status >= 500,
+                // Some services say with status 400 that they were too slow.
+                Self::Aws { code, status } => {
+                    *status >= 500
+                        || matches!(code.as_str(), "RequestTimeout" | "RequestTimeoutException")
+                }
+                Self::Status(status) => *status >= 500,
                 Self::Network(_) => true,
                 _ => false,
             }
@@ -303,11 +343,8 @@ pub struct Client {
     endpoint: Endpoint,
     credentials: Credentials,
     region: String,
-    /// No request starts before this moment. Set when AWS says that we are too fast, because the
-    /// account's own systems share its limits.
-    not_before: Mutex<Instant>,
-    /// When the next call of a group with a quota can start, by service and group.
-    next: Mutex<HashMap<(String, usize), Instant>>,
+    paces: Paces,
+    limits: Limits,
     /// Shared by all regions.
     in_flight: Arc<Semaphore>,
 }
@@ -327,12 +364,23 @@ impl Client {
         credentials: Credentials,
         region: &str,
     ) -> Result<Self, CallError> {
+        Self::with_limits(allowlist, endpoint, credentials, region, LIMITS)
+    }
+
+    fn with_limits(
+        allowlist: Allowlist,
+        endpoint: Endpoint,
+        credentials: Credentials,
+        region: &str,
+        limits: Limits,
+    ) -> Result<Self, CallError> {
         if allowlist.is_local_only() && !matches!(endpoint, Endpoint::Local { .. }) {
             return Err(CallError::TestAllowlist);
         }
         check_region(region)?;
         let mut http = client_builder()
-            .timeout(TIMEOUT)
+            .read_timeout(limits.silence)
+            .timeout(limits.total)
             .connect_timeout(CONNECT_TIMEOUT)
             .pool_max_idle_per_host(IDLE_PER_HOST)
             .pool_idle_timeout(IDLE_TIME)
@@ -358,8 +406,8 @@ impl Client {
             endpoint,
             credentials,
             region: region.to_owned(),
-            not_before: Mutex::new(Instant::now()),
-            next: Mutex::new(HashMap::new()),
+            paces: Paces::default(),
+            limits,
         })
     }
 
@@ -374,8 +422,8 @@ impl Client {
             endpoint: self.endpoint.clone(),
             credentials: self.credentials.clone(),
             region: region.to_owned(),
-            not_before: Mutex::new(Instant::now()),
-            next: Mutex::new(HashMap::new()),
+            paces: Paces::default(),
+            limits: self.limits,
         })
     }
 
@@ -433,94 +481,43 @@ impl Client {
         let mut attempt = first;
         loop {
             let ready = Instant::now();
-            // Many requests can wait here. After the pause they must not all start at once.
-            let permit = loop {
-                self.wait_for_turn().await;
-                self.wait_for_quota(service, call).await;
-                // Last, so that a request that waits does not keep others from going.
-                let permit = self.in_flight.acquire().await;
-                if self.pause_left().is_zero() {
-                    break permit;
-                }
-            };
+            let start = self.paces.start(service, call, &self.in_flight).await;
             let http = call.http.as_deref();
             let approved = self.allowlist.check(&service.name, &call.name, http)?;
-            let start = Instant::now();
             let result = self.send(service, approved, call, place, input).await;
-            drop(permit);
+            let took = start.at.elapsed();
             let error = result.as_ref().err();
-            let is_tried_again =
-                error.is_some_and(|error| error.is_temporary() && attempt < attempts(error));
+            let wait = Duration::from_millis(200 * 2_u64.pow(attempt)).min(LONGEST_WAIT);
+            let is_too_fast = error.is_some_and(CallError::is_throttling);
+            let can_work = if is_too_fast {
+                start.was_too_fast(wait)
+            } else {
+                start.was_slow_enough();
+                error.is_some_and(CallError::is_temporary)
+            };
+            let is_tried_again = can_work && error.is_some_and(|error| attempt < attempts(error));
             if let Some(watch) = &self.watch {
                 watch(&Sent {
                     service: &service.name,
                     call: &call.name,
                     region: shown_region(service.global, place.region, &self.region),
                     attempt,
-                    held: start - ready,
-                    took: start.elapsed(),
+                    held: start.at - ready,
+                    took,
                     error,
                     is_tried_again,
                 });
             }
-            match result {
-                Err(error) if is_tried_again => {
-                    let wait = Duration::from_millis(200 * 2_u64.pow(attempt)).min(LONGEST_WAIT);
-                    if error.is_throttling() {
-                        self.slow_down(wait);
-                    } else {
-                        tokio::time::sleep(wait).await;
-                    }
-                    attempt += 1;
-                }
-                result => return result,
+            // Others can go while this one waits.
+            drop(start);
+            if !is_tried_again {
+                return result;
             }
-        }
-    }
-
-    /// Spreads out calls whose quota is known, so that we stay below our share of it.
-    async fn wait_for_quota(&self, service: &Service, call: &Call) {
-        let mut groups = service.rate.iter().enumerate();
-        let Some((group, rate)) = groups.find(|(_, rate)| rate.calls.contains(&call.name)) else {
-            return;
-        };
-        let gap = Duration::from_secs(100) / QUOTA_SHARE / rate.per_second.get();
-        let start = {
-            let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
-            let now = Instant::now();
-            let slot = next.entry((service.name.clone(), group)).or_insert(now);
-            let start = (*slot).max(now);
-            *slot = start + gap;
-            start
-        };
-        tokio::time::sleep(start.saturating_duration_since(Instant::now())).await;
-    }
-
-    async fn wait_for_turn(&self) {
-        loop {
-            let left = self.pause_left();
-            if left.is_zero() {
-                return;
+            if !is_too_fast {
+                tokio::time::sleep(wait).await;
             }
-            tokio::time::sleep(left).await;
+            attempt += 1;
         }
-    }
-
-    fn pause_left(&self) -> Duration {
-        let until = *self
-            .not_before
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        until.saturating_duration_since(Instant::now())
-    }
-
-    /// Holds back every request, not only the one that was refused.
-    fn slow_down(&self, wait: Duration) {
-        let mut until = self
-            .not_before
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        *until = (*until).max(Instant::now() + wait);
     }
 
     async fn send(
@@ -570,10 +567,7 @@ impl Client {
             .get("x-amzn-errortype")
             .and_then(|value| value.to_str().ok())
             .map(str::to_owned);
-        let body = response
-            .bytes()
-            .await
-            .map_err(|error| CallError::Network(describe(&error)))?;
+        let body = self.body(response).await?;
         if status == StatusCode::OK {
             return format::response(&service.protocol, call, &body)
                 .map_err(|_| CallError::Unreadable);
@@ -587,6 +581,22 @@ impl Client {
                 None => CallError::Status(status.as_u16()),
             },
         )
+    }
+
+    /// Reads no more than the limit, so that no answer can fill the memory.
+    async fn body(&self, mut response: reqwest::Response) -> Result<Vec<u8>, CallError> {
+        let mut body = Vec::new();
+        while let Some(part) = response
+            .chunk()
+            .await
+            .map_err(|error| CallError::Network(describe(&error)))?
+        {
+            if body.len() + part.len() > self.limits.bytes {
+                return Err(CallError::TooLarge(self.limits.bytes / (1024 * 1024)));
+            }
+            body.extend_from_slice(&part);
+        }
+        Ok(body)
     }
 
     fn sign(

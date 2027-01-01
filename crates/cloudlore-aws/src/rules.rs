@@ -17,7 +17,7 @@ pub(crate) use field_files::{LinkRule, With};
 pub(crate) use fixes::{ArnFix, arn_fixes, field_rules};
 pub use plan_file::Service;
 pub(crate) use plan_file::{
-    Also, Batch, Call, DetailCall, Find, JoinCall, ListCall, Paging, Protocol, VersionUse,
+    Also, Batch, Call, DetailCall, Find, JoinCall, ListCall, Paging, Protocol, Rate, VersionUse,
 };
 
 pub(crate) const ALLOWLISTS: &[&str] = &[
