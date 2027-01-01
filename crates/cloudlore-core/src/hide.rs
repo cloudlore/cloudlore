@@ -102,7 +102,7 @@ impl Hider {
         let is_own = |pattern: &&str| name_of(pattern).is_none();
         let own = patterns().map(|(pattern, _)| *pattern).filter(is_own);
         // With the usual 2 MB, it starts over so often that it is 15 times slower.
-        let any = RegexSetBuilder::new(own.chain(NAMES.iter().copied()))
+        let any = RegexSetBuilder::new(own.chain(NAMES.iter().copied()).map(ascii_edges))
             .dfa_size_limit(64 << 20)
             .build()?;
         Ok(Self {
@@ -111,7 +111,7 @@ impl Hider {
             patterns: patterns()
                 .map(|(pattern, replacement)| {
                     Ok(Pattern {
-                        regex: Regex::new(pattern)?,
+                        regex: compile(pattern)?,
                         replacement,
                         name: name_of(pattern),
                     })
@@ -119,29 +119,27 @@ impl Hider {
                 .collect::<Result<_, regex::Error>>()?,
             names: NAMES
                 .iter()
-                .map(|name| Regex::new(name))
+                .map(|name| compile(name))
                 .collect::<Result<_, _>>()?,
-            secret_name: Regex::new(SECRET_NAME)?,
-            secret_option: Regex::new(SECRET_OPTION)?,
-            public_option: Regex::new(PUBLIC_OPTION)?,
-            secret_argument: Regex::new(SECRET_ARGUMENT)?,
-            key_file: Regex::new(KEY_FILE)?,
-            image: Regex::new(IMAGE)?,
-            secret_key: Regex::new(SECRET_KEY)?,
-            key_name: Regex::new(KEY_NAME)?,
-            public_key_name: Regex::new(PUBLIC_KEY_NAME)?,
-            encoded: Regex::new(ENCODED)?,
-            login_option: Regex::new(LOGIN_OPTION)?,
-            mixed_key: Regex::new(MIXED_KEY)?,
-            key_id: Regex::new(KEY_ID)?,
-            key_secret: Regex::new(KEY_SECRET)?,
-            yaml_name: Regex::new(YAML_NAME)?,
-            yaml_pair: Regex::new(YAML_PAIR)?,
-            base64: Regex::new(BASE64)?,
-            basic: Regex::new(r"(?i)\bbasic\s+$")?,
-            other_word: Regex::new(
-                "(?i)tokeni[sz](?:er|ation|ed?)|secretar(?:y|ies)|passwordless",
-            )?,
+            secret_name: compile(SECRET_NAME)?,
+            secret_option: compile(SECRET_OPTION)?,
+            public_option: compile(PUBLIC_OPTION)?,
+            secret_argument: compile(SECRET_ARGUMENT)?,
+            key_file: compile(KEY_FILE)?,
+            image: compile(IMAGE)?,
+            secret_key: compile(SECRET_KEY)?,
+            key_name: compile(KEY_NAME)?,
+            public_key_name: compile(PUBLIC_KEY_NAME)?,
+            encoded: compile(ENCODED)?,
+            login_option: compile(LOGIN_OPTION)?,
+            mixed_key: compile(MIXED_KEY)?,
+            key_id: compile(KEY_ID)?,
+            key_secret: compile(KEY_SECRET)?,
+            yaml_name: compile(YAML_NAME)?,
+            yaml_pair: compile(YAML_PAIR)?,
+            base64: compile(BASE64)?,
+            basic: compile(r"(?i)\bbasic\s+$")?,
+            other_word: compile("(?i)tokeni[sz](?:er|ation|ed?)|secretar(?:y|ies)|passwordless")?,
             plain: Plain::new()?,
         })
     }
@@ -167,6 +165,16 @@ impl Hider {
         self.hide_json(&mut config, Names::Aws);
         config
     }
+}
+
+fn compile(pattern: &str) -> Result<Regex, regex::Error> {
+    Regex::new(&ascii_edges(pattern))
+}
+
+/// The same pattern, where the edge of a word only knows the letters of ASCII. If it knows all, one
+/// sign that is not ASCII makes the search about 75 times slower.
+fn ascii_edges(pattern: &str) -> String {
+    pattern.replace(r"\b", r"(?-u:\b)")
 }
 
 /// An ARN as it is, or `https://host/[hidden]`. Nothing for any other text.

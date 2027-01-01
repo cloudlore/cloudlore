@@ -43,6 +43,7 @@ pub(crate) struct Finder {
 
 impl Finder {
     pub(crate) fn new() -> Result<Self, regex::Error> {
+        // An edge of a word that only knows ASCII, because the other kind is far slower.
         Ok(Self {
             arn: Regex::new(
                 r#"arn:aws[a-z-]*:[a-z0-9-]+:[a-z0-9*-]*:[a-z0-9*-]*:(?:\$\{[^}"\\]*\}|[A-Za-z0-9_.+=@/:*?$%~!-])+"#,
@@ -51,11 +52,11 @@ impl Finder {
             host: Regex::new(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")?,
             // The host, and the first two parts of the path
             aws_address: Regex::new(
-                r"(?i)\b((?:[a-z0-9-]+\.)+amazonaws\.com)(?::[0-9]+)?(?:/([a-z0-9_.-]+))?(?:/([a-z0-9_.-]+))?",
+                r"(?i)(?-u:\b)((?:[a-z0-9-]+\.)+amazonaws\.com)(?::[0-9]+)?(?:/([a-z0-9_.-]+))?(?:/([a-z0-9_.-]+))?",
             )?,
             // Such as `fs-0a1b2c3d4e5f60718`
-            id: Regex::new(r"\b[a-z]{1,10}-[0-9a-f]{8,17}\b")?,
-            bucket: Regex::new(r"\bs3[an]?://([a-z0-9][a-z0-9.-]+[a-z0-9])")?,
+            id: Regex::new(r"(?-u:\b)[a-z]{1,10}-[0-9a-f]{8,17}(?-u:\b)")?,
+            bucket: Regex::new(r"(?-u:\b)s3[an]?://([a-z0-9][a-z0-9.-]+[a-z0-9])")?,
         })
     }
 

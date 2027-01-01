@@ -21,8 +21,9 @@ pub(super) const SENTENCES: &[(&str, &str)] = &[
             "(?i)(?P<keep>(?:",
             public_key!(),
             // "sign the certificate for key: x", `let key = f(x)`, `const key = "uploads/a1.png"`. In
-            // code, only something long in quotes counts.
-            r#"|\b(?:for|of|on|in|each|no|any)[ \t]+keys?)(?:[*_`]{1,3}[ \t]|(?:[*_`]{0,3}|\\*["'])[ \t]*[:=：])"#,
+            // code, only something long in quotes counts. The word must not be the end of
+            // one with an accent, and `\b` only knows ASCII.
+            r#"|(?:^|[^\pL\pN_])(?:for|of|on|in|each|no|any)[ \t]+keys?)(?:[*_`]{1,3}[ \t]|(?:[*_`]{0,3}|\\*["'])[ \t]*[:=：])"#,
             r#"|\b(?:let|const|var|val|local)[ \t]+keys?[ \t]*=[ \t]*(?:[^\s"'`\\]|["'`][A-Za-z0-9_+=-]*[^A-Za-z0-9_+="'`-]|["'`][A-Za-z0-9_+=-]{0,15}["'`]))|"#,
             r#"(?P<start>\b[a-z0-9]+[ \t]+keys?(?:[ \t]+#?[0-9]+)?(?::[ \t]+|[ \t]+=[ \t]+|[ \t]*：[ \t]*|:?[*_`]{1,3}:?[ \t]+|\\*["'][ \t]*:[ \t]*)\\*["'`]?)(?P<unsure>[^\s"'`\\,;]+)"#
         ),
