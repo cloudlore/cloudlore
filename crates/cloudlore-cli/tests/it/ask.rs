@@ -161,6 +161,21 @@ fn a_query_that_needs_too_much_memory_is_stopped() {
     let error = refused(home.path(), &query(90_000));
     assert!(error.contains("out of memory"), "{error}");
     text(&run(home.path(), &["sql", &query(90), "--from", "out"]));
+    // Each of these is allowed, but not all at once.
+    let many = vec!["hex(zeroblob(4500000))"; 60].join(", ");
+    let error = refused(home.path(), &format!("SELECT {many}"));
+    assert!(error.contains("out of memory"), "{error}");
+}
+
+/// SQLite would else put a large sort into a file, and nothing limits that one.
+#[test]
+fn a_large_sort_does_not_go_to_the_disk() {
+    let (home, aws) = (TempDir::new(), account());
+    text(&sync(home.path(), &aws.url));
+    let query = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
+        SELECT length(x) FROM (SELECT randomblob(1000000) AS x FROM n ORDER BY x) LIMIT 1";
+    let error = refused(home.path(), query);
+    assert!(error.contains("out of memory"), "{error}");
 }
 
 /// The examples in `AGENTS.md` start with a comment.
