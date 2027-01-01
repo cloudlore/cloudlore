@@ -15,9 +15,12 @@ mod words;
 mod arguments;
 mod by_name;
 mod encoded;
+mod ends;
 mod json;
 mod keys;
+mod logins;
 mod looks;
+mod next_name;
 mod patterns;
 mod replace;
 mod safe;
@@ -31,14 +34,20 @@ mod yaml;
 pub use encoded::decode_base64;
 pub use safe::{SafeResource, SafeText};
 
-use arguments::{KEY_FILE, LOGIN_OPTION, PUBLIC_OPTION, SECRET_ARGUMENT, SECRET_OPTION};
+use arguments::{
+    ANY_ARGUMENT, ANY_OPTION, KEY_FILE, LOGIN_ARGUMENT, LOGIN_OPTION, PUBLIC_OPTION,
+    SECRET_ARGUMENT, SECRET_OPTION,
+};
 use by_name::{KEY_NAME, Names, PUBLIC_KEY_NAME, SECRET_KEY, SECRET_NAME};
 use encoded::{BASE64, ENCODED};
+use ends::Ends;
 use json::IMAGE;
 use keys::{KEY_ID, KEY_SECRET, MIXED_KEY};
+use logins::Logins;
+use next_name::NextName;
 use patterns::{NAMES, Pattern, patterns};
 use settings::Plain;
-use yaml::{YAML_NAME, YAML_PAIR};
+use yaml::{YAML_NAME, YAML_PAIR, YAML_VALUE};
 
 /// What stands in place of a secret.
 pub const HIDDEN: &str = "[hidden]";
@@ -72,6 +81,8 @@ pub struct Hider {
     secret_option: Regex,
     public_option: Regex,
     secret_argument: Regex,
+    any_argument: Regex,
+    any_option: Regex,
     key_file: Regex,
     image: Regex,
     secret_key: Regex,
@@ -79,16 +90,21 @@ pub struct Hider {
     public_key_name: Regex,
     encoded: Regex,
     login_option: Regex,
+    login_argument: Regex,
     mixed_key: Regex,
     key_id: Regex,
     key_secret: Regex,
     yaml_name: Regex,
     yaml_pair: Regex,
+    yaml_value: Regex,
     base64: Regex,
     basic: Regex,
     /// Names that have the word of a secret in them, and are about something else.
     other_word: Regex,
     plain: Plain,
+    next_name: NextName,
+    ends: Ends,
+    logins: Logins,
 }
 
 impl Hider {
@@ -102,7 +118,7 @@ impl Hider {
         let is_own = |pattern: &&str| name_of(pattern).is_none();
         let own = patterns().map(|(pattern, _)| *pattern).filter(is_own);
         // With the usual 2 MB, it starts over so often that it is 15 times slower.
-        let any = RegexSetBuilder::new(own.chain(NAMES.iter().copied()))
+        let any = RegexSetBuilder::new(own.chain(NAMES.iter().copied()).map(ascii_edges))
             .dfa_size_limit(64 << 20)
             .build()?;
         Ok(Self {
@@ -111,7 +127,7 @@ impl Hider {
             patterns: patterns()
                 .map(|(pattern, replacement)| {
                     Ok(Pattern {
-                        regex: Regex::new(pattern)?,
+                        regex: compile(pattern)?,
                         replacement,
                         name: name_of(pattern),
                     })
@@ -119,30 +135,35 @@ impl Hider {
                 .collect::<Result<_, regex::Error>>()?,
             names: NAMES
                 .iter()
-                .map(|name| Regex::new(name))
+                .map(|name| compile(name))
                 .collect::<Result<_, _>>()?,
-            secret_name: Regex::new(SECRET_NAME)?,
-            secret_option: Regex::new(SECRET_OPTION)?,
-            public_option: Regex::new(PUBLIC_OPTION)?,
-            secret_argument: Regex::new(SECRET_ARGUMENT)?,
-            key_file: Regex::new(KEY_FILE)?,
-            image: Regex::new(IMAGE)?,
-            secret_key: Regex::new(SECRET_KEY)?,
-            key_name: Regex::new(KEY_NAME)?,
-            public_key_name: Regex::new(PUBLIC_KEY_NAME)?,
-            encoded: Regex::new(ENCODED)?,
-            login_option: Regex::new(LOGIN_OPTION)?,
-            mixed_key: Regex::new(MIXED_KEY)?,
-            key_id: Regex::new(KEY_ID)?,
-            key_secret: Regex::new(KEY_SECRET)?,
-            yaml_name: Regex::new(YAML_NAME)?,
-            yaml_pair: Regex::new(YAML_PAIR)?,
-            base64: Regex::new(BASE64)?,
-            basic: Regex::new(r"(?i)\bbasic\s+$")?,
-            other_word: Regex::new(
-                "(?i)tokeni[sz](?:er|ation|ed?)|secretar(?:y|ies)|passwordless",
-            )?,
+            secret_name: compile(SECRET_NAME)?,
+            secret_option: compile(SECRET_OPTION)?,
+            public_option: compile(PUBLIC_OPTION)?,
+            secret_argument: compile(SECRET_ARGUMENT)?,
+            any_argument: compile(ANY_ARGUMENT)?,
+            any_option: compile(ANY_OPTION)?,
+            key_file: compile(KEY_FILE)?,
+            image: compile(IMAGE)?,
+            secret_key: compile(SECRET_KEY)?,
+            key_name: compile(KEY_NAME)?,
+            public_key_name: compile(PUBLIC_KEY_NAME)?,
+            encoded: compile(ENCODED)?,
+            login_option: compile(LOGIN_OPTION)?,
+            login_argument: compile(LOGIN_ARGUMENT)?,
+            mixed_key: compile(MIXED_KEY)?,
+            key_id: compile(KEY_ID)?,
+            key_secret: compile(KEY_SECRET)?,
+            yaml_name: compile(YAML_NAME)?,
+            yaml_pair: compile(YAML_PAIR)?,
+            yaml_value: compile(YAML_VALUE)?,
+            base64: compile(BASE64)?,
+            basic: compile(r"(?i)\bbasic\s+$")?,
+            other_word: compile("(?i)tokeni[sz](?:er|ation|ed?)|secretar(?:y|ies)|passwordless")?,
             plain: Plain::new()?,
+            next_name: NextName::new()?,
+            ends: Ends::new()?,
+            logins: Logins::new()?,
         })
     }
 
@@ -167,6 +188,16 @@ impl Hider {
         self.hide_json(&mut config, Names::Aws);
         config
     }
+}
+
+fn compile(pattern: &str) -> Result<Regex, regex::Error> {
+    Regex::new(&ascii_edges(pattern))
+}
+
+/// The same pattern, where the edge of a word only knows the letters of ASCII. If it knows all, one
+/// sign that is not ASCII makes the search about 75 times slower.
+fn ascii_edges(pattern: &str) -> String {
+    pattern.replace(r"\b", r"(?-u:\b)")
 }
 
 /// An ARN as it is, or `https://host/[hidden]`. Nothing for any other text.

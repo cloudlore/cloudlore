@@ -1,9 +1,9 @@
 //! Secrets in JSON, by itself or inside a text.
 
 use std::borrow::Cow;
+use std::collections::HashSet;
 
-use regex::Regex;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::by_name::Names;
 use super::keys::NEAR_KEY_ID;
@@ -18,32 +18,46 @@ const IMAGE_FIELDS: &[&str] = &["image", "imageuri", "resolvedimageuri", "contai
 impl Hider {
     /// Hides what is a secret because of what stands around it, and then every text by itself.
     pub(super) fn hide_json(&self, value: &mut Value, names: Names) {
+        // First, because after the others the ID can be gone.
+        self.hide_key_secrets(value);
         self.hide_by_name(value, names);
-        // Before the texts, because after that the ID is gone.
+        self.scan_value(value);
+    }
+
+    /// The secrets of AWS keys that have an ID close by. Each of the two can be a name or a value.
+    fn hide_key_secrets(&self, value: &mut Value) {
         let mut texts = Vec::new();
-        each_text(value, &mut texts);
-        let matches = |text: &Value, pattern: &Regex| {
-            let text = text.as_str();
-            text.is_some_and(|text| pattern.is_match(text))
-        };
-        let ids: Vec<usize> = (0..)
+        self.each_text(value, &mut texts);
+        let mut secrets = HashSet::new();
+        for (at, _) in (0..)
             .zip(&texts)
-            .filter(|(_, text)| matches(text, &self.key_id))
-            .map(|(at, _)| at)
-            .collect();
-        for id in ids {
-            let first = id.saturating_sub(NEAR_KEY_ID);
-            for text in texts
-                .iter_mut()
-                .skip(first)
-                .take(id - first + NEAR_KEY_ID + 1)
-            {
-                if matches(text, &self.key_secret) {
-                    **text = HIDDEN.into();
+            .filter(|(_, text)| self.key_id.is_match(text))
+        {
+            let near = texts.iter().skip(at - at.min(NEAR_KEY_ID));
+            let near = near.take(at.min(NEAR_KEY_ID) + NEAR_KEY_ID + 1);
+            let near = near.filter(|text| self.key_secret.is_match(text));
+            secrets.extend(near.map(|text| (*text).to_owned()));
+        }
+        if !secrets.is_empty() {
+            hide_texts(value, &secrets);
+        }
+    }
+
+    /// Every text in some JSON, in its order. Of the names, only those that could be a key count.
+    fn each_text<'a>(&self, value: &'a Value, texts: &mut Vec<&'a str>) {
+        match value {
+            Value::String(text) => texts.push(text),
+            Value::Array(list) => list.iter().for_each(|item| self.each_text(item, texts)),
+            Value::Object(map) => {
+                for (name, item) in map {
+                    if self.key_id.is_match(name) || self.key_secret.is_match(name) {
+                        texts.push(name);
+                    }
+                    self.each_text(item, texts);
                 }
             }
+            Value::Null | Value::Bool(_) | Value::Number(_) => {}
         }
-        self.scan_value(value);
     }
 
     pub(super) fn scan_value(&self, value: &mut Value) {
@@ -64,13 +78,7 @@ impl Hider {
                     .cloned()
                     .collect();
                 for key in unsafe_keys {
-                    if let Some(value) = map.remove(&key) {
-                        let mut clean = self.scan(&key).into_owned();
-                        while map.contains_key(&clean) {
-                            clean.push('_');
-                        }
-                        map.insert(clean, value);
-                    }
+                    rename(map, &key, self.scan(&key).into_owned());
                 }
                 // A container runs the two as one command. So the program can be in the first, and
                 // its password in the second.
@@ -159,13 +167,35 @@ impl Hider {
     }
 }
 
-/// Every text in some JSON, in its order.
-fn each_text<'a>(value: &'a mut Value, texts: &mut Vec<&'a mut Value>) {
+/// Hides these texts, as a name and as a value.
+fn hide_texts(value: &mut Value, secrets: &HashSet<String>) {
     match value {
-        Value::String(_) => texts.push(value),
-        Value::Array(list) => list.iter_mut().for_each(|item| each_text(item, texts)),
-        Value::Object(map) => map.values_mut().for_each(|item| each_text(item, texts)),
-        Value::Null | Value::Bool(_) | Value::Number(_) => {}
+        Value::String(text) if secrets.contains(text) => *value = HIDDEN.into(),
+        Value::Array(list) => {
+            for item in list {
+                hide_texts(item, secrets);
+            }
+        }
+        Value::Object(map) => {
+            let names = map.keys().filter(|name| secrets.contains(*name));
+            for name in names.cloned().collect::<Vec<_>>() {
+                rename(map, &name, HIDDEN.to_owned());
+            }
+            for item in map.values_mut() {
+                hide_texts(item, secrets);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Gives a value another name. If that is taken, a few `_` follow it.
+fn rename(map: &mut Map<String, Value>, old: &str, mut new: String) {
+    if let Some(value) = map.remove(old) {
+        while map.contains_key(&new) {
+            new.push('_');
+        }
+        map.insert(new, value);
     }
 }
 

@@ -21,8 +21,9 @@ pub(super) const SENTENCES: &[(&str, &str)] = &[
             "(?i)(?P<keep>(?:",
             public_key!(),
             // "sign the certificate for key: x", `let key = f(x)`, `const key = "uploads/a1.png"`. In
-            // code, only something long in quotes counts.
-            r#"|\b(?:for|of|on|in|each|no|any)[ \t]+keys?)(?:[*_`]{1,3}[ \t]|(?:[*_`]{0,3}|\\*["'])[ \t]*[:=：])"#,
+            // code, only something long in quotes counts. The word must not be the end of
+            // one with an accent, and `\b` only knows ASCII.
+            r#"|(?:^|[^\pL\pN_])(?:for|of|on|in|each|no|any)[ \t]+keys?)(?:[*_`]{1,3}[ \t]|(?:[*_`]{0,3}|\\*["'])[ \t]*[:=：])"#,
             r#"|\b(?:let|const|var|val|local)[ \t]+keys?[ \t]*=[ \t]*(?:[^\s"'`\\]|["'`][A-Za-z0-9_+=-]*[^A-Za-z0-9_+="'`-]|["'`][A-Za-z0-9_+=-]{0,15}["'`]))|"#,
             r#"(?P<start>\b[a-z0-9]+[ \t]+keys?(?:[ \t]+#?[0-9]+)?(?::[ \t]+|[ \t]+=[ \t]+|[ \t]*：[ \t]*|:?[*_`]{1,3}:?[ \t]+|\\*["'][ \t]*:[ \t]*)\\*["'`]?)(?P<unsure>[^\s"'`\\,;]+)"#
         ),
@@ -50,8 +51,21 @@ pub(super) const SENTENCES: &[(&str, &str)] = &[
             "|",
             short!(),
             r"|\b(?:pass|pw|psk|(?:pre-?shared|activation|product|recovery|unseal)[ _-]key))",
-            r#"(?:\\*["'`])?(?:[ \t]+(?:is|was|are|were|ist|es|est|jest)(?:[ \t]*[:=])?[ \t]+|[ \t]+(?:--?>?|=>|[–—])[ \t]+|[ \t]*;[ \t]+|\[[^\[\]\r\n]{1,20}\][ \t]*[:=][ \t]*)(?:\\*["'`]|[“‘„«]|\*{1,3})?)"#,
+            r#"(?:[ \t]+(?:keys?|value)\b){0,2}(?:\\*["'`])?(?:[ \t]+(?:(?:has|have|was|were|is|are)[ \t]+(?:now[ \t]+|been[ \t]+)?)?(?:set|changed|reset|updated|rotated)[ \t]+to[ \t]+|[ \t]+(?:is|was|are|were|ist|es|est|jest)(?:[ \t]*[:=])?[ \t]+|[ \t]+(?:--?>?|=>|[–—→])[ \t]+|[ \t]*;[ \t]+|\[[^\[\]\r\n]{1,20}\][ \t]*[:=][ \t]*)(?:\\*["'`]|[“‘„«]|\*{1,3})?)"#,
             r#"(?P<unsure>[^\s"'`\\()\[\]{}<>=#*“”‘’„«»][^\s"'`\\()\[\]{}<>=“”‘’„«»]*)"#
+        ),
+        "${start}[hidden]",
+    ),
+    // | password | x |
+    (
+        concat!(
+            r"(?im)(?P<start>^[ \t]*\|[^\r\n]*?(?:",
+            word!(),
+            "|",
+            short!(),
+            "|",
+            any_key!(),
+            r#")[*_`]{0,3}[ \t]*\|[ \t]*[*_`"']{0,3})(?P<unsure>[^\s|*`"'\\]+)"#
         ),
         "${start}[hidden]",
     ),
@@ -76,7 +90,8 @@ pub(super) const SENTENCES: &[(&str, &str)] = &[
         concat!(
             "(?i)(?P<start>",
             word!(),
-            r#"(?:\\*["'`]|\*{1,3})?[ \t]+(?:to(?:[ \t]*[:=])?[ \t]+)?(?:\\*["'`]|[“‘„«]|\*{1,3})?)"#,
+            // In "secret key x", the name has one more word.
+            r#"(?:[ \t]+(?:keys?|value)\b){0,2}(?:\\*["'`]|\*{1,3})?[ \t]+(?:to(?:[ \t]*[:=])?[ \t]+)?(?:\\*["'`]|[“‘„«]|\*{1,3})?)"#,
             r#"(?P<made>[^\s"'`\\()\[\]{}<>=#*“”‘’„«»][^\s"'`\\()\[\]{}<>=“”‘’„«»]*)"#
         ),
         "${start}[hidden]",
@@ -116,7 +131,7 @@ pub(super) const SENTENCES: &[(&str, &str)] = &[
     ),
     // Labels and options that mostly have no secret
     (
-        r#"(?i)(?P<start>(?:\b(?:wi-?fi|codes?|licen[sc]e|serial|seed|mnemonic|keys?(?:[ \t]+(?:for|of)[ \t]+[^\r\n:="'(){}\[\]<>|]{1,40})?|psk[ \t]+(?:for|of)[ \t]+[^\r\n:="'(){}\[\]<>|]{1,40})|(?-i:\b[A-Z][A-Z0-9_]*_KEYS?))\\*["']?[ \t]*[:=：][ \t]*\\*["'`]?|(?:^|[\s"'])(?:--?(?:key|licen[sc]e)[ \t]+|-D[a-z0-9_.-]*(?:key|pass|pw)=)\\*["']?)(?P<odd>[^\s"'`\\,;&}:=]+)(?P<code>::|\()?"#,
+        r#"(?i)(?P<start>(?:\b(?:wi-?fi|hmac|codes?|licen[sc]e|serial|seed|mnemonic|keys?(?:[ \t]+(?:for|of)[ \t]+[^\r\n:="'(){}\[\]<>|]{1,40})?|psk[ \t]+(?:for|of)[ \t]+[^\r\n:="'(){}\[\]<>|]{1,40})|(?-i:\b[A-Z][A-Z0-9_]*_KEYS?))\\*["']?[ \t]*[:=：][ \t]*\\*["'`]?|(?:^|[\s"'])(?:--?(?:key|licen[sc]e)[ \t]+|-D[a-z0-9_.-]*(?:key|pass|pw)=)\\*["']?)(?P<odd>[^\s"'`\\,;&}:=]+)(?P<code>::|\()?"#,
         "${start}[hidden]",
     ),
     (

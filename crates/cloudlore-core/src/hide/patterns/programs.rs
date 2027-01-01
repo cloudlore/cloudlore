@@ -1,5 +1,12 @@
 //! More commands, files and code, each with a word of its own.
 
+/// Labels in front of a name and a password, or of several passwords.
+macro_rules! names_of_logins {
+    () => {
+        r"(?:creds?|credentials?|(?:user(?:name)?|login|admin|account|e-?mail)[ \t]*/[ \t]*(?:password|passwd|passwort|pass|pwd|pw)|passwords|passwds|tokens|secrets|(?:api|access|secret)[ _-]?keys)"
+    };
+}
+
 pub(super) const PROGRAMS: &[(&str, &str)] = &[
     // More commands and files, each with a word of its own
     // `host:port:database:user:password` of `.pgpass`
@@ -56,12 +63,12 @@ pub(super) const PROGRAMS: &[(&str, &str)] = &[
     ),
     // create_superuser('name', 'email', 'x')
     (
-        r#"(\bcreate_(?:super)?user\(\s*\\*["'][^"'\\]*\\*["']\s*,\s*(?:\\*["'][^"'\\]*\\*["']|None)\s*,\s*\\*["'])[^"'\\]+"#,
+        r#"(\bcreate_(?:super)?user\(\s*\\*["'][^"'\\]*\\*["']\s*,\s*(?:\\*["'][^"'\\]*\\*["']|None)\s*,\s*\\*(?:"'?|'"?))[^"'\\]+"#,
         "${1}[hidden]",
     ),
     // db.auth('name', 'x')
     (
-        r#"((?:\bdb(?:\.getSiblingDB\([^()]*\))?\.auth|\bchangeUserPassword|\bsp_addlogin)[ \t(]+\\*["'][^"'\\]*\\*["']\s*,\s*\\*["'])[^"'\\]+"#,
+        r#"((?:\bdb(?:\.getSiblingDB\([^()]*\))?\.auth|\bchangeUserPassword|\bsp_addlogin)[ \t(]+\\*["'][^"'\\]*\\*["']\s*,\s*\\*(?:"'?|'"?))[^"'\\]+"#,
         "${1}[hidden]",
     ),
     // process.env.DB_PASSWORD || 'x'. A space first means that SQL goes on there. In a sentence, `or`
@@ -76,7 +83,9 @@ pub(super) const PROGRAMS: &[(&str, &str)] = &[
             short!(),
             "|",
             any_key!(),
-            r#")\\*["']?[ \t]*(?:[)\]]*[ \t]*(?:\|\||\?\?|\?:)|[)\]]+[ \t]*or)[ \t]*\\*["'])[^\s"'\\$][^"'\\$]*"#
+            r#")\\*["']?[ \t]*(?:[)\]]*[ \t]*(?:\|\||\?\?|\?:)|[)\]]+[ \t]*or)[ \t]*"#,
+            open_quote!(),
+            r#")[^\s"'\\$][^"'\\$]*"#
         ),
         "${start}[hidden]",
     ),
@@ -240,6 +249,62 @@ pub(super) const PROGRAMS: &[(&str, &str)] = &[
         r"(?P<keep>\br[ow]community6?[ \t]+(?:public|private)\b)|(?P<start>\bsnmp-server[ \t]+community[ \t]+|\br[ow]community6?[ \t]+)\S+",
         "${start}[hidden]",
     ),
+    (
+        concat!(
+            r"(\b",
+            snmp!(),
+            words!(),
+            r"[ \t]-c[ \t]*)",
+            plain_argument!()
+        ),
+        "${1}[hidden]",
+    ),
+    (
+        concat!(
+            r"(\b",
+            snmp!(),
+            words!(),
+            r"[ \t]-A[ \t]*)",
+            plain_argument!()
+        ),
+        "${1}[hidden]",
+    ),
+    (
+        concat!(
+            r"(\b",
+            snmp!(),
+            words!(),
+            r"[ \t]-X[ \t]*)",
+            plain_argument!()
+        ),
+        "${1}[hidden]",
+    ),
+    // Remote desktops and tasks of Windows
+    (
+        concat!(
+            r"(?i)(\b(?:[a-z]{0,3}freerdp[0-9]?",
+            words!(),
+            r"[ \t]/p:|schtasks(?:\.exe)?",
+            words!(),
+            r"[ \t]/rp[ \t]+))",
+            plain_argument!()
+        ),
+        "${1}[hidden]",
+    ),
+    // What stores secrets for a server. One command can have several, so all of the rest goes.
+    (
+        r"(\b(?:fly|flyctl|supabase|doppler)[ \t]+secrets[ \t]+set[ \t]+(?:--?[a-z-]+(?:=|[ \t]+)[^\s=]+[ \t]+)*[A-Za-z0-9_]+=)[^\r\n|;&]+",
+        "${1}[hidden]",
+    ),
+    (
+        concat!(
+            r"(\bgh[ \t]+secret[ \t]+set\b",
+            words!(),
+            r"[ \t](?:-b|--body)(?:=|[ \t]+))",
+            plain_argument!()
+        ),
+        "${1}[hidden]",
+    ),
     // jq --arg password x
     (
         concat!(
@@ -273,6 +338,16 @@ pub(super) const PROGRAMS: &[(&str, &str)] = &[
         ),
         "${start}[hidden]",
     ),
+    (
+        concat!(
+            r#"(?i)(?P<keep>\bvariable\s+"[a-z0-9_.-]*"#,
+            public_key!(),
+            r#"")|(?P<start>\bvariable\s+""#,
+            any_key!(),
+            r#""\s*\{[^{}]*?\bdefault\s*=\s*")(?P<unsure>[^"\s]+)"#
+        ),
+        "${start}[hidden]",
+    ),
     // <Name>DB_PASSWORD</Name><Value>x</Value>
     (
         concat!(
@@ -282,9 +357,16 @@ pub(super) const PROGRAMS: &[(&str, &str)] = &[
         ),
         "${1}[hidden]",
     ),
-    // creds: admin / x
+    // creds: admin / x. In `table/auth-tokens:policyName/x`, which is a part of an ARN, the name is in
+    // a path and no space follows the colon.
     (
-        r#"(?i)(?P<start>\b(?:creds?|credentials?|(?:user(?:name)?|login|admin|account|e-?mail)[ \t]*/[ \t]*(?:password|passwd|passwort|pass|pwd|pw)|passwords|passwds|tokens|secrets|(?:api|access|secret)[ _-]?keys)[*_`]{0,3}[ \t]*[:=：][ \t]*)(?P<any>[^\r\n"'<>{}\[\]\\;]{3,200})"#,
+        concat!(
+            r#"(?i)(?P<start>(?:\b"#,
+            names_of_logins!(),
+            r#"[*_`]{0,3}(?:[ \t]*[=：]|[ \t]+:|:[ \t])|(?:^|[^a-z0-9/_.:-])(?:[a-z0-9_.-]*[.-])?"#,
+            names_of_logins!(),
+            r#"[*_`]{0,3}:)[ \t]*)(?P<any>[^\r\n"'<>{}\[\]\\;]{3,200})"#
+        ),
         "${start}[hidden]",
     ),
     // login: admin / x. The first word is only a name.

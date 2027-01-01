@@ -39,10 +39,15 @@ pub(super) fn is_made_up(word: &str) -> bool {
 }
 
 /// Whether a word looks like a program made it. This wants more than [`is_made_up`], for places where
-/// most values are no secret: small and capital letters and digits, and hardly two of a kind in a row.
-/// In `myOwnName2`, many are.
+/// most values are no secret.
 pub(super) fn is_random(word: &str) -> bool {
     let word = word.trim_end_matches(['.', ',', ';', ':', ')', '!', '?', '*']);
+    is_made_up(word) && !word.contains(['/', '.']) && is_mixed(word)
+}
+
+/// Whether a word has small and capital letters and digits, and hardly two of a kind in a row. In
+/// `myOwnName2`, many are.
+pub(super) fn is_mixed(word: &str) -> bool {
     let kind = |b: u8| {
         (
             b.is_ascii_lowercase(),
@@ -55,9 +60,7 @@ pub(super) fn is_random(word: &str) -> bool {
     let changes = changes
         .filter(|pair| kind(pair[0]) != kind(pair[1]))
         .count();
-    is_made_up(word)
-        && word.len() > 7
-        && !word.contains(['/', '.'])
+    word.len() > 7
         && has(u8::is_ascii_lowercase)
         && has(u8::is_ascii_uppercase)
         && has(u8::is_ascii_digit)

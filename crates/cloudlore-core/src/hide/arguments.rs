@@ -19,6 +19,10 @@ pub(super) const SECRET_ARGUMENT: &str = concat!(
     r")(?:=|:\s+)|/(?:p:)?(?:[a-z]*(?:password|passwd|pwd|passphrase)|pass|pw|rp)[:=])"
 );
 
+/// Any option or variable with its value in the same item, and any option alone.
+pub(super) const ANY_ARGUMENT: &str = r"^(?:--?)?([A-Za-z][A-Za-z0-9_.-]*)(?:=|:\s+)";
+pub(super) const ANY_OPTION: &str = "^--?([A-Za-z][A-Za-z0-9_.-]+)$";
+
 /// An option and its value, if the value is only the path of a file with a key.
 pub(super) const KEY_FILE: &str = concat!(
     "(?i)^(?:--?)?",
@@ -28,6 +32,10 @@ pub(super) const KEY_FILE: &str = concat!(
 
 /// Options whose value is a name and a password, as in `["-u", "name:password"]`.
 pub(super) const LOGIN_OPTION: &str = "^(?:-[a-zA-Z]{0,8}u|-U|--user|--proxy-user|--basic-auth)$";
+
+/// The same with the name in the same item, up to the password, as in `["--user=name:password"]`.
+pub(super) const LOGIN_ARGUMENT: &str =
+    r"^(?:-[sSfkLvigN]{0,8}u=?|-U=?|--(?:user|proxy-user|basic-auth)=)[^\s:]+:";
 
 impl Hider {
     /// A list can be a command, and then an option says what the next item is. `is_command` is for
@@ -42,6 +50,10 @@ impl Hider {
         let is_curl = list
             .iter()
             .any(|item| item.as_str().is_some_and(|text| file_name(text) == "curl"));
+        let is_http = list.iter().any(|item| {
+            let name = item.as_str().map(file_name);
+            name.is_some_and(|name| ["http", "https", "xh", "xhs"].contains(&name))
+        });
         let mut after_option = false;
         let mut after_login = false;
         let mut last = String::new();
@@ -53,7 +65,9 @@ impl Hider {
             let attached = short.iter().find_map(|short| short.value_in(text));
             let attached = attached
                 .or_else(|| cookie_in(text, &last).filter(|_| is_curl))
-                .or_else(|| password_of_openssl(text, &last));
+                .or_else(|| password_of_openssl(text, &last))
+                .or_else(|| self.password_of_login_argument(text))
+                .or_else(|| password_of_httpie(text).filter(|_| is_http));
             let is_option = self.secret_option.is_match(text) && !self.public_option.is_match(text)
                 || short.iter().any(|short| short.is_followed(text));
             let is_login = self.login_option.is_match(text);
@@ -71,6 +85,12 @@ impl Hider {
             } else if let Some(at) = password_of_login(text).filter(|_| after_login) {
                 let (name, sign) = text[..at].split_at(at - 1);
                 **item = format!("{}{sign}{HIDDEN}", self.scan(name)).into();
+            } else if let Some(at) = self.value_by_name(text, &last) {
+                let clean = self.scan(text).into_owned();
+                // `Authorization: Bearer [hidden]` says more than `Authorization: [hidden]`.
+                let is_whole = clean.ends_with(HIDDEN);
+                let hidden = || format!("{}{HIDDEN}", &text[..at]);
+                **item = if is_whole { clean } else { hidden() }.into();
             } else {
                 self.scan_value(item);
             }
@@ -79,6 +99,12 @@ impl Hider {
             last = next;
         }
         self.hide_arguments(list, is_command);
+    }
+
+    /// Where the password starts in `--user=name:x`.
+    fn password_of_login_argument(&self, text: &str) -> Option<usize> {
+        let end = self.login_argument.find(text)?.end();
+        (end < text.len()).then_some(end)
     }
 
     /// Where the value starts, if an item is a name and a secret. One item is one argument, so all of
@@ -93,6 +119,25 @@ impl Hider {
             && !self.plain.is_setting(&text[..end], &text[end..])
             && (text.starts_with(['-', '/']) || !is_shell(last));
         is_secret.then_some(end)
+    }
+
+    /// Where the value starts, if a text with the same name and value would lose it. That covers the
+    /// names that are no option of their own, such as `jwt=x`, and those of other keys.
+    fn value_by_name(&self, text: &str, last: &str) -> Option<usize> {
+        if is_shell(last) {
+            return None;
+        }
+        if let Some(found) = self.any_argument.captures(text) {
+            let end = found.get(0)?.end();
+            return self
+                .is_secret_in_text(&found[1], &text[end..])
+                .then_some(end);
+        }
+        let name = self.any_option.captures(last)?;
+        let is_secret = !text.starts_with('-')
+            && !last.ends_with("-stdin")
+            && self.is_secret_in_text(&name[1], text);
+        is_secret.then_some(0)
     }
 
     /// What the patterns find in a command that is written as one text, they have to find in a list
@@ -172,6 +217,14 @@ fn password_of_login(text: &str) -> Option<usize> {
     text.find(signs)
         .filter(|_| text.contains(':'))
         .map(|at| at + 1)
+}
+
+/// Where the password starts in `-aname:x`, for `http` and the programs like it. `-addr=:80` is another
+/// option.
+fn password_of_httpie(text: &str) -> Option<usize> {
+    let (name, password) = text.strip_prefix("-a")?.split_once(':')?;
+    let is_name = !name.is_empty() && !name.contains(['=', ' ']);
+    (is_name && !password.is_empty()).then(|| text.len() - password.len())
 }
 
 /// Whether a shell reads what follows as a whole command, as behind `-c`.
@@ -254,6 +307,11 @@ const WITH_ARGUMENTS: &[&str] = &[
     "valkey-cli",
     "vault",
 ];
+
+/// Whether the patterns know a command with this name.
+pub(super) fn is_program(name: &str) -> bool {
+    WITH_ARGUMENTS.contains(&file_name(name)) || short_option(name).is_some()
+}
 
 /// The options for a password of commands where they have only one letter.
 #[derive(Clone, Copy)]
@@ -367,6 +425,9 @@ fn short_option(command: &str) -> Option<ShortOption> {
         "ldapsearch" | "ldapadd" | "ldapmodify" | "ldapdelete" | "ldapwhoami" | "ldapcompare"
         | "ldapmodrdn" => ("w", true),
         "openssl" => ("kK", true),
+        "snmpget" | "snmpgetnext" | "snmpbulkget" | "snmpwalk" | "snmpbulkwalk" | "snmpset"
+        | "snmptable" | "snmptrap" | "snmpinform" | "snmpstatus" | "snmpdf" | "snmpnetstat"
+        | "snmpdelta" | "snmptest" => ("AXc", true),
         _ if name.starts_with("mysql") || name.starts_with("mariadb") => ("p", false),
         _ => return None,
     };

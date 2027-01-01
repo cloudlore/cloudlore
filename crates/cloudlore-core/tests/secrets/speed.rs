@@ -108,14 +108,22 @@ const REPEATED: &[&str] = &[
     "00aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "s.aaaaaaaaaaaaaaaaaaaaaaaa",
     "echo a \\\n",
+    "password=a;b,c&",
+    "password=;a",
+    "password: a\"b'",
+    "password: a b ",
+    "\npassword=\"a\"b",
+    "cookie: \"",
+    "://a:b'@",
+    "u:a'b@tcp(",
 ];
 
-#[test]
-fn a_long_text_does_not_take_long() {
+/// Each of the parts, many times. `start` stands once in front of them.
+fn check_all(start: &str) {
     let hider = Hider::new(Vec::new()).unwrap();
     let mut total = Duration::ZERO;
     for part in REPEATED {
-        let text = part.repeat((1 << 16) / part.len());
+        let text = format!("{start}{}", part.repeat((1 << 16) / part.len()));
         // Another program can make one try slow, so the fastest of a few counts.
         let mut best = Duration::MAX;
         for _ in 0..3 {
@@ -130,4 +138,40 @@ fn a_long_text_does_not_take_long() {
         total += best;
     }
     assert!(total < Duration::from_secs(20), "{total:?}");
+}
+
+#[test]
+fn a_long_text_does_not_take_long() {
+    check_all("");
+}
+
+#[test]
+fn one_sign_that_is_not_ascii_does_not_make_a_long_text_slow() {
+    check_all("\u{e9} ");
+}
+
+/// Ordinary text in any language takes about as long as in English. With a search that knows the
+/// edges of words in all languages, it was 50 to 150 times slower.
+#[test]
+fn the_language_of_a_text_makes_little_difference() {
+    let hider = Hider::new(Vec::new()).unwrap();
+    let time = |part: &str| {
+        let text = part.repeat((1 << 18) / part.len());
+        let tries = (0..5).map(|_| {
+            let started = Instant::now();
+            assert_eq!(hider.text(&text).as_str(), text);
+            started.elapsed()
+        });
+        tries.min().unwrap()
+    };
+    let english = time("Reads the orders of the shop and sends them to the store. ");
+    for part in [
+        "Reads the orders of the caf\u{e9} and sends them to the store. ",
+        "\u{427}\u{438}\u{442}\u{430}\u{435}\u{442} \u{437}\u{430}\u{43a}\u{430}\u{437}\u{44b} \u{43c}\u{430}\u{433}\u{430}\u{437}\u{438}\u{43d}\u{430}. ",
+        "\u{6ce8}\u{6587}\u{3092}\u{8aad}\u{307f}\u{307e}\u{3059}\u{3002}",
+    ] {
+        let other = time(part);
+        let limit = english * 15 + Duration::from_millis(50);
+        assert!(other < limit, "{part}: {other:?}, in English {english:?}");
+    }
 }

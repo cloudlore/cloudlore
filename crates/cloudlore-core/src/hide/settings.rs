@@ -32,6 +32,22 @@ const PLAIN_SETTINGS: &[(&str, &str)] = &[
         "true|false|none|yes|no|on|off|enabled|disabled",
     ),
     (
+        "auth",
+        "cognito|iam|aws_iam|oauth2?|oidc|openid|saml|sso|ldap|kerberos|mtls|jwt|basic|bearer|required|optional|public",
+    ),
+    (
+        "(?:token|password|secret|credential|key)s?",
+        r"true|false|none|null|n/a|\{#{1,4}(?:\}(?:</[a-z0-9]+>)*)?",
+    ),
+    (
+        r"(?:token|jwt|auth)[_.-]?(?:issuer|audience)|(?:token|password|secret|credential|key)s?[_.-]?(?:owner|team)",
+        r"(?:https?://)?(?-i:[a-z]+(?:[/._-][a-z]{1,16})*)(?:-[a-z0-9]{1,3})?/?",
+    ),
+    (
+        r"(?:token|password|secret|credential|key|key[_.-]?id)s?[_.-]?param(?:eter)?(?:[_.-]?(?:name|path))?",
+        r"(?-i:/?[a-z]+(?:[/._-][a-z]{1,16})*)",
+    ),
+    (
         r"(?:project|jira|issue|tenant|cost|team)[_. -]?key",
         "(?-i:[A-Z]{2,10})(?:-[0-9]{1,6})?",
     ),

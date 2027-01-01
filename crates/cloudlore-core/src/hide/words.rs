@@ -4,14 +4,14 @@
 /// languages, only words that mean nothing else.
 macro_rules! word {
     () => {
-        r"(?:password|passwd|pwd|passphrase|passcode|secret|token|credential|creds|access[ _.-]?signature|webhook[ _.-]?url|(?:api|access|private|secret|encryption|signing|master|auth|account|shared|session|crypto|cipher|hmac|jwt|ssh|license|fernet|stripe|app|pass)[ _.-]?key|passw(?:ort|örter)|kennwort|wachtwoord|contrase[nñ]a|mot[ _.-]?de[ _.-]?passe|(?:\b|_)senha|has[lł]o|пароль|heslo|l[öo]senord|salasana|passord|adgangskode|jelsz[óo]|şifre|סיסמ[הא]|كلمة[ _]?(?:المرور|السر)|m[ậa]t[ _]?kh[ẩa]u|kata[ _]?(?:sandi|laluan)|密码|密碼|パスワード|비밀번호|erlang[ _.-]?cookie)s?(?:[0-9]+|(?:value|string|text|plain|hash|data|old|new|current|previous|prod|production|staging|stage|dev|test|live|main|primary|secondary|base64|b64)[0-9]*|[_.-][a-z0-9_.-]+)?"
+        r"(?:password|passwd|pswd|pwd|passphrase|passcode|secret|token|credential|creds|access[ _.-]?signature|webhook[ _.-]?url|(?:api|access|private|priv|secret|encryption|enc|signing|master|auth|account|shared|session|crypto|cipher|hmac|jwt|ssh|license|fernet|stripe|app|pass)[ _.-]?key|passw(?:ort|örter)|kennwort|wachtwoord|contrase[nñ]a|mot[ _.-]?de[ _.-]?passe|(?:\b|_)senha|has[lł]o|пароль|heslo|l[öo]senord|salasana|passord|adgangskode|jelsz[óo]|şifre|סיסמ[הא]|كلمة[ _]?(?:المرور|السر)|m[ậa]t[ _]?kh[ẩa]u|kata[ _]?(?:sandi|laluan)|密码|密碼|パスワード|비밀번호|erlang[ _.-]?cookie)s?(?:[0-9]+|(?:value|string|text|plain|hash|data|old|new|current|previous|prod|production|staging|stage|dev|test|live|main|primary|secondary|base64|b64)[0-9]*|[_.-][a-z0-9_.-]+|(?-i:For[A-Z][A-Za-z0-9]*))?"
     };
 }
 
 /// Short names of secrets. They need something in front, because `compass` is not a secret.
 macro_rules! short {
     () => {
-        r"(?:(?:^|[^a-z]|db|user|admin|root|mysql|pg|postgres|redis|smtp|mail|ftp|require)(?:pass|pw|mdp|auth|salt|pin|otp|psk|signature)|(?:mongo(?:db)?|ssh|sudo|ldap|sql|rabbit(?:mq)?|mqtt|amqp|imap|proxy|vpn|wifi|sftp|oracle|key|store|cert|svc|service|app|api|web|client|git|registry|docker|zip|my|bind|master|elastic(?:search)?|kibana|grafana|jenkins|nexus|super|repl(?:ication)?)(?:pass|pw)|(?-i:[a-z0-9](?:Pass|Pw|Psk|Salt|Otp))|[_-]pat)[0-9]*"
+        r"(?:(?:^|[^a-z]|db|user|admin|root|mysql|pg|postgres|redis|smtp|mail|ftp|require|old|new)(?:pass|pw|psw|p/w|mdp|auth|salt|pin|otp|psk|signature)|(?:mongo(?:db)?|ssh|sudo|ldap|sql|rabbit(?:mq)?|mqtt|amqp|imap|proxy|vpn|wifi|sftp|oracle|key|store|cert|svc|service|app|api|web|client|git|registry|docker|zip|my|bind|master|elastic(?:search)?|kibana|grafana|jenkins|nexus|super|repl(?:ication)?)(?:pass|pw)|(?-i:[a-z0-9](?:Pass|Pw|Psk|Salt|Otp))|[_-]pat)[0-9]*"
     };
 }
 
@@ -83,6 +83,13 @@ macro_rules! public_key {
 macro_rules! label {
     () => {
         r#"(?:[-+>][ \t]+)?["'*_`]{0,3}[a-z][^:\r\n]{0,60}:"#
+    };
+}
+
+/// The quote in front of a value. The value itself can start with one of the other kind.
+macro_rules! open_quote {
+    () => {
+        r#"\\*(?:"'?|'"?)"#
     };
 }
 
@@ -221,7 +228,8 @@ macro_rules! set_variable {
             $command,
             r"\s+",
             option_name!(),
-            r"[ \t]+)"
+            // `\s` goes on into the next line, where a `=` can stand between the two.
+            r"[ \t]+(?:=[ \t]*)?)"
         )
     };
 }
@@ -274,6 +282,13 @@ macro_rules! argument {
 macro_rules! plain_argument {
     () => {
         r#"(?:"[^"$\\](?:\\.|[^"\\\r\n])*"|"[^"$\\][^"\r\n]*"|'[^'$][^'\r\n]*'|\\+"[^"$\\][^"\\]*\\+"|[^\s"'\\|;&<>$(){}-][^\s"'\\|;&]*)"#
+    };
+}
+
+/// The programs of SNMP that talk to a device.
+macro_rules! snmp {
+    () => {
+        "snmp(?:get(?:next)?|bulkget|walk|bulkwalk|set|table|trap|inform|status|df|netstat|delta|test)"
     };
 }
 

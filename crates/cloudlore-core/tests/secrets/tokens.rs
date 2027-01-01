@@ -101,6 +101,20 @@ fn tokens_of_services() -> Vec<String> {
         with("sbp_oauth_", &hex[..40]),
         with("sb_secret_", &format!("{}_{}", &mixed[..22], &hex[..8])),
         with("110201543:", &format!("AAH{}", &mixed[..32])),
+        // GitLab, Docker, Sonar, CircleCI, 1Password, Pinecone, Mapbox and Buildkite
+        with("glagent-", &mixed[..50]),
+        with("glimt-", &mixed[..25]),
+        with("glffct-", &mixed[..20]),
+        with("gloas-", &hex),
+        with("dckr_oat_", &mixed[..32]),
+        with("squ_", &hex[..40]),
+        with("sqp_", &hex[..40]),
+        with("sqa_", &hex[..40]),
+        with("CCIPRJ_", &format!("{}_{}", &mixed[..22], &hex[..40])),
+        with("ops_eyJ", &mixed.repeat(4)),
+        with("pcsk_", &format!("{}_{}", &mixed[..6], &mixed[..50])),
+        with("sk.eyJ", &format!("{mixed}.{}", &mixed[..22])),
+        with("bkua_", &hex[..40]),
     ]
 }
 
@@ -233,6 +247,12 @@ fn the_secret_next_to_the_id_of_an_aws_key_is_hidden_too() {
         format!(r#"{{"a":"{id}","b":"{secret}"}}"#),
         format!(r#"{{"a":"{secret}","b":"{id}"}}"#),
         format!(r#"x {{"a":"{id}","b":"{secret}"}} y"#),
+        // The ID or the secret can be a name too.
+        format!(r#"{{"{id}":"{secret}"}}"#),
+        format!(r#"{{"{secret}":"{id}"}}"#),
+        format!(r#"{{"accounts":{{"{id}":{{"secret":"{secret}"}}}}}}"#),
+        format!(r#"{{"{id}":1,"{secret}":2}}"#),
+        format!(r#"x {{"{id}":"{secret}"}} y"#),
         format!(r#"[{{"name":"a","value":"{id}"}},{{"name":"b","value":"{secret}"}}]"#),
     ] {
         let clean = hider.text(&text);
