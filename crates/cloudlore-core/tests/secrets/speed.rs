@@ -116,6 +116,13 @@ const REPEATED: &[&str] = &[
     "cookie: \"",
     "://a:b'@",
     "u:a'b@tcp(",
+    "\\npassword: a b ",
+    "-e 'DB_PASSWORD=a b' ",
+    ";Password=a b",
+    "password: mysql ",
+    "password=aB3aB3aB3aB3aB3aB3= ",
+    "bearer:=",
+    "@ 'a:b://",
 ];
 
 /// Each of the parts, many times. `start` stands once in front of them.

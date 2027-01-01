@@ -30,6 +30,10 @@ const LABEL: &str =
     r#"^(?:<[^<>]{1,40}>|[\s>*+#/|"'`{(\[-])*(?:[\pL\pN_./()-]+ ){0,5}[\pL\pN_./*`"'-]*$"#;
 const ASSIGNED: &str =
     r#"(?i)^[\s>*+"'`-]*(?:(?:export|set|env|arg|declare -x|local)[ \t]+)?["'a-z0-9_.-]*$"#;
+/// An option in front of a quote, as in `-e "NAME=x y"`. All in the quotes is one argument of it.
+const BEFORE_QUOTE: &str = r"(?:^|\s)--?[a-zA-Z][a-zA-Z-]*(?:[ \t]+|=)$";
+/// More words of a password between two `;`, as in `Server=h;Password=x y;Database=d`.
+const MORE_WORDS: &str = r#"^((?: +[^\s;=:"'`$./~-][^\s;=:"'`]*)+)(?:[;"'`\r\n]|$)"#;
 /// A text that only explains the name, as in `password: must have 12 characters`.
 const EXPLAINS: &str = "(?i)^(?:must|should|see|same|stored|required|optional|used|if|when|for|is|are|can|cannot|will|from|in|at)$";
 /// One more name and its value behind a sign, and the same again up to the end. The last value can be in
@@ -54,12 +58,16 @@ const COMMAND: &str = concat!(
 const MAX_REST: usize = 1000;
 /// The same for a value without spaces. Its quotes and commas are looked at one by one.
 const MAX_WORD: usize = 256;
+/// The same for what stands in front of a name.
+const MAX_LABEL: usize = 400;
 
 pub(super) struct Ends {
     named: Regex,
     phrase_name: Regex,
     label: Regex,
     assigned: Regex,
+    before_quote: Regex,
+    more_words: Regex,
     explains: Regex,
     settings: Regex,
     next: Regex,
@@ -198,6 +206,8 @@ impl Ends {
             phrase_name: compile(PHRASE_NAME)?,
             label: compile(LABEL)?,
             assigned: compile(ASSIGNED)?,
+            before_quote: compile(BEFORE_QUOTE)?,
+            more_words: compile(MORE_WORDS)?,
             explains: compile(EXPLAINS)?,
             settings: compile(SETTINGS)?,
             next: compile(NEXT)?,
@@ -378,6 +388,18 @@ impl Ends {
         }
     }
 
+    /// What stands behind the quote that an argument of an option starts with. Nothing if it has none.
+    fn argument_in<'a>(&self, front: &'a str, quotes: &Quotes) -> Option<&'a str> {
+        let at = front.rfind(['"', '\'', '`'])?;
+        let quote = Quote {
+            sign: front.as_bytes()[at],
+            escapes: escapes(front, 0, at),
+        };
+        let before = &front[..at - quote.escapes];
+        let is_argument = quotes.is_open(quote) && self.before_quote.is_match(before);
+        is_argument.then(|| &front[at + 1..])
+    }
+
     /// Where a password of several words ends, if nothing else is on its line.
     fn end_of_phrase(&self, found: &Found<'_>, end: usize, quotes: &Quotes) -> usize {
         let (text, line) = (found.text, quotes.line);
@@ -392,22 +414,32 @@ impl Ends {
         }
         // `NAME=x y` can also be a variable in front of a command.
         let is_assigned = !name.contains([':', '：', ' ']);
-        let front = &text[line..found.start.max(line)];
-        // A line can also end with `\n` as two signs.
-        let front = front.rsplit("\\n").next().unwrap_or(front);
+        let Some(front) = front_of(text, line, found.start.max(line)) else {
+            return end;
+        };
         let is_label = if name.contains('=') {
-            self.assigned.is_match(front)
+            self.assigned
+                .is_match(self.argument_in(front, quotes).unwrap_or(front))
         } else {
             self.label.is_match(front)
         };
-        if !is_label {
-            return end;
-        }
-        let rest = text[end..].split(['\r', '\n']).next().unwrap_or_default();
+        let rest = &text[end..];
         let rest = match rest.char_indices().nth(MAX_REST) {
             Some((limit, _)) => &rest[..limit],
             None => rest,
         };
+        if !is_label {
+            let more = self
+                .more_words
+                .captures(rest)
+                .and_then(|found| found.get(1));
+            let more = more.filter(|more| {
+                let next = more.as_str().split_whitespace().next().unwrap_or_default();
+                front.ends_with(';') && !self.command.is_match(next) && !is_program(next)
+            });
+            return end + more.map_or(0, |more| more.end());
+        }
+        let rest = rest.split(['\r', '\n']).next().unwrap_or_default();
         let mut last = end;
         let mut at = end;
         for word in rest.split_inclusive(' ') {
@@ -430,6 +462,12 @@ impl Ends {
             if let Some(stop) = stop_in(text, start..start + word.len(), quotes) {
                 return if stop > start { stop } else { last };
             }
+            if let Some(at) = word
+                .find(';')
+                .filter(|at| self.settings.is_match(&word[*at..]))
+            {
+                return start + at;
+            }
             last = start + word.len();
             // The end of an element in XML. One word would go on up to here too.
             if word.contains("</") {
@@ -437,6 +475,18 @@ impl Ends {
             }
         }
         last
+    }
+}
+
+/// What stands on a line that starts at `line`, up to `to`. Nothing if that is more than a label has.
+fn front_of(text: &str, line: usize, to: usize) -> Option<&str> {
+    let from =
+        (to.saturating_sub(MAX_LABEL).max(line)..=to).find(|at| text.is_char_boundary(*at))?;
+    let front = &text[from..to];
+    // A line can also end with `\n` as two signs.
+    match front.rfind("\\n") {
+        Some(end) => front.get(end + 2..),
+        None => (from == line).then_some(front),
     }
 }
 

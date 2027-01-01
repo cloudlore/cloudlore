@@ -3,6 +3,7 @@
 use regex::Regex;
 
 use super::arguments::is_program;
+use super::looks::{is_code, is_mixed};
 use super::{HideError, compile};
 
 /// A name as a whole that has a secret behind it, in any of the ways that the patterns know.
@@ -25,6 +26,8 @@ const SIGN: &str = r#"^\\*["']?[ \t]*[:=]"#;
 
 /// Longer names are not looked at.
 const MAX_NAME: usize = 100;
+/// Neither is more of a command, or a long line with many of them takes very long.
+const MAX_COMMAND: usize = 1000;
 
 /// See [`NextName::is_in`].
 pub(super) struct NextName {
@@ -55,6 +58,10 @@ impl NextName {
         }
         let name = value.trim().trim_start_matches(['{', '[', '(']);
         let name = name.trim_matches(['"', '\'', '\\']);
+        // One of 2,000 keys in base64 ends in `pw=`, which would make a name of it.
+        if is_mixed(name) || is_code(name) {
+            return false;
+        }
         match name.strip_suffix([':', '=']) {
             Some(name) => self.name.is_match(name.trim_end()) && !behind.trim_start().is_empty(),
             None => self.sign.is_match(behind) && self.name.is_match(name),
@@ -64,8 +71,7 @@ impl NextName {
 
 /// Whether there is an option in the rest of the line.
 fn has_option(behind: &str) -> bool {
-    behind
-        .lines()
-        .next()
-        .is_some_and(|line| line.contains(" -"))
+    let line = behind.bytes().take(MAX_COMMAND).take_while(|b| *b != b'\n');
+    let line: Vec<u8> = line.collect();
+    line.windows(2).any(|signs| signs == b" -")
 }

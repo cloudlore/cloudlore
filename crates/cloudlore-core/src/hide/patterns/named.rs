@@ -217,18 +217,22 @@ pub(super) const NAMED: &[(&str, &str)] = &[
         "${start}[hidden]\n",
     ),
     // A value in braces. It goes on up to the brace that belongs to the first, see [`replace`].
-    (concat!(named!(), r")(?P<open>\{)[^}]"), "${start}[hidden]"),
+    // `{####}` is the place for a code in a message of Cognito.
+    (
+        concat!(named!(), r")(?P<open>\{)(?:[^}#]|#+[^}#])"),
+        "${start}[hidden]",
+    ),
     // A list, or the output of a command
     (
         concat!(named!(), r")(?:\[[^\]]+\]?|\([^)]+\)?|`[^`]+`?)"),
         "${start}[hidden]",
     ),
     // The value can look like one more name, as in `HASH_KEY=API_KEY: x`. Then the next word is hidden
-    // too. An option can stand between them.
+    // too. An option can stand between them. A key in base64 can end in a `=` too, see [`replace`].
     (
         concat!(
             named!(),
-            r#")(?:[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+(?:--?[a-z][a-z0-9_-]*[ \t]+|[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+)*)?[^\s&;,"'\\]+"#
+            r#")(?:(?:(?P<first>[^\s&;,"'\\]*[:=])|[^\s&;,"'\\]*[ \t]+[:=])[ \t]+(?:--?[a-z][a-z0-9_-]*[ \t]+|[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+){0,5})?[^\s&;,"'\\]+"#
         ),
         "${start}[hidden]",
     ),

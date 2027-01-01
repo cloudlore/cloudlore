@@ -7,10 +7,11 @@ use super::ends::Quotes;
 use super::looks::is_variable;
 use super::{HIDDEN, HideError, compile};
 
-/// Where a name and a password can start: behind `://`, or in front of `@tcp(`.
+/// Where a name and a password can start: behind `://`, or in front of `@tcp(`. The second does not go
+/// on behind a `:/`. It would look through all of a long text again for each address in it.
 const START: &str = concat!(
     r"(?i):\\*/\\*/",
-    r#"|(?:^|[\s"'`=])(?P<name>[a-z0-9_.-]+:)[^\s:@/][^\s@]*@(?:tcp|unix)\("#
+    r#"|(?:^|[\s"'`=])(?P<name>[a-z0-9_.-]+:)[^\s:@/](?:[^\s@:]|:+[^\s@:/\\])*:*@(?:tcp|unix)\("#
 );
 /// A host behind the last `@`, and what can follow it.
 const HOST: &str = concat!(

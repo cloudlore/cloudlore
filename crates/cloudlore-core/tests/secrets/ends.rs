@@ -223,6 +223,24 @@ fn a_password_of_several_words_is_hidden_as_a_whole() {
         ("password: @ | port: 1", "password: [hidden] | port: 1"),
         ("<p>Password: @ </p>", "<p>Password: [hidden] </p>"),
         ("Passwort: @", "Passwort: [hidden]"),
+        // One argument of a command, and one of several settings
+        (
+            "docker run -e 'DB_PASSWORD=@' -e A=b nginx",
+            "docker run -e 'DB_PASSWORD=[hidden]' -e A=b nginx",
+        ),
+        (
+            "terraform apply -var \"db_password=@\" -var a=b",
+            "terraform apply -var \"db_password=[hidden]\" -var a=b",
+        ),
+        (
+            "Server=h;Password=@;Database=d",
+            "Server=h;Password=[hidden];Database=d",
+        ),
+        (
+            "c=\"Server=h;Password=@\" run",
+            "c=\"Server=h;Password=[hidden]\" run",
+        ),
+        ("Password=@;Server=h", "Password=[hidden];Server=h"),
         ("hasło: @", "hasło: [hidden]"),
     ] {
         let text = text.replace('@', "correct horse battery staple");
@@ -259,12 +277,98 @@ fn a_command_or_a_sentence_behind_a_password_stays() {
             "app --password=[hidden] start the app",
         ),
         (
+            "A=1;DB_PASSWORD=Zq7mRk2Lp9Xw ./run.sh all; ls",
+            "A=1;DB_PASSWORD=[hidden] ./run.sh all; ls",
+        ),
+        (
+            "bash -c \"DB_PASSWORD=Zq7mRk2Lp9Xw npm start\"",
+            "bash -c \"DB_PASSWORD=[hidden] npm start\"",
+        ),
+        // A key in base64 ends in a `=`, and is no name with a value behind it.
+        (
+            "docker run -e API_KEY=Zq7mRk2Lp9XwZq7mRk2Lp9XwZq7mRk2Lp9XwZq7mRk2= -e A=b nginx",
+            "docker run -e API_KEY=[hidden] -e A=b nginx",
+        ),
+        (
+            "API_KEY=Zq7mRk2Lp9XwZq7mRk2Lp9== /opt/run.sh --all",
+            "API_KEY=[hidden] /opt/run.sh --all",
+        ),
+        (
             "Credentials: see the page about access on the wiki",
             "Credentials: [hidden] the page about access on the wiki",
         ),
         (
             "token: Zq7mRk2Lp9Xw is for the build",
             "token: [hidden] is for the build",
+        ),
+    ] {
+        assert_eq!(hider.text(text).as_str(), wanted);
+    }
+}
+
+/// Such a value is a secret, also if it ends like a name that has one behind it.
+#[test]
+fn a_secret_that_ends_like_a_name_is_hidden() {
+    let hider = Hider::new(Vec::new()).unwrap();
+    let mut random = Random(0x9E37_79B9_7F4A_7C15);
+    let letters: Vec<char> = LETTERS.chars().collect();
+    for end in [
+        "pw=", "Pw=", "PW=", "Key=", "pass=", "auth=", "pw==", "token=",
+    ] {
+        for form in [
+            "password: {}\nport: 1",
+            "ENCRYPTION_KEY={}\nPORT=1",
+            "secret_key = \"{}\"\nport = 1",
+            "app --api-key {} --port 1",
+            "the secret key is {} for now",
+        ] {
+            let key = random.password(&letters, 44 - end.len()) + end;
+            let hidden = hider.text(&form.replace("{}", &key)).as_str().to_owned();
+            assert!(!stays(&key, &hidden), "{form} {key} -> {hidden}");
+        }
+    }
+    for text in [
+        "login ann, password Summer24pass: ask Bob",
+        "the password is Secret2024: for all",
+        "password: {#Zq7mRk2Lp9Xw",
+        "DB_PASSWORD={#,Zq7mRk2Lp9Xw",
+    ] {
+        let hidden = hider.text(text).as_str().to_owned();
+        for secret in ["Summer24", "Secret2024", "Lp9Xw"] {
+            assert!(!hidden.contains(secret), "{text} -> {hidden}");
+        }
+    }
+}
+
+/// The ways of code to write a name and its value.
+#[test]
+fn a_header_in_code_is_hidden() {
+    let hider = Hider::new(Vec::new()).unwrap();
+    for (text, wanted) in [
+        (
+            "'Authorization' => 'ApiKey Zq7mRk2Lp9Xw', 'a' => 'b'",
+            "'Authorization' => 'ApiKey [hidden]', 'a' => 'b'",
+        ),
+        (
+            "\"Authorization\" => \"Zq7mRk2Lp9Xw\"",
+            "\"Authorization\" => \"[hidden]\"",
+        ),
+        (
+            "authorization := \"Basic Zq7mRk2Lp9Xw\"",
+            "authorization := \"Basic [hidden]\"",
+        ),
+        (
+            "if (authorization === \"Basic Zq7mRk2Lp9Xw\") {",
+            "if (authorization === \"Basic [hidden]\") {",
+        ),
+        ("Authorization:=Zq7mRk2Lp9Xw", "Authorization:=[hidden]"),
+        (
+            "if authorization == nil { return }",
+            "if authorization == nil { return }",
+        ),
+        (
+            "if (authorization == \"\") {",
+            "if (authorization == \"\") {",
         ),
     ] {
         assert_eq!(hider.text(text).as_str(), wanted);
