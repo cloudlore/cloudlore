@@ -370,6 +370,25 @@ fn looking_again_never_drops_a_region_of_the_copy_silently() {
 }
 
 /// Without a service that has regions, nobody looked. A later sync must not take that for a choice.
+/// Somebody else can have made the copy, and their text would end up in the terminal.
+#[test]
+fn what_is_no_region_in_the_copy_is_passed_over() {
+    let aws = account(&[("us-east-1", &["jobs"])]);
+    let home = TempDir::new();
+    let first = sync(home.path(), &aws, &["--region", "us-east-1"]);
+    assert!(first.status.success(), "{first:?}");
+    let db = Connection::open(home.path().join("out/cloudlore.db")).unwrap();
+    let odd = "UPDATE meta SET value = 'CANARY\u{1b}[2J,us-east-1' WHERE key = 'region'";
+    assert_eq!(db.execute(odd, []).unwrap(), 1);
+    let second = sync(home.path(), &aws, &[]);
+    assert!(second.status.success(), "{second:?}");
+    for said in [&second.stdout, &second.stderr] {
+        assert!(!contains(said, "CANARY"), "{second:?}");
+    }
+    let regions = "SELECT value FROM meta WHERE key = 'region'";
+    assert_eq!(rows(home.path(), regions), ["us-east-1"]);
+}
+
 #[test]
 fn a_region_that_nobody_chose_is_not_remembered() {
     let home = TempDir::new();
