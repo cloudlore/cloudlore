@@ -96,6 +96,16 @@ fn a_rule_reads_lists_in_one_text_and_addresses_of_images() {
         let image = format!("1.dkr.ecr.us-east-1.amazonaws.com/app{end}");
         assert_eq!(to(&image), [arn("app")], "{image}");
     }
+    // ECR has three more addresses for the same images: for IPv6, and with FIPS for both.
+    for host in [
+        "1.dkr-ecr.us-east-1.on.aws",
+        "1.dkr.ecr-fips.us-east-1.amazonaws.com",
+        "1.dkr-ecr-fips.us-east-1.on.aws",
+    ] {
+        assert_eq!(to(&format!("{host}/app:1")), [arn("app")], "{host}");
+    }
+    let abroad = "1.dkr-ecr.eu-west-1.on.aws/app:1";
+    assert_eq!(to(abroad), [abroad]);
     // Without an address, this is the name of an image elsewhere.
     assert_eq!(to("subnet-a:1.2"), ["subnet-a:1.2"]);
 }

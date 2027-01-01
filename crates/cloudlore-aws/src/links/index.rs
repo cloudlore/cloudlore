@@ -5,7 +5,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use cloudlore_core::{glob, values_at};
 use serde_json::Value;
 
-use super::arn::{behind_api_gateway, innermost, named_by_id, only_host, plain_host};
+use super::arn::{
+    behind_api_gateway, innermost, named_by_id, only_host, plain_host, plain_registry,
+};
 use super::{Found, GLOBAL, each_text};
 use crate::collect::fill;
 use crate::rules::NamedBy;
@@ -342,6 +344,7 @@ impl<'a> Lookup<'a, '_> {
     /// What has the longest start of `text` up to a `/` as one of its refs, such as the rule for all
     /// images below `<registry>/docker-hub/`.
     pub(super) fn above(self, text: &str) -> Option<&'a str> {
+        let text = &*plain_registry(text);
         let mut ends = text.rmatch_indices('/');
         ends.find_map(|(at, _)| self.by_ref(text.get(..=at)?))
     }
@@ -450,7 +453,7 @@ impl<'a> Lookup<'a, '_> {
 
     /// The repository of an image, such as `host/name:tag` or `host/name@sha256:...`.
     fn image(self, text: &str) -> Option<&'a str> {
-        let text = text.split('@').next()?;
+        let text = plain_registry(text.split('@').next()?);
         let (host, name) = text.split_once('/')?;
         let name = name.split(':').next()?;
         self.exact(&format!("{host}/{name}"))
