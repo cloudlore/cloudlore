@@ -141,11 +141,17 @@ fn a_field_can_be_live_for_resources_with_such_a_name_only() {
     };
     for (name, expected) in [
         ("own-TargetTracking-", vec!["Get.Threshold: 1 -> 2"]),
+        // A person made these.
+        ("TargetTracking-errors", vec!["Get.Threshold: 1 -> 2"]),
         (
-            "TargetTracking-table/a",
+            "TargetTracking-a-AlarmHigh-1234-12",
+            vec!["Get.Threshold: 1 -> 2"],
+        ),
+        (
+            "TargetTracking-table/a-AlarmHigh-0c5f1e6b-1a2b-4c3d-8e9f-0123456789ab",
             vec![
                 "Counters and times that change by themselves, left out: 1. Threshold of \
-                 sqs/queue/TargetTracking-table/a.",
+                 sqs/queue/TargetTracking-table/a-AlarmHigh-0c5f1e6b-1a2b-4c3d-8e9f-0123456789ab.",
             ],
         ),
     ] {
