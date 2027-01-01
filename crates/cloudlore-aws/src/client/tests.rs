@@ -280,7 +280,6 @@ async fn aws_is_only_asked_over_https() {
     assert!(server.accept().is_err());
 }
 
-/// The region of a bucket comes from an answer.
 /// Otherwise the sync would wait for it forever.
 #[tokio::test]
 async fn a_server_that_never_answers_does_not_stop_the_sync() {
@@ -305,6 +304,7 @@ async fn a_server_that_never_answers_does_not_stop_the_sync() {
     assert!(result.unwrap_err().is_timeout());
 }
 
+/// The region of a bucket comes from an answer.
 #[tokio::test]
 async fn a_region_from_an_answer_cannot_change_the_host() {
     let local = local("http://127.0.0.1:1").unwrap();

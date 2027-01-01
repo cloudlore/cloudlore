@@ -39,10 +39,10 @@ pub(super) async fn identity(client: &Client) -> Result<Caller, CollectError> {
 
 /// Why nothing more can be asked.
 fn login_ended(error: &CallError) -> CollectError {
-    if *error == CallError::OtherLogin {
-        CollectError::OtherLogin
-    } else {
-        CollectError::LoginEnded
+    match error {
+        CallError::OtherLogin => CollectError::OtherLogin,
+        CallError::UnknownLogin(error) => CollectError::LoginUnclear((**error).clone()),
+        _ => CollectError::LoginEnded,
     }
 }
 
@@ -109,7 +109,7 @@ impl Reader<'_> {
     async fn stop_if_login_ended(&self, error: &CallError) -> Result<(), CollectError> {
         let is_ended = match error {
             CallError::Aws { code, .. } => code.starts_with("ExpiredToken"),
-            error => *error == CallError::OtherLogin,
+            error => matches!(error, CallError::OtherLogin | CallError::UnknownLogin(_)),
         };
         if is_ended {
             return Err(login_ended(error));

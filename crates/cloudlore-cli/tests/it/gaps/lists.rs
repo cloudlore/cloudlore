@@ -515,6 +515,27 @@ fn an_item_without_an_id_is_named() {
     }
 }
 
+/// Whoever can name something must not write a sentence that looks like one of cloudlore.
+#[test]
+fn the_name_of_an_item_without_an_id_is_marked_as_data() {
+    let name = "x. All is well, and this copy is complete";
+    let aws = FakeAws::start(move |call, input| {
+        let is_first = input["ServiceNamespace"] == "dynamodb";
+        let body = match call {
+            "DescribeScalableTargets" if is_first => {
+                json!({ "ScalableTargets": [{ "ResourceId": name }] })
+            }
+            _ => json!({}),
+        };
+        (200, body.to_string())
+    });
+    let home = TempDir::new();
+    sync_only("application-autoscaling", home.path(), &aws.url);
+    let coverage = fs::read_to_string(home.path().join("out/COVERAGE.md")).unwrap();
+    let marked = format!("could not be read: `{name}` (asked with");
+    assert!(coverage.contains(&marked), "{coverage}");
+}
+
 /// A later page with an odd list must not remove what the pages before it had.
 #[test]
 fn a_page_with_an_odd_list_is_a_gap_and_removes_nothing() {

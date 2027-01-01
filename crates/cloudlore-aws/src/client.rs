@@ -211,6 +211,10 @@ pub enum CallError {
     /// The keys ended, and the new ones are of another account, role or user.
     #[error("the new keys of the login are not of the same account and role as the old ones")]
     OtherLogin,
+    /// The keys ended, and AWS answered with this when asked whose the new ones are. So nobody knows
+    /// whether the sync can go on.
+    #[error("{0}")]
+    UnknownLogin(Box<Self>),
 }
 
 /// What some of AWS's error codes mean. It refuses requests that are more than a few minutes old, and
@@ -248,7 +252,7 @@ impl CallError {
     /// The login stopped working, so every later call would fail too.
     pub fn is_login_problem(&self) -> bool {
         self.says_ended()
-            || *self == Self::OtherLogin
+            || matches!(self, Self::OtherLogin | Self::UnknownLogin(_))
             || matches!(self, Self::Aws { code, .. } if matches!(
                 code.as_str(),
                 "InvalidClientTokenId"
