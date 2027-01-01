@@ -23,6 +23,10 @@ pub(super) struct Compare<'a> {
     rules: &'a FieldRules,
     hider: &'a Hider,
     pub(super) rows: Vec<Change>,
+    /// Another version of cloudlore made the copy before. It can have hidden more or less of a value.
+    pub(super) is_other_version: bool,
+    /// How many values with something hidden were left out because of that.
+    hidden: usize,
     /// Services with their region that only one of the copies has.
     not_read: BTreeSet<String>,
     not_read_before: BTreeSet<String>,
@@ -50,6 +54,8 @@ impl<'a> Compare<'a> {
             rules,
             hider,
             rows: Vec::new(),
+            is_other_version: false,
+            hidden: 0,
             not_read: BTreeSet::new(),
             not_read_before: BTreeSet::new(),
             now_in_use: Vec::new(),
@@ -293,6 +299,8 @@ impl Compare<'_> {
             found: Vec::new(),
             live_count: 0,
             live_names: BTreeSet::new(),
+            skips_hidden: self.is_other_version,
+            hidden_count: 0,
         };
         // An earlier version may have used a secret as a name.
         let (old, new) = (self.hidden(before.name()), self.hidden(shown.name()));
@@ -351,6 +359,7 @@ impl Compare<'_> {
             }
         }
         self.live += fields.live_count;
+        self.hidden += fields.hidden_count;
         for name in fields.live_names {
             let label = self.label(now);
             self.live_in.entry(name).or_default().push(label);
@@ -439,6 +448,13 @@ impl Compare<'_> {
                  the copies: {}. {}.",
                 self.not_compared.values().map(Vec::len).sum::<usize>(),
                 first(&names.collect::<Vec<_>>(), "; ")
+            ));
+        }
+        if self.hidden > 0 {
+            notes.push(format!(
+                "Values with something hidden that look different, but maybe only because the other \
+                 version of cloudlore hid another part, left out: {}.",
+                self.hidden
             ));
         }
         if self.live > 0 {

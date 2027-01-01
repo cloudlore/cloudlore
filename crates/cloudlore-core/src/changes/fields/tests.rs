@@ -3,7 +3,6 @@
 use serde_json::json;
 
 use super::*;
-use crate::hide::HIDDEN;
 use crate::markdown::cut_at_difference;
 
 fn fields(before: &Value, after: &Value) -> Vec<String> {
@@ -28,6 +27,8 @@ fn shown(before: &Value, after: &Value) -> Vec<Field> {
         found: Vec::new(),
         live_count: 0,
         live_names: BTreeSet::new(),
+        skips_hidden: false,
+        hidden_count: 0,
     };
     // `null` stands for a call that has no answer in this copy.
     fields.compare("Get", answer(before), answer(after));
@@ -270,6 +271,8 @@ fn each_item_shows_if_there_was_no_list_before() {
         found: Vec::new(),
         live_count: 0,
         live_names: BTreeSet::new(),
+        skips_hidden: false,
+        hidden_count: 0,
     };
     found.compare("Get", None, Some(&answer));
     let new = Some(r#"{"X":1}"#.to_owned());

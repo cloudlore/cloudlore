@@ -162,6 +162,41 @@ fn a_field_can_be_live_for_resources_with_such_a_name_only() {
     }
 }
 
+/// The copy before has more of a secret than this version leaves. That is no change, and the rest of
+/// the secret must not get into the new copy.
+#[test]
+fn what_another_version_left_of_a_secret_does_not_come_back() {
+    let now = copy(
+        vec![raw(
+            &json!({"Get": {"Text": "[hidden]", "Size": 2}}),
+            &json!([]),
+        )],
+        &[],
+    );
+    let before = copy(
+        vec![raw(
+            &json!({"Get": {"Text": "[hidden] horse battery", "Size": 1}}),
+            &json!([]),
+        )],
+        &[],
+    );
+    let same = compare(&before, &now, &rules(), "");
+    let size = "Get.Size: 1 -> 2";
+    assert_eq!(same, [size, "Get.Text: [hidden] horse battery -> [hidden]"]);
+    let sql = "INSERT OR REPLACE INTO meta VALUES ('cloudlore_version', '0.0.1')";
+    let other = compare(&before, &now, &rules(), sql);
+    assert_eq!(other[0], size);
+    assert_eq!(other.len(), 3, "{other:?}");
+    assert!(
+        other[1].starts_with("Another version of cloudlore"),
+        "{other:?}"
+    );
+    assert!(
+        other[2].ends_with("hid another part, left out: 1."),
+        "{other:?}"
+    );
+}
+
 #[test]
 fn the_rest_of_a_tag_is_compared_also_if_a_tag_changed() {
     let tag = |name: &str, value: &str, at_launch: bool| json!({"Key": name, "Value": value, "PropagateAtLaunch": at_launch});

@@ -12,6 +12,7 @@ use super::items::{
     are_mostly_the_same, common_fields, has_list, identity, is_list_of, items, kept,
 };
 use super::texts::{MAX_VALUE, SHOWN, alone, both, plain};
+use crate::hide::HIDDEN;
 use crate::markdown::{cut, value};
 
 /// How services call the tags in the item that lists a resource.
@@ -36,10 +37,19 @@ pub(super) struct Fields<'a> {
     pub(super) found: Vec<Field>,
     pub(super) live_count: usize,
     pub(super) live_names: BTreeSet<String>,
+    /// Another version of cloudlore hid the values before. What it left of a secret must not come
+    /// back, and is no change.
+    pub(super) skips_hidden: bool,
+    pub(super) hidden_count: usize,
 }
 
 impl Fields<'_> {
     pub(super) fn add(&mut self, path: &str, before: Option<&Value>, after: Option<&Value>) {
+        let has_hidden = |value: &Value| value.to_string().contains(HIDDEN);
+        if self.skips_hidden && before.into_iter().chain(after).any(has_hidden) {
+            self.hidden_count += 1;
+            return;
+        }
         let short = |value: &Value| cut(&alone(value), MAX_VALUE).into_owned();
         let (old, new) = match (before, after) {
             (Some(old), Some(new)) => {
