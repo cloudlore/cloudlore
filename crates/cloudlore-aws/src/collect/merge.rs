@@ -190,7 +190,7 @@ impl Sync<'_> {
                         reach: Reach::One,
                         parent: Some(self.hider.text(&user.id())),
                         status: Status::Partial,
-                        reason: self.hider.text(&reason),
+                        reason: self.hider.sentence(&reason),
                         count: 0,
                     }));
                 }
