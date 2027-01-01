@@ -270,3 +270,37 @@ fn a_command_or_a_sentence_behind_a_password_stays() {
         assert_eq!(hider.text(text).as_str(), wanted);
     }
 }
+
+/// Such a value is a secret, also if it ends like a name that has one behind it.
+#[test]
+fn a_secret_that_ends_like_a_name_is_hidden() {
+    let hider = Hider::new(Vec::new()).unwrap();
+    let mut random = Random(0x9E37_79B9_7F4A_7C15);
+    let letters: Vec<char> = LETTERS.chars().collect();
+    for end in [
+        "pw=", "Pw=", "PW=", "Key=", "pass=", "auth=", "pw==", "token=",
+    ] {
+        for form in [
+            "password: {}\nport: 1",
+            "ENCRYPTION_KEY={}\nPORT=1",
+            "secret_key = \"{}\"\nport = 1",
+            "app --api-key {} --port 1",
+            "the secret key is {} for now",
+        ] {
+            let key = random.password(&letters, 44 - end.len()) + end;
+            let hidden = hider.text(&form.replace("{}", &key)).as_str().to_owned();
+            assert!(!stays(&key, &hidden), "{form} {key} -> {hidden}");
+        }
+    }
+    for text in [
+        "login ann, password Summer24pass: ask Bob",
+        "the password is Secret2024: for all",
+        "password: {#Zq7mRk2Lp9Xw",
+        "DB_PASSWORD={#,Zq7mRk2Lp9Xw",
+    ] {
+        let hidden = hider.text(text).as_str().to_owned();
+        for secret in ["Summer24", "Secret2024", "Lp9Xw"] {
+            assert!(!hidden.contains(secret), "{text} -> {hidden}");
+        }
+    }
+}

@@ -35,7 +35,9 @@ pub(super) fn replace(
         let kept = groups.find_map(|group| found.name(group)).or_else(|| {
             let start = found.name("start")?;
             // It has no value of its own if it is the only thing that matched.
+            // A password can start with a brace too, and then only two signs of it are here.
             let is_plain = start.end() < whole.end()
+                && found.name("open").is_none()
                 && hider
                     .plain
                     .is_setting(&text[..start.end()], &text[start.end()..whole.end()]);
@@ -59,10 +61,11 @@ pub(super) fn replace(
             at = whole.end();
             continue;
         }
+        // In "the password Summer24pass: for all", it is no name. The value of one is hidden by then.
+        let is_word = has_looks(&found) && is_made_up(value) && !value.contains(['_', '-', '.']);
         let is_next = || {
-            hider
-                .next_name
-                .is_in(value, text.get(to..).unwrap_or_default())
+            let behind = text.get(to..).unwrap_or_default();
+            !is_word && hider.next_name.is_in(value, behind)
         };
         let kept = kept.or_else(|| start.filter(|_| is_next()));
         at = if let Some(kept) = kept {

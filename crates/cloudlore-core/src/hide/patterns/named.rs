@@ -217,7 +217,11 @@ pub(super) const NAMED: &[(&str, &str)] = &[
         "${start}[hidden]\n",
     ),
     // A value in braces. It goes on up to the brace that belongs to the first, see [`replace`].
-    (concat!(named!(), r")(?P<open>\{)[^}]"), "${start}[hidden]"),
+    // `{####}` is the place for a code in a message of Cognito.
+    (
+        concat!(named!(), r")(?P<open>\{)(?:[^}#]|#+[^}#])"),
+        "${start}[hidden]",
+    ),
     // A list, or the output of a command
     (
         concat!(named!(), r")(?:\[[^\]]+\]?|\([^)]+\)?|`[^`]+`?)"),

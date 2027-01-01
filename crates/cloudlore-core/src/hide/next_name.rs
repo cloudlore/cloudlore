@@ -3,6 +3,7 @@
 use regex::Regex;
 
 use super::arguments::is_program;
+use super::looks::{is_code, is_mixed};
 use super::{HideError, compile};
 
 /// A name as a whole that has a secret behind it, in any of the ways that the patterns know.
@@ -55,6 +56,10 @@ impl NextName {
         }
         let name = value.trim().trim_start_matches(['{', '[', '(']);
         let name = name.trim_matches(['"', '\'', '\\']);
+        // One of 2,000 keys in base64 ends in `pw=`, which would make a name of it.
+        if is_mixed(name) || is_code(name) {
+            return false;
+        }
         match name.strip_suffix([':', '=']) {
             Some(name) => self.name.is_match(name.trim_end()) && !behind.trim_start().is_empty(),
             None => self.sign.is_match(behind) && self.name.is_match(name),
