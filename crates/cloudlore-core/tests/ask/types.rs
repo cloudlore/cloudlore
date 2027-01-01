@@ -1,5 +1,6 @@
 //! "None" is only said after a look at the resources.
 
+use std::collections::BTreeSet;
 use std::fs;
 
 use cloudlore_core::Status;
@@ -452,6 +453,49 @@ fn a_type_can_be_written_as_aws_does() {
         let text = open(&copy).unused(Some(written)).unwrap();
         assert!(!text.contains("no type called"), "{written}: {text}");
     }
+}
+
+/// Every type of CloudFormation that leads to something cloudlore reads, and a few short names.
+#[test]
+fn every_type_of_a_stack_has_its_name_here() {
+    let links = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/links.toml");
+    let links = fs::read_to_string(links).unwrap();
+    let mut names: Vec<(String, String)> = links
+        .lines()
+        .filter_map(|line| {
+            let (_, rest) = line.split_once("[ResourceType=")?;
+            let (written, rest) = rest.split_once(']')?;
+            let (_, kind) = rest.split_once("\"contains -> ")?;
+            Some((written.to_owned(), kind.split(' ').next()?.to_owned()))
+        })
+        .collect();
+    assert!(names.len() > 80, "{names:?}");
+    for (written, kind) in [
+        ("eip", "ec2/address"),
+        ("EIPs", "ec2/address"),
+        ("sg", "ec2/security-group"),
+    ] {
+        names.push((written.to_owned(), kind.to_owned()));
+    }
+    let kinds: BTreeSet<&str> = names.iter().map(|(_, kind)| kind.as_str()).collect();
+    let acl = resource("wafv2", "web-acl", "one");
+    let all = kinds.iter().map(|kind| {
+        let (service, name) = kind.split_once('/').unwrap();
+        resource(service, name, "one")
+    });
+    let copy = Copy::write("ask-stack-types", all.chain([acl]).collect(), Status::Ok);
+    let mut wrong = Vec::new();
+    for (written, kind) in &names {
+        let found = open(&copy).find(Some(written)).unwrap();
+        let unused = open(&copy).unused(Some(written)).unwrap();
+        if !found.starts_with(&format!("## {kind} (1)\n")) || unused.contains("no type called") {
+            wrong.push(format!("{written} {kind}: {unused}"));
+        }
+    }
+    // A whole service.
+    let text = open(&copy).unused(Some("WAF")).unwrap();
+    assert!(text.contains("- wafv2/web-acl: one\n"), "{text}");
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// Skipped calls such as `GetUser` would add a detail. They do not say that users are not read.

@@ -10,8 +10,36 @@ pub(super) fn service_in(kind: &str) -> &str {
     kind.split('/').next().unwrap_or(kind)
 }
 
+/// Names that AWS or people use for a type, or for a service, and its name here.
+const OTHER_NAMES: [(&str, &str); 15] = [
+    ("apigateway/domainname", "apigatewayv2/domain-name"),
+    (
+        "cognito-idp/userpoolidentityprovider",
+        "cognito-idp/identity-provider",
+    ),
+    ("dynamodb/globaltable", "dynamodb/table"),
+    ("ec2/eip", "ec2/address"),
+    ("eip", "ec2/address"),
+    ("eips", "ec2/address"),
+    ("eks/podidentityassociation", "eks/pod-identity"),
+    ("elasticache/cachecluster", "elasticache/cluster"),
+    ("iam/managedpolicy", "iam/policy"),
+    ("kinesis/streamconsumer", "kinesis/consumer"),
+    ("kms/replicakey", "kms/key"),
+    ("rds/dbsubnetgroup", "rds/subnet-group"),
+    ("sg", "ec2/security-group"),
+    ("sgs", "ec2/security-group"),
+    ("waf", "wafv2"),
+];
+
 /// As cloudlore writes types, so that `Security group` and `security_group` work too.
-fn as_type(text: &str) -> String {
+pub(super) fn as_type(text: &str) -> String {
+    let text = written(text);
+    let other = OTHER_NAMES.iter().find(|(other, _)| *other == text);
+    other.map_or(text, |(_, kind)| (*kind).to_owned())
+}
+
+fn written(text: &str) -> String {
     let text = text.trim().trim_matches('/').to_lowercase();
     // As CloudFormation writes them, such as `AWS::SQS::Queue`.
     if let Some((service, kind)) = text
