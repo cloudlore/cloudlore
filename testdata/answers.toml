@@ -255,6 +255,15 @@ lines = [
   "- sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes (policy in iam/policy/worker-access): sqs/queue/jobs",
 ]
 
+# scripts/seed.sh lets worker read from the queue, and scripts/seed/c.sh lets sorter read from the stream.
+[[command]]
+run = ["used-by", "function/worker"]
+lines = ["Besides, what arrives in sqs/queue/jobs starts it."]
+
+[[command]]
+run = ["used-by", "function/sorter"]
+lines = ["Besides, what arrives in kinesis/stream/clicks starts it."]
+
 [[command]]
 run = ["used-by", "s3/bucket/website-cloudlore"]
 lines = [
@@ -268,7 +277,8 @@ lines = [
 ]
 
 # Nothing in the seed scripts gives these to anything else. Some run by themselves. Both networks have
-# a default group. The table and the service of scripts/seed/c.sh are only watched and scaled.
+# a default group. The table of scripts/seed/c.sh is only watched and scaled. Nothing runs or scales cron.
+# The parts of the EKS cluster are not listed, for they cannot exist without it.
 # What a stack made, such as /tools/stack, is not used by the stack. Nothing is in the network that
 # every account starts with. Its route table, gateway and lists are its own parts, and no use.
 [[command]]
@@ -284,11 +294,7 @@ lines = [
   "- ec2/volume: unused-disk",
   "- ec2/vpc: vpc-*",
   "- ecr/pull-through-cache-rule: hub",
-  "- ecs/service: cron, uploads",
-  "- eks/addon: coredns",
-  "- eks/fargate-profile: jobs",
-  "- eks/node-group: workers",
-  "- eks/pod-identity: runner",
+  "- ecs/service: cron",
   "- elbv2/target-group: tools",
   "- logs/log-group: /tools/app, /tools/stack",
   "- rds/subnet-group: default",
@@ -318,6 +324,12 @@ lines = [
   "- s3/bucket: partner-cloudlore",
   "- secretsmanager/secret: tools/login",
 ]
+
+# scripts/seed/c.sh asks for no copies of this service, but sets up its scaling.
+[[command]]
+run = ["unused"]
+under = "These are running, or scaling can start them, so do not call them unused:"
+lines = ["- ecs/service: uploads"]
 
 # scripts/seed/a.sh makes both rules. One has a schedule, the other an event pattern, and both are on. The
 # other two are from scripts/seed/c.sh. The Firehose stream reads from a Kinesis stream by itself.
