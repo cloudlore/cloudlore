@@ -228,7 +228,7 @@ pub(super) fn about_part(access: Value, part: &Resource, takes_events: bool) -> 
 }
 
 /// Whom the settings in `access` let use a resource, apart from its own account. That one still needs
-/// a policy, and those are looked at elsewhere.
+/// a policy, and those are looked at elsewhere. Only `*` lets all of an account in without one.
 fn shared_with(access: &[(String, Value)], account: &str, is_role: bool) -> BTreeSet<String> {
     let mut who = BTreeSet::new();
     let entries = access.iter().filter_map(|(_, access)| access.as_array());
@@ -252,7 +252,9 @@ fn shared_with(access: &[(String, Value)], account: &str, is_role: bool) -> BTre
         let mut add = |name: &str, kind: &str| {
             // Every role for a service names it. What has the role has a link to it.
             let is_service = is_role && kind == "Service";
-            if name == "*" && !is_only_for(entry, account) {
+            if name == "*" && is_only_for(entry, account, &CALLER_KEYS) {
+                who.insert("anyone in this account".to_owned());
+            } else if name == "*" && !is_only_for(entry, account, &SOURCE_KEYS) {
                 let condition = entry.get("Condition").and_then(Value::as_object);
                 let has_condition = condition.is_some_and(|keys| !keys.is_empty());
                 let note = if has_condition {
@@ -285,15 +287,13 @@ fn shared_with(access: &[(String, Value)], account: &str, is_role: bool) -> BTre
     who
 }
 
-/// Whether a statement for everyone has a condition that only fits this account, as in the policy
-/// that every topic starts with.
-fn is_only_for(statement: &Value, account: &str) -> bool {
-    const KEYS: [&str; 4] = [
-        "aws:principalaccount",
-        "aws:sourceaccount",
-        "aws:sourceowner",
-        "kms:calleraccount",
-    ];
+/// The account of who asks.
+const CALLER_KEYS: [&str; 2] = ["aws:principalaccount", "kms:calleraccount"];
+/// The account of the resource that an AWS service asks for. Every topic starts with such a policy.
+const SOURCE_KEYS: [&str; 2] = ["aws:sourceaccount", "aws:sourceowner"];
+
+/// Whether a statement for everyone has a condition on one of `names` that only fits this account.
+fn is_only_for(statement: &Value, account: &str, names: &[&str]) -> bool {
     let Some(Value::Object(conditions)) = statement.get("Condition") else {
         return false;
     };
@@ -309,5 +309,5 @@ fn is_only_for(statement: &Value, account: &str) -> bool {
         })
         .filter_map(|(_, keys)| keys.as_object())
         .flatten()
-        .any(|(key, value)| KEYS.contains(&key.to_lowercase().as_str()) && is_ours(value))
+        .any(|(key, value)| names.contains(&key.to_lowercase().as_str()) && is_ours(value))
 }

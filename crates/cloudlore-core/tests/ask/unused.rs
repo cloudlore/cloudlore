@@ -77,7 +77,9 @@ fn shared_by_their_settings(ours: &str) -> Vec<RawResource> {
             "i-open",
             policy(json!([{"Effect": "Allow", "Principal": "*", "Condition": {}}])),
         ),
+        // Everyone in the account may use it, and needs no other policy.
         queue("i-own-key", policy(only("kms:CallerAccount", ours))),
+        queue("i-own-user", policy(only("aws:PrincipalAccount", ours))),
         queue(
             "j-deny",
             policy(json!([{"Effect": "Deny", "Principal": "*"}])),
@@ -127,7 +129,8 @@ fn what_its_own_settings_share_is_not_called_unused() {
             "- iam/role: l-partner, m-github",
             "- kms/key: granted",
             "- s3/bucket: listed",
-            "- sqs/queue: a-partner, b-role, c-everyone, d-service, e-one, i-open, i-other",
+            "- sqs/queue: a-partner, b-role, c-everyone, d-service, e-one, i-open, i-other, i-own-key, \
+             i-own-user",
         ]
     );
     assert_eq!(
@@ -135,7 +138,7 @@ fn what_its_own_settings_share_is_not_called_unused() {
         [
             "- iam/role: k-service",
             "- kms/key: own-grant",
-            "- sqs/queue: f-own, g-own, h-own, i-own-key, j-deny"
+            "- sqs/queue: f-own, g-own, h-own, j-deny"
         ]
     );
     let view = "SELECT name, maybe_used_by FROM unused WHERE type = 'queue' ORDER BY name";
@@ -154,6 +157,10 @@ fn what_its_own_settings_share_is_not_called_unused() {
     );
     assert!(
         view.contains("c-everyone | `anyone by its own settings`"),
+        "{view}"
+    );
+    assert!(
+        view.contains("i-own-user | `anyone in this account by its own settings`"),
         "{view}"
     );
     assert!(view.contains("\nf-own | null"), "{view}");
