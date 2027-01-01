@@ -25,8 +25,8 @@ pub(super) struct Compare<'a> {
     pub(super) rows: Vec<Change>,
     /// Another version of cloudlore made the copy before. It can have hidden more or less of a value.
     pub(super) is_other_version: bool,
-    /// How many values with something hidden were left out because of that.
-    hidden: usize,
+    /// The values with something hidden that were left out because of that.
+    hidden: Vec<String>,
     /// Services with their region that only one of the copies has.
     not_read: BTreeSet<String>,
     not_read_before: BTreeSet<String>,
@@ -55,7 +55,7 @@ impl<'a> Compare<'a> {
             hider,
             rows: Vec::new(),
             is_other_version: false,
-            hidden: 0,
+            hidden: Vec::new(),
             not_read: BTreeSet::new(),
             not_read_before: BTreeSet::new(),
             now_in_use: Vec::new(),
@@ -300,7 +300,7 @@ impl Compare<'_> {
             live_count: 0,
             live_names: BTreeSet::new(),
             skips_hidden: self.is_other_version,
-            hidden_count: 0,
+            hidden: Vec::new(),
         };
         let may_be_two = [&self.before, &self.now]
             .iter()
@@ -354,7 +354,7 @@ impl Compare<'_> {
             }
         }
         self.live += fields.live_count;
-        self.hidden += fields.hidden_count;
+        self.leave_out(&fields.hidden, now);
         for name in fields.live_names {
             let label = self.label(now);
             self.live_in.entry(name).or_default().push(label);
@@ -373,6 +373,12 @@ impl Compare<'_> {
         let label = self.label(resource);
         let what = self.not_compared.entry(what.to_owned()).or_default();
         what.push(label);
+    }
+
+    fn leave_out(&mut self, hidden: &[String], resource: &SafeResource) {
+        let label = self.label(resource);
+        let hidden = hidden.iter().map(|field| format!("{field} of {label}"));
+        self.hidden.extend(hidden);
     }
 
     /// Names and IDs can come from a copy that hid less.
@@ -445,11 +451,12 @@ impl Compare<'_> {
                 first(&names.collect::<Vec<_>>(), "; ")
             ));
         }
-        if self.hidden > 0 {
+        if !self.hidden.is_empty() {
             notes.push(format!(
-                "Values with something hidden that look different, but maybe only because the other \
-                 version of cloudlore hid another part, left out: {}.",
-                self.hidden
+                "Values with something hidden that look different or are new or gone, but maybe only \
+                 because the other version of cloudlore hid another part, left out: {}. {}.",
+                self.hidden.len(),
+                first(&self.hidden, "; ")
             ));
         }
         if self.live > 0 {
