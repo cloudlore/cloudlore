@@ -1,6 +1,7 @@
 //! Where each resource goes in the copy, and the symlinks between them.
 
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
@@ -10,6 +11,7 @@ use super::error::{WriteError, at};
 use super::output::make_dirs;
 use super::{PlacedLink, PlacedResource};
 use crate::SafeResource;
+use crate::folder::{HAS_LINKS, link_line};
 use crate::markdown::visible_json;
 use crate::names::Names;
 
@@ -62,9 +64,7 @@ pub(super) fn make_resource_folder(
     root: &Path,
     placed: &PlacedResource<'_>,
 ) -> Result<(), WriteError> {
-    let folder = root.join(&placed.path);
-    make_dirs(&folder.join("links"))?;
-    make_dirs(&folder.join("used-by"))
+    make_dirs(&root.join(&placed.path))
 }
 
 pub(super) fn config_text(placed: &PlacedResource<'_>) -> String {
@@ -72,16 +72,28 @@ pub(super) fn config_text(placed: &PlacedResource<'_>) -> String {
     visible_json(&format!("{config:#}\n"))
 }
 
-pub(super) fn write_links(root: &Path, links: &[PlacedLink<'_>]) -> Result<(), WriteError> {
+/// Returns the lines about them for the list of what cloudlore wrote.
+pub(super) fn write_links(root: &Path, links: &[PlacedLink<'_>]) -> Result<String, WriteError> {
+    let mut lines = HAS_LINKS.to_owned();
     let mut folders: HashMap<String, Names> = HashMap::new();
     let mut add = |from: &PlacedResource<'_>, side: &str, kind: &str, to: &PlacedResource<'_>| {
         let folder = format!("{}/{side}", from.path);
         let name = format!("{kind}__{}__{}", to.resource.kind(), to.resource.name());
-        let name = folders.entry(folder.clone()).or_default().claim(&name);
+        let name = match folders.entry(folder.clone()) {
+            Entry::Occupied(names) => names.into_mut(),
+            // Most resources have links in one direction at most.
+            Entry::Vacant(names) => {
+                make_dirs(&root.join(&folder))?;
+                names.insert(Names::default())
+            }
+        }
+        .claim(&name);
         // From the folder that holds the link back up to the root, then down to the target.
         let up = "../".repeat(folder.split('/').count());
-        let link = root.join(&folder).join(name);
-        symlink(format!("{up}{}", to.path), &link).map_err(at(&link))
+        let (path, target) = (format!("{folder}/{name}"), format!("{up}{}", to.path));
+        lines += &link_line(&path, &target);
+        let link = root.join(path);
+        symlink(target, &link).map_err(at(&link))
     };
     let mut seen = std::collections::HashSet::new();
     for PlacedLink { from, to, link } in links {
@@ -92,5 +104,5 @@ pub(super) fn write_links(root: &Path, links: &[PlacedLink<'_>]) -> Result<(), W
             add(to, "used-by", &link.kind, from)?;
         }
     }
-    Ok(())
+    Ok(lines)
 }

@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::ask::Copy;
 use crate::hide::{SafeResource, SafeText};
+use crate::markdown::value;
 use crate::on_its_own::PARTS_OF_CLUSTER;
 use crate::snapshot::{PlacedLink, PlacedResource, is_refused};
 use crate::{CoverageRow, NOTHING_TO_ASK, Reach, Snapshot, Status};
@@ -243,6 +244,9 @@ pub(crate) const COMPARED: &str = "compared";
 /// The time of the copy that `changes` compares with, and what to know about it.
 pub(crate) const CHANGES_SINCE: &str = "changes_since";
 pub(crate) const CHANGES_NOTES: &str = "changes_notes";
+/// Names from AWS inside the notes and reasons of this copy are in code spans. An earlier version wrote
+/// them as they are.
+pub(crate) const MARKED: &str = "names_are_marked";
 
 /// Fills an empty file. `file` must already exist, so that its permissions are already private.
 pub(crate) fn write(
@@ -329,8 +333,8 @@ pub(crate) fn write(
         tx.execute("INSERT INTO meta VALUES (?1, ?2)", params![key, value])?;
     }
     tx.execute(
-        "INSERT INTO meta VALUES ('synced_at', ?1), ('complete', ?2)",
-        params![synced_at, snapshot.is_complete().to_string()],
+        "INSERT INTO meta VALUES ('synced_at', ?1), ('complete', ?2), (?3, 'true')",
+        params![synced_at, snapshot.is_complete().to_string(), MARKED],
     )?;
     tx.commit()?;
     // The same code that answers the command, so that both say the same.
@@ -420,9 +424,10 @@ pub(crate) fn shrunk(file: &Path, snapshot: &Snapshot) -> rusqlite::Result<Vec<S
             let place = if region.is_empty() {
                 String::new()
             } else {
-                format!(" in {region}")
+                format!(" in {}", value(&region))
             };
-            all.push(format!("{service}/{kind}{place} from {before} to {now}"));
+            let kind = value(&format!("{service}/{kind}"));
+            all.push(format!("{kind}{place} from {before} to {now}"));
         }
     }
     Ok(all)

@@ -20,14 +20,16 @@ pub(super) struct Calls {
 }
 
 impl Calls {
-    fn add(&mut self, key: [String; 3], parent: Option<String>, is_gap: bool) {
+    fn add(&mut self, key: [String; 3], parent: Option<String>, is_gap: bool, was_made: bool) {
         let [service, region, _] = &key;
         let regions = self.regions.entry(service.clone()).or_default();
         regions.insert(region.clone());
         if is_gap {
             self.gaps.entry(key.clone()).or_default().push(parent);
         }
-        self.made.insert(key);
+        if was_made {
+            self.made.insert(key);
+        }
     }
 
     pub(super) fn of_snapshot(snapshot: &Snapshot) -> Self {
@@ -35,7 +37,9 @@ impl Calls {
         for row in &snapshot.coverage {
             let key = [row.service.clone(), row.region.clone(), row.call.clone()];
             let parent = row.parent.as_ref().map(|parent| parent.as_str().to_owned());
-            calls.add(key, parent, row.status.is_gap());
+            // A plan that leaves a call out has a row for it all the same.
+            let was_made = row.status != Status::NotSupported;
+            calls.add(key, parent, row.status.is_gap(), was_made);
         }
         calls
     }
@@ -52,10 +56,11 @@ impl Calls {
             Status::Blocked,
         ];
         let gaps = gaps.map(|status| status.to_string());
+        let left_out = Status::NotSupported.to_string();
         while let Some(row) = rows.next()? {
             let status: String = row.get(4)?;
             let key = [row.get(0)?, row.get(1)?, row.get(2)?];
-            calls.add(key, row.get(3)?, gaps.contains(&status));
+            calls.add(key, row.get(3)?, gaps.contains(&status), status != left_out);
         }
         Ok(calls)
     }

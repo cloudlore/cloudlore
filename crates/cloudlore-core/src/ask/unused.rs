@@ -11,7 +11,7 @@ use super::last_use::{LONG_UNUSED_DAYS, LastUsed};
 use super::maybe_users::MaybeUsers;
 use super::text::{Groups, list, write_lines};
 use super::types::{as_type, is_only_type, service_in};
-use super::{AskError, Copy, MAX_NAMES, Resource, Watch, is_aws_own};
+use super::{AskError, Copy, MAX_NAMES, Resource, Watch, check_length, is_aws_own};
 use crate::database::{FROM_USED, not_used};
 use crate::markdown::{shown, value};
 use crate::on_its_own::{OUTSIDE, OnItsOwn, Source, names, needs_settings};
@@ -111,6 +111,7 @@ impl Copy {
         let _watch = Watch::answer()?;
         let mut out = String::new();
         let kind = kind.unwrap_or_default().trim();
+        check_length([kind].into_iter())?;
         // A whole service, or as in `find`, so `Volume` and `volumes` work too.
         let fits = |one: &str| {
             kind.is_empty() || service_in(one) == as_type(kind) || is_only_type(kind, one)

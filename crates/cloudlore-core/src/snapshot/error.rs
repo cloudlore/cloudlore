@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 
+use crate::ask::shown_error;
+
 /// Why a folder cannot hold a copy, or why writing one stopped.
 #[derive(Debug, Error)]
 pub enum WriteError {
@@ -17,7 +19,7 @@ pub enum WriteError {
         source: io::Error,
     },
     /// SQLite refused, for example because two resources have the same ID.
-    #[error("cannot write the database: {0}")]
+    #[error("cannot write the database: {}", shown_error(.0))]
     Database(#[from] rusqlite::Error),
     /// cloudlore did not make this folder or lock file, so it stays as it is.
     #[error(
@@ -63,8 +65,9 @@ pub enum WriteError {
     /// The database of the copy before is locked or cannot be opened right now.
     #[error(
         "some calls did not work, and the earlier copy in {path} cannot be read right now, so \
-         nobody can tell which one is better. It was kept: {source}. If this does not go away, delete \
+         nobody can tell which one is better. It was kept: {}. If this does not go away, delete \
          that folder first. Then the next sync makes a new copy.",
+        shown_error(source),
         path = path.display()
     )]
     EarlierCopy {

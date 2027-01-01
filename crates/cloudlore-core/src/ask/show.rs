@@ -160,6 +160,10 @@ impl Copy {
 
     fn cut_note(&self, text: &mut String, resource: &Resource) {
         let file = self.folder.join(&resource.path).join("config.json");
-        let _ = writeln!(text, "CUT HERE, the rest is in {}", file.display());
+        let _ = writeln!(
+            text,
+            "CUT HERE, the rest is in {}",
+            value(&file.to_string_lossy())
+        );
     }
 }

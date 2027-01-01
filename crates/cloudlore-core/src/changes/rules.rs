@@ -9,6 +9,8 @@ use crate::SafeResource;
 pub struct FieldRules {
     /// By service, in lower case. They change without anybody changing a setting.
     pub live: HashMap<String, HashSet<String>>,
+    /// The same, but only for resources with such a name.
+    pub live_if_named: Vec<LiveIfNamed>,
     /// Lists where the order means something, in lower case. Elsewhere AWS can return any order.
     pub ordered: HashSet<String>,
     /// Service and type, where the ARN ends in a version and not every version is read.
@@ -19,6 +21,17 @@ pub struct FieldRules {
     pub once: HashSet<String>,
     /// By service and type.
     pub kinds: HashMap<String, KindRules>,
+}
+
+/// Fields that change by themselves if AWS made the resource, which only its name tells.
+#[derive(Clone, Debug, Default)]
+pub struct LiveIfNamed {
+    /// Of the resource.
+    pub service: String,
+    /// How the name starts.
+    pub start: String,
+    /// In lower case.
+    pub fields: HashSet<String>,
 }
 
 /// Which calls say what about one type of resource. All names are as in COVERAGE.md.
@@ -39,6 +52,15 @@ pub struct KindRules {
 impl FieldRules {
     pub(super) fn kind(&self, resource: &SafeResource) -> Option<&KindRules> {
         self.kinds.get(&kind_of(resource))
+    }
+
+    /// The fields of this one that change without anybody changing a setting, in lower case.
+    pub(super) fn live_in(&self, resource: &SafeResource) -> Vec<&HashSet<String>> {
+        let by_name = self.live_if_named.iter().filter(|rule| {
+            rule.service == resource.service() && resource.name().starts_with(rule.start.as_str())
+        });
+        let always = self.live.get(resource.service()).into_iter();
+        always.chain(by_name.map(|rule| &rule.fields)).collect()
     }
 
     /// Every call that must work to find this type, also those that find its parents.

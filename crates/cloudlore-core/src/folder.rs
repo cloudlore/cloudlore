@@ -14,8 +14,13 @@ use crate::markdown;
 use crate::names::hash;
 use crate::snapshot::{DATABASE, MARKER};
 
-/// A hash of every text that cloudlore wrote, in lines of `<hash> <path>`.
+/// A hash of every text that cloudlore wrote, in lines of `<hash> <path>`, and of every link, see
+/// [`link_line`].
 pub(crate) const HASHES: &str = ".cloudlore-files";
+/// Instead of a path. There can be far more links than texts, so their paths are only in the hash.
+const LINK: &str = "->";
+/// Says that the list has the links. An earlier version left them out.
+pub(crate) const HAS_LINKS: &str = "0000000000000000 ->\n";
 /// What the marker says while the folder is being filled, and when it is whole.
 pub(crate) const UNFINISHED: &str = "Made by cloudlore. Not finished.\n";
 pub(crate) const FINISHED: &str = "Made by cloudlore. A sync replaces this folder, and stops if it \
@@ -33,6 +38,15 @@ const NOISE: &str = ".DS_Store";
 const ATTRIBUTES: [u8; 4] = [0, 5, 0x16, 7];
 /// How many names an error has.
 const MAX_NAMED: usize = 5;
+
+/// The line in [`HASHES`] about a link at `path` that leads to `target`.
+pub(crate) fn link_line(path: &str, target: &str) -> String {
+    format!("{:016x} {LINK}\n", hash_of_link(path, target))
+}
+
+fn hash_of_link(path: &str, target: &str) -> u64 {
+    hash(format!("{path}\n{target}").as_bytes())
+}
 
 #[derive(Default)]
 pub(crate) struct Contents {
@@ -63,9 +77,16 @@ enum Texts {
     Unfinished,
     /// By path. Without its hash, a text can be anyone's. The list is only asked about files at a
     /// place where cloudlore writes, so whatever it says, it cannot make others ours.
-    Hashes(HashMap<String, u64>),
+    Hashes(Hashes),
     /// An earlier version wrote no hashes. This is when the copy was whole.
     Since(SystemTime),
+}
+
+#[derive(Default)]
+struct Hashes {
+    texts: HashMap<String, u64>,
+    /// Nothing if an earlier version wrote the list.
+    links: Option<HashSet<u64>>,
 }
 
 /// How closely to look.
@@ -362,13 +383,25 @@ impl Record {
                 // From the folder of the link up to the root, then down to a resource.
                 let target = fs::read_link(entry.path()).ok();
                 let target = target.as_deref().and_then(Path::to_str);
+                let is_listed = target.is_some_and(|to| self.may_be_our_link(path, to));
                 let target = target.and_then(|to| to.strip_prefix(&"../".repeat(parts.len() - 1)));
-                target.is_some_and(|to| {
-                    let is_deep = to.starts_with("aws/") && to.split('/').count() == 6;
-                    is_deep && !to.contains("/../") && self.knows(to)
-                })
+                is_listed
+                    && target.is_some_and(|to| {
+                        let is_deep = to.starts_with("aws/") && to.split('/').count() == 6;
+                        is_deep && !to.contains("/../") && self.knows(to)
+                    })
             }
             _ => false,
+        }
+    }
+
+    /// False for a link that someone else made, as far as the copy can tell.
+    fn may_be_our_link(&self, path: &str, target: &str) -> bool {
+        match &self.texts {
+            Texts::Hashes(Hashes {
+                links: Some(links), ..
+            }) => links.contains(&hash_of_link(path, target)),
+            _ => true,
         }
     }
 
@@ -396,7 +429,7 @@ impl Record {
                 read()?.is_none_or(|text| text != IGNORES.as_bytes())
             }
             Texts::Hashes(all) => {
-                let Some(ours) = all.get(path) else {
+                let Some(ours) = all.texts.get(path) else {
                     return Ok(true);
                 };
                 read()?.is_none_or(|text| hash(&text) != *ours)
@@ -406,7 +439,7 @@ impl Record {
 }
 
 /// A line that cannot be read counts as missing.
-fn hashes_in(list: &[u8]) -> HashMap<String, u64> {
+fn hashes_in(list: &[u8]) -> Hashes {
     let list = String::from_utf8_lossy(list);
     let line = |line: &str| {
         let (hash, path) = line.split_once(' ')?;
@@ -415,7 +448,15 @@ fn hashes_in(list: &[u8]) -> HashMap<String, u64> {
             .filter(|_| hash.len() == 16)?;
         Some((path.to_owned(), hash))
     };
-    list.lines().filter_map(line).collect()
+    let mut all = Hashes::default();
+    for (path, hash) in list.lines().filter_map(line) {
+        if path == LINK {
+            all.links.get_or_insert_default().insert(hash);
+        } else {
+            all.texts.insert(path, hash);
+        }
+    }
+    all
 }
 
 /// The folder of every resource in a copy, and the folders that hold them.

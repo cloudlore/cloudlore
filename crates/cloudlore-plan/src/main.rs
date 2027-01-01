@@ -9,6 +9,8 @@ mod names;
 mod policy;
 mod report;
 
+use std::fmt::Display;
+use std::io::{self, Write as _};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -46,10 +48,7 @@ enum Command {
 #[derive(Debug, thiserror::Error)]
 enum Error {
     #[error("cannot read {path}: {source}")]
-    Read {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    Read { path: PathBuf, source: io::Error },
     #[error("cannot parse the model {path}: {source}")]
     Json {
         path: PathBuf,
@@ -71,9 +70,14 @@ fn main() -> ExitCode {
         Command::Check { models, rules } => run_check(&models, &rules),
     };
     result.unwrap_or_else(|error| {
-        eprintln!("error: {error}");
+        let _ = writeln!(io::stderr(), "error: {error}");
         ExitCode::FAILURE
     })
+}
+
+/// Unlike `println!`, this does not stop the program if nobody reads the output any more.
+fn say(line: impl Display) {
+    let _ = writeln!(io::stdout(), "{line}");
 }
 
 fn run_report(models: &std::path::Path, only: Option<&str>) -> Result<ExitCode, Error> {
@@ -82,36 +86,36 @@ fn run_report(models: &std::path::Path, only: Option<&str>) -> Result<ExitCode, 
     for model in model::load_all(models, only)? {
         plans.push(chain::plan(&model, &policy)?);
     }
-    print!("{}", report::render(&plans));
+    say(report::render(&plans).trim_end());
     Ok(ExitCode::SUCCESS)
 }
 
 fn run_check(models: &std::path::Path, rules: &std::path::Path) -> Result<ExitCode, Error> {
     let outcome = check::run(models, rules)?;
     for warning in &outcome.warnings {
-        println!("warning: {warning}");
+        say(format!("warning: {warning}"));
     }
     if !outcome.skipped.is_empty() {
-        println!(
+        say(format!(
             "Not checked, because there is no model: {}",
             outcome.skipped.join(", ")
-        );
+        ));
     }
     for problem in &outcome.problems {
-        println!("{problem}");
+        say(problem);
     }
     if outcome.problems.is_empty() {
-        println!(
+        say(format!(
             "Rule files match the models: {}. {} warnings",
             outcome.checked.join(", "),
             outcome.warnings.len()
-        );
+        ));
         return Ok(ExitCode::SUCCESS);
     }
-    println!(
+    say(format!(
         "{} problems and {} warnings found",
         outcome.problems.len(),
         outcome.warnings.len()
-    );
+    ));
     Ok(ExitCode::FAILURE)
 }

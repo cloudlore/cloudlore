@@ -5,6 +5,8 @@
 ordered = [
     "Command", "EntryPoint", "TerminationPolicies", "Layers", "CacheBehavior", "OriginGroupMember",
     "placementStrategy", "Overrides",
+    # The steps of a Firehose stream.
+    "Processors",
 ]
 
 # The ARN ends in a version, and only the newest one and those in use are read. So a new version is
@@ -13,6 +15,12 @@ versions = ["ecs/task-definition"]
 
 # Policies of AWS itself are only read while a user, group or role has them. The start of the ARN.
 only_in_use = ["arn:aws:iam::aws:policy/"]
+
+# The same as `live` below, but only for resources whose name starts like this. Auto scaling makes these
+# alarms by itself, and moves their thresholds together with the capacity of a DynamoDB table.
+live_if_named = [
+    { service = "cloudwatch", start = "TargetTracking-", fields = ["Threshold"] },
+]
 
 # These change without anybody changing a setting. `cloudlore diff` counts them and names the fields,
 # but does not show the values.

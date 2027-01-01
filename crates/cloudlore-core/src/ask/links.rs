@@ -161,12 +161,13 @@ impl Copy {
                         format!("{to} (not in this copy)")
                     }
                 };
+                let shown_kind = value(&kind);
                 let mut what = match (direction, is_first) {
-                    (_, true) => kind.clone(),
+                    (_, true) => shown_kind,
                     (Direction::UsedBy, false) if !is_own_use => {
-                        format!("{kind} {}", at.label())
+                        format!("{shown_kind} {}", at.label())
                     }
-                    (_, false) => format!("{} {kind}", at.label()),
+                    (_, false) => format!("{} {shown_kind}", at.label()),
                 };
                 if !detail.is_empty() {
                     let _ = write!(what, " ({})", value(&cut(&detail, MAX_DETAIL)));

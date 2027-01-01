@@ -5,12 +5,13 @@ use std::error::Error;
 use std::io::{self, IsTerminal};
 use std::path::Path;
 
-use cloudlore_aws::{Regions, START_REGION, Sync};
+use cloudlore_aws::{Regions, START_REGION, Sync, check_region_name};
 use cloudlore_core::Copy;
 use dialoguer::MultiSelect;
 use dialoguer::console::Term;
 
 use crate::progress::with_note;
+use crate::say::say;
 
 /// More than this are only counted.
 const MAX_NAMED: usize = 5;
@@ -56,9 +57,17 @@ pub fn ask<T>(question: impl FnOnce() -> dialoguer::Result<T>) -> dialoguer::Res
 /// account, or if nobody chose or found them.
 pub fn of_copy(out: &Path, account: &str) -> BTreeSet<String> {
     // A copy that nobody can read must not block a sync.
-    Copy::open(out)
-        .and_then(|copy| copy.regions_of(account))
-        .unwrap_or_default()
+    let found = Copy::open(out).and_then(|copy| copy.regions_of(account));
+    let mut regions = found.unwrap_or_default();
+    // Somebody else can have made the copy.
+    regions.retain(|name| check_region_name(name).is_ok());
+    regions
+}
+
+/// Whether a sync of the account of this copy reads the same regions without looking for them.
+pub fn are_known(out: &Path) -> bool {
+    let account = Copy::open(out).and_then(|copy| copy.account());
+    account.is_ok_and(|account| account.is_some_and(|account| !of_copy(out, &account).is_empty()))
 }
 
 /// Looks for the regions in use, and lets the user choose if there are several. `own` is the region
@@ -69,7 +78,7 @@ pub async fn find(
     before: &BTreeSet<String>,
 ) -> Result<Found, Box<dyn Error>> {
     let setup = || Found::OnlySetup(own.unwrap_or(START_REGION).to_owned());
-    println!("Looking for the regions in use ...");
+    say("Looking for the regions in use ...");
     let note = "Still waiting for the answers of some regions.";
     let found = match with_note(note, Box::pin(sync.look())).await {
         Ok(Some(found)) => found,
@@ -77,7 +86,9 @@ pub async fn find(
         Ok(None) if before.is_empty() => return Ok(setup()),
         Ok(None) => return Ok(Found::These(before.clone())),
         Err(error) if !before.is_empty() => {
-            println!("That did not work ({error}), so the regions are those of the last copy.");
+            say(format!(
+                "That did not work ({error}), so the regions are those of the last copy."
+            ));
             return Ok(Found::These(before.clone()));
         }
         Err(error) => {
@@ -88,9 +99,9 @@ pub async fn find(
                 )
                 .into());
             };
-            println!(
+            say(format!(
                 "That did not work ({error}), so only {own} is read. --region can name others."
-            );
+            ));
             return Ok(setup());
         }
     };
@@ -98,14 +109,14 @@ pub async fn find(
     let (before, off): (BTreeSet<String>, BTreeSet<String>) =
         before.iter().cloned().partition(|name| is_on(&found, name));
     if !off.is_empty() {
-        println!(
+        say(format!(
             "In the last copy, but switched off now, so left out: {}.",
             named(&off)
-        );
+        ));
     }
     let offers = offers(&found, &before);
     if let Some(note) = left_out(&found, &offers) {
-        println!("{note}");
+        say(note);
     }
     if !found.no_answer.is_empty() && !is_someone_there() {
         return Ok(partly(offers, found.no_answer, own));
@@ -114,13 +125,13 @@ pub async fn find(
         [] => {
             let setup = setup();
             if let Found::OnlySetup(region) = &setup {
-                println!("So only {region} is read.");
+                say(format!("So only {region} is read."));
             }
             Ok(setup)
         }
         [only] if !only.is_unclear => {
             if only.is_used {
-                println!("Found something only in {}.", only.name);
+                say(format!("Found something only in {}.", only.name));
             }
             Ok(Found::These(BTreeSet::from([only.name.clone()])))
         }
@@ -129,12 +140,12 @@ pub async fn find(
         _ => {
             let unclear = offers.iter().filter(|offer| offer.is_unclear);
             let unclear: BTreeSet<String> = unclear.map(|offer| offer.name.clone()).collect();
-            println!(
+            say(format!(
                 "{} regions are in use or may be. --region can name fewer.",
                 offers.len()
-            );
+            ));
             if !unclear.is_empty() {
-                println!("Not every call worked in {}.", named(&unclear));
+                say(format!("Not every call worked in {}.", named(&unclear)));
             }
             Ok(Found::These(offers.into_iter().map(|o| o.name).collect()))
         }
@@ -154,11 +165,11 @@ fn partly(offers: Vec<Offer>, mut no_answer: BTreeSet<String>, own: Option<&str>
     }
     if !no_answer.is_empty() {
         let names: Vec<&str> = regions.iter().map(String::as_str).collect();
-        println!(
+        say(format!(
             "No answer from {}, so nothing there is read. --region {} saves the wait for them.",
             named(&no_answer),
             names.join(",")
-        );
+        ));
     }
     Found::Partly { regions, no_answer }
 }

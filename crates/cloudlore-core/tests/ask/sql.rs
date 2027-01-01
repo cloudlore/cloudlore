@@ -84,6 +84,68 @@ fn sql_refuses_huge_values() {
     assert!(sql(&copy, many).is_err());
 }
 
+/// SQLite would else put a large sort into a file, and nothing limits that one.
+#[test]
+fn a_large_sort_does_not_go_to_the_disk() {
+    let copy = Copy::write("ask-sort", Vec::new(), Status::Ok);
+    let query = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
+        SELECT length(x) FROM (SELECT randomblob(1000000) AS x FROM n ORDER BY x) LIMIT 1";
+    let error = sql(&copy, query).unwrap_err();
+    assert!(error.contains("memory"), "{error}");
+}
+
+/// A tag that nobody could read looks like one that is not set.
+#[test]
+fn sql_about_tags_says_if_they_were_not_read() {
+    let types = json!({
+        "sqs/queue": ["GetQueueAttributes", "ListQueueTags"],
+        "sns/topic": ["GetTopicAttributes"],
+    });
+    let types = types.to_string();
+    let all = vec![resource("sqs", "queue", "q"), resource("sns", "topic", "t")];
+    let copy = Copy::write_with("ask-sql-tags", all, Status::Ok, &[("types_read", &types)]);
+    let insert = "INSERT INTO coverage VALUES (?1, 'us-east-1', ?2, NULL, 'denied', 'x', 1)";
+    for call in [
+        ["sqs", "GetQueueAttributes"],
+        ["sqs", "ListQueueTags"],
+        ["sns", "GetTopicAttributes"],
+    ] {
+        copy.db().execute(insert, call).unwrap();
+    }
+    let title = "\nNOT READ, so null can also mean unknown: ";
+    for (query, expected) in [
+        // Only the answer about the topic can have its tags.
+        (
+            "SELECT name FROM resources WHERE json_extract(tags, '$.owner') IS NULL",
+            "sns:GetTopicAttributes denied, sqs:ListQueueTags denied",
+        ),
+        (
+            "SELECT tags FROM resources WHERE type = 'queue'",
+            "sqs:ListQueueTags denied",
+        ),
+        (
+            "SELECT tags, config FROM resources WHERE type = 'queue'",
+            "sqs:GetQueueAttributes denied, sqs:ListQueueTags denied",
+        ),
+    ] {
+        let text = sql(&copy, query).unwrap();
+        assert!(
+            text.contains(&format!("{title}{expected}\n")),
+            "{query}: {text}"
+        );
+    }
+    let text = sql(&copy, "SELECT name FROM resources").unwrap();
+    assert!(!text.contains(title), "{text}");
+    // The call that has the tags of many types at once.
+    copy.db().execute("DELETE FROM coverage", []).unwrap();
+    copy.db().execute(insert, ["tag", "GetResources"]).unwrap();
+    for (kind, is_said) in [("topic", true), ("queue", false)] {
+        let query = format!("SELECT tags FROM resources WHERE type = '{kind}'");
+        let text = sql(&copy, &query).unwrap();
+        assert_eq!(text.contains(title), is_said, "{kind}: {text}");
+    }
+}
+
 #[test]
 fn a_wrong_name_in_quotes_is_an_error_and_not_a_text() {
     let copy = Copy::write(

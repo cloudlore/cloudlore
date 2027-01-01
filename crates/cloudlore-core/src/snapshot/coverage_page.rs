@@ -40,7 +40,7 @@ impl Snapshot {
         let left_out = self.left_out_note();
         for note in [Some(left_out.trim()), compared].into_iter().flatten() {
             if !note.is_empty() {
-                let _ = writeln!(text, "\n{note}");
+                let _ = writeln!(text, "\n{}", markdown::sentence(note));
             }
         }
         text

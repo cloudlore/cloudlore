@@ -15,17 +15,24 @@ use super::texts::{MAX_VALUE, SHOWN, alone, both, plain};
 use crate::markdown::{cut, value};
 
 /// How services call the tags in the item that lists a resource.
-const TAG_FIELDS: [&str; 3] = ["tags", "tagset", "taglist"];
+const TAG_FIELDS: [&str; 5] = [
+    "tags",
+    "tagset",
+    "taglist",
+    "userpooltags",
+    "identitypooltags",
+];
 
 /// The path, and the value before and after.
 type Field = (String, Option<String>, Option<String>);
 
 /// Finds the fields of one resource that are different.
 pub(super) struct Fields<'a> {
-    pub(super) live: Option<&'a HashSet<String>>,
+    pub(super) live: Vec<&'a HashSet<String>>,
     pub(super) ordered: &'a HashSet<String>,
-    /// The tags inside the settings would only say the same again.
-    pub(super) skips_tags: bool,
+    /// The tags before and after, if they were compared already. Those inside the settings would only
+    /// say the same again.
+    pub(super) tags: Option<(&'a Value, &'a Value)>,
     pub(super) found: Vec<Field>,
     pub(super) live_count: usize,
     pub(super) live_names: BTreeSet<String>,
@@ -45,8 +52,8 @@ impl Fields<'_> {
     }
 
     fn is_live(&self, name: &str) -> bool {
-        self.live
-            .is_some_and(|live| live.contains(&name.to_lowercase()))
+        let name = name.to_lowercase();
+        self.live.iter().any(|live| live.contains(&name))
     }
 
     pub(super) fn walk(&mut self, path: &str, before: &Value, after: &Value) {
@@ -69,7 +76,12 @@ impl Fields<'_> {
                     }
                     let is_top = !path.contains('.');
                     let path = format!("{path}.{name}");
-                    if self.skips_tags && is_top && TAG_FIELDS.contains(&lower.as_str()) {
+                    // Deeper down, they can be those of something else.
+                    let is_same = || self.tags.is_some() && self.tags == old.zip(new);
+                    if self.tags.is_some()
+                        && TAG_FIELDS.contains(&lower.as_str())
+                        && (is_top || is_same())
+                    {
                         self.rest_of_tags(&path, old, new);
                         continue;
                     }
@@ -111,7 +123,9 @@ impl Fields<'_> {
             }
             Value::Array(items) if is_new => self.lists(path, &[], items),
             Value::Array(items) => self.lists(path, items, &[]),
-            Value::Object(fields) if self.skips_tags && !path.contains('.') && has_tags(fields) => {
+            Value::Object(fields)
+                if self.tags.is_some() && !path.contains('.') && has_tags(fields) =>
+            {
                 let mut fields = fields.clone();
                 fields.retain(|name, _| !is_one_of(name, TAG_FIELDS));
                 if !fields.is_empty() {

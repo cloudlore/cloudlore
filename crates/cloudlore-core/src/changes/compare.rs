@@ -8,6 +8,7 @@ use super::calls::{Calls, place_of};
 use super::fields::Fields;
 use super::rules::{FieldRules, kind_of};
 use super::{BULK_TAGS, Change, TAGS, What, with_tags};
+use crate::markdown::value;
 use crate::{Hider, RawResource, SafeResource};
 
 /// How many names a note has.
@@ -33,8 +34,8 @@ pub(super) struct Compare<'a> {
     retired: Vec<String>,
     /// Their type has another name in this version.
     renamed: Vec<String>,
-    /// Answers that only one of the copies has, because the call did not work in the other. By call,
-    /// the resources.
+    /// Answers that only one of the copies has, because the call did not work in the other, or was not
+    /// made. By call, the resources.
     not_compared: BTreeMap<String, Vec<String>>,
     /// How many values that change by themselves did, and by field, the resources that have them.
     live: usize,
@@ -92,9 +93,22 @@ impl Compare<'_> {
                 *known = resource;
             }
         }
+        let unread = |all: &[&SafeResource]| -> HashSet<String> {
+            let families = all.iter().filter(|r| self.is_family(r));
+            families.map(|r| r.id().to_owned()).collect()
+        };
+        let (unread_before, unread_now) = (unread(&old), unread(&new));
         let mut paired: HashSet<&str> = pairs.values().map(|resource| resource.id()).collect();
         for resource in new {
-            let earlier = newest.get(without_version(resource.id()));
+            let family = without_version(resource.id());
+            let earlier = newest.get(family);
+            // The newest one is not known in one of the copies, so there is nothing to compare.
+            if unread_before.contains(family)
+                || earlier.is_some() && unread_now.contains(resource.id())
+            {
+                self.skip_version(resource);
+                continue;
+            }
             let is_versioned = self.is_versioned(resource) && earlier.is_some();
             let newer =
                 earlier.filter(|r| is_versioned && version(resource.id()) > version(r.id()));
@@ -112,13 +126,18 @@ impl Compare<'_> {
             }
         }
         for resource in old.into_iter().filter(|r| !paired.contains(r.id())) {
+            let family = without_version(resource.id());
+            let is_newest = newest.get(family).is_some_and(|r| r.id() == resource.id());
+            if unread_before.contains(resource.id()) && families.contains(family)
+                || unread_now.contains(family) && is_newest
+            {
+                continue;
+            }
             if self.now.places(resource).is_empty() {
                 self.not_read.insert(place(resource));
             } else if self.now.may_hide(resource, self.rules, &index_now) {
                 self.push(What::MaybeGone, resource);
-            } else if self.is_versioned(resource)
-                && !families.contains(without_version(resource.id()))
-            {
+            } else if self.is_versioned(resource) && !families.contains(family) {
                 // The newest one is always read, so there is none.
                 self.retired.push(self.label(resource));
                 self.push(What::Gone, resource);
@@ -144,21 +163,41 @@ impl Compare<'_> {
         self.rules.versions.contains(&kind_of(resource))
     }
 
+    /// Whether this is only the name of all versions, because the call that says which one is the newest
+    /// did not work.
+    fn is_family(&self, resource: &SafeResource) -> bool {
+        self.is_versioned(resource) && without_version(resource.id()) == resource.id()
+    }
+
+    /// What is known about the newest version, if only one of the copies has it.
+    fn skip_version(&mut self, resource: &SafeResource) {
+        let calls = self.rules.kind(resource).into_iter();
+        let calls: Vec<&String> = calls.flat_map(|kind| &kind.arn_calls).collect();
+        if calls.is_empty() {
+            self.skip("version", resource);
+        }
+        for call in calls {
+            self.skip(call, resource);
+        }
+    }
+
     fn is_only_read_in_use(&self, resource: &SafeResource) -> bool {
         let mut starts = self.rules.only_in_use.iter();
         starts.any(|start| resource.id().starts_with(start.as_str()))
     }
 
+    /// For the notes. The name can be any text, so it must not pass for a part of the note.
     fn label(&self, resource: &SafeResource) -> String {
         // The name of a version does not always say which one it is.
-        let version = if self.is_versioned(resource) {
+        let version = if self.is_versioned(resource) && !self.is_family(resource) {
             format!(":{}", version(resource.id()))
         } else {
             String::new()
         };
         let name = self.hidden(resource.name());
         let name = name.strip_suffix(&version).unwrap_or(&name);
-        format!("{}/{name}{version}", kind_of(resource))
+        let kind = value(&kind_of(resource));
+        format!("{kind}/{}", value(&format!("{name}{version}")))
     }
 
     /// Resources that are the same in both copies, although their ARN was only a guess in one of
@@ -247,11 +286,10 @@ impl Compare<'_> {
             summary: Vec::new(),
         }]);
         let shown = again.first().unwrap_or(now);
-        let live = self.rules.live.get(now.service());
         let mut fields = Fields {
-            live,
+            live: self.rules.live_in(now),
             ordered: &self.rules.ordered,
-            skips_tags: false,
+            tags: None,
             found: Vec::new(),
             live_count: 0,
             live_names: BTreeSet::new(),
@@ -296,7 +334,7 @@ impl Compare<'_> {
         if before.tags() != shown.tags() {
             if tags_worked(&self.before, before) && tags_worked(&self.now, now) {
                 fields.walk(TAGS, before.tags(), shown.tags());
-                fields.skips_tags = true;
+                fields.tags = Some((before.tags(), shown.tags()));
             } else {
                 self.skip(TAGS, now);
             }
@@ -394,17 +432,19 @@ impl Compare<'_> {
         if !self.not_compared.is_empty() {
             let all = self.not_compared.iter();
             // Nobody can look these up later, because the copy before is gone.
-            let names = all.map(|(what, names)| format!("{what} of {}", first(names, ", ")));
+            let names =
+                all.map(|(what, names)| format!("{} of {}", value(what), first(names, ", ")));
             notes.push(format!(
-                "Settings not compared, because a call did not work in one of the copies: {}. {}.",
+                "Settings not compared, because a call did not work, or was not made, in one of \
+                 the copies: {}. {}.",
                 self.not_compared.values().map(Vec::len).sum::<usize>(),
                 first(&names.collect::<Vec<_>>(), "; ")
             ));
         }
         if self.live > 0 {
             let fields = self.live_in.iter().map(|(field, names)| match &names[..] {
-                [name] => format!("{field} of {name}"),
-                names => format!("{field} of {} resources", names.len()),
+                [name] => format!("{} of {name}", value(field)),
+                names => format!("{} of {} resources", value(field), names.len()),
             });
             notes.push(format!(
                 "Counters and times that change by themselves, left out: {}. {}.",
@@ -418,13 +458,13 @@ impl Compare<'_> {
 
 /// Texts such as `sqs in eu-west-1`, with all services of one region together.
 fn by_region(places: &BTreeSet<String>) -> String {
-    let mut regions: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut regions: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for place in places {
         let (service, region) = place.split_once(" in ").unwrap_or((place, ""));
-        regions.entry(region).or_default().push(service);
+        regions.entry(region).or_default().push(value(service));
     }
     let all = regions.into_iter();
-    let all = all.map(|(region, services)| format!("{} in {region}", services.join(", ")));
+    let all = all.map(|(region, services)| format!("{} in {}", services.join(", "), value(region)));
     all.collect::<Vec<_>>().join("; ")
 }
 
@@ -438,8 +478,12 @@ fn first(names: &[String], between: &str) -> String {
     shown.join(between) + &more
 }
 
+/// The same as `arn` if it does not end in a version.
 fn without_version(arn: &str) -> &str {
-    arn.rsplit_once(':').map_or(arn, |(start, _)| start)
+    let is_version = |end: &str| end.parse::<u64>().is_ok();
+    arn.rsplit_once(':')
+        .filter(|(_, end)| is_version(end))
+        .map_or(arn, |(start, _)| start)
 }
 
 fn version(arn: &str) -> u64 {

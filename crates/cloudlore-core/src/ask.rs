@@ -25,6 +25,7 @@ mod unused;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
@@ -36,8 +37,9 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, Row};
 use thiserror::Error;
 
 use crate::coverage::{FOUND_BY, Gap, Gaps, TYPES_READ, USE_NOT_READ, Unseen};
-use crate::markdown::{cut, sentence, value};
-use crate::snapshot::{DATABASE, MARKER};
+use crate::database::MARKED;
+use crate::markdown::{code_span, cut, sentence, value};
+use crate::snapshot::{DATABASE, MARKER, moved_away};
 
 use by_name::{address, own_ids, short_name};
 pub(crate) use text::list;
@@ -54,6 +56,11 @@ const MAX_VALUE: usize = 80;
 const MAX_WHO: usize = 5;
 /// With so few services in a copy, the reader has to know which.
 pub(crate) const MAX_FEW: usize = 10;
+/// The longest name that anyone can ask for. An ARN has up to 2,048.
+const MAX_ASKED: usize = 2_048;
+/// How long `open` waits for a sync that is just replacing the copy, and how often.
+const MOVING: Duration = Duration::from_millis(20);
+const MAX_TRIES: usize = 10;
 /// For a query of the user.
 const MAX_TIME: Duration = Duration::from_secs(20);
 /// For every other answer. They need far less, unless somebody made a copy to keep them busy.
@@ -77,9 +84,26 @@ pub enum AskError {
         path = .0.display()
     )]
     NotACopy(PathBuf),
+    /// A sync was killed right between moving the old copy away and the new one into place.
+    #[error(
+        "a sync that was stopped left the copy of {path} in {old}. The next `cloudlore sync` puts it \
+         back first. Until then, ask that one with --from.",
+        path = path.display(),
+        old = old.display()
+    )]
+    MovedAway {
+        /// Where the copy should be.
+        path: PathBuf,
+        /// Where it is.
+        old: PathBuf,
+    },
     /// SQLite could not read the copy, for example because the file is damaged.
     // The message of SQLite can quote the query, or a text from AWS.
-    #[error("cannot read the copy: {}", shown_error(.0))]
+    #[error(
+        "cannot read the copy: {}. If that does not go away, it may be damaged, and `cloudlore sync` \
+         makes a new one.",
+        shown_error(.0)
+    )]
     Database(#[from] rusqlite::Error),
     /// SQLite refused or could not run the query of the user.
     #[error("cannot run this query: {}", shown_error(.0))]
@@ -89,14 +113,26 @@ pub enum AskError {
     TooSlow,
     /// The thread that ends a slow answer did not start, so there is no answer at all.
     #[error("cannot limit how long the answer may take: {0}")]
-    NoClock(std::io::Error),
+    NoClock(io::Error),
+    /// No name in AWS is that long, and looking for it would take minutes.
+    #[error("a name can have at most {MAX_ASKED} characters")]
+    LongName,
     /// The name to look for is empty.
     #[error("name a resource, such as queue/orders")]
     NoName,
 }
 
-fn shown_error(error: &rusqlite::Error) -> String {
-    sentence(&cut(&error.to_string(), 600))
+/// The message can quote a text from AWS, for example as a path that is not valid.
+pub(crate) fn shown_error(error: &rusqlite::Error) -> String {
+    code_span(&cut(&error.to_string(), 600))
+}
+
+/// Fails if one of them is too long to look for.
+fn check_length<'a>(mut names: impl Iterator<Item = &'a str>) -> Result<(), AskError> {
+    if names.any(|name| name.chars().nth(MAX_ASKED).is_some()) {
+        return Err(AskError::LongName);
+    }
+    Ok(())
 }
 
 /// Ends the program if an answer takes too long. SQLite can only stop between two steps of a query,
@@ -119,7 +155,9 @@ impl Watch {
         let (is_working, stopped) = mpsc::channel::<()>();
         let wait = move || {
             if stopped.recv_timeout(limit) == Err(RecvTimeoutError::Timeout) {
-                eprintln!("Error: {message}");
+                // Not `eprintln!`, which would stop this thread instead of the program if nobody
+                // reads the message.
+                let _ = writeln!(io::stderr(), "Error: {message}");
                 process::exit(1);
             }
         };
@@ -140,6 +178,8 @@ pub struct Copy {
     own_ids: HashMap<String, String>,
     gaps: Gaps,
     unseen: Unseen,
+    /// See [`MARKED`].
+    is_marked: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -196,18 +236,42 @@ impl Copy {
     /// Opens the copy in `folder`, so that nothing can change it.
     pub fn open(folder: &Path) -> Result<Self, AskError> {
         let _watch = Watch::answer()?;
-        let file = folder.join(DATABASE);
-        if !folder.join(MARKER).is_file() || !file.is_file() {
-            return Err(AskError::NotACopy(folder.to_owned()));
-        }
-        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        let db = Connection::open_with_flags(file, flags)?;
+        let (mut tries, mut is_moving) = (0, false);
+        let db = loop {
+            let error = match Self::database(folder) {
+                Ok(db) => break db,
+                Err(error) => error,
+            };
+            // For a moment, a sync has moved the old copy away and not yet put the new one there. It
+            // can also be done by now, so this looks again in any case.
+            let old = moved_away(folder);
+            is_moving |= old.is_some();
+            if tries == if is_moving { MAX_TRIES } else { 2 } {
+                return Err(match (error, old) {
+                    (AskError::NotACopy(path), Some(old)) => AskError::MovedAway { path, old },
+                    (error, _) => error,
+                });
+            }
+            if old.is_some() {
+                thread::sleep(MOVING);
+            }
+            tries += 1;
+        };
         // A name that is not in the copy is an error, not a text.
         db.set_db_config(DbConfig::SQLITE_DBCONFIG_DQS_DML, false)?;
         db.pragma_update(None, "query_only", true)?;
         let mut copy = Self::over(db, folder.to_owned())?;
         copy.own_ids = own_ids(&copy.resources("?1 = ''", "")?);
         Ok(copy)
+    }
+
+    fn database(folder: &Path) -> Result<Connection, AskError> {
+        let file = folder.join(DATABASE);
+        if !folder.join(MARKER).is_file() || !file.is_file() {
+            return Err(AskError::NotACopy(folder.to_owned()));
+        }
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        Ok(Connection::open_with_flags(file, flags)?)
     }
 
     /// The commands that an answer names also need `--from` then.
@@ -225,7 +289,9 @@ impl Copy {
             own_ids: HashMap::new(),
             gaps: Gaps::default(),
             unseen: Unseen::default(),
+            is_marked: false,
         };
+        copy.is_marked = copy.meta(MARKED)?.is_some();
         copy.gaps = Gaps::new(
             copy.meta(TYPES_READ)?.as_deref(),
             copy.meta(FOUND_BY)?.as_deref(),
@@ -246,6 +312,16 @@ impl Copy {
         Ok(copy)
     }
 
+    /// A reason or a note of this copy. In one of an earlier version, names from AWS can be anywhere
+    /// in it, and nobody can tell which words are theirs.
+    pub(crate) fn own_text(&self, text: &str) -> String {
+        if self.is_marked || text.is_empty() {
+            sentence(text)
+        } else {
+            code_span(text)
+        }
+    }
+
     fn read_gaps(&mut self) -> rusqlite::Result<()> {
         let mut query = self.db.prepare(
             "SELECT DISTINCT service, region, parent, call, status, reason FROM coverage
@@ -257,7 +333,7 @@ impl Copy {
                 region: row.get(1)?,
                 call: row.get(3)?,
                 status: row.get(4)?,
-                reason: row.get(5)?,
+                reason: self.own_text(&row.get::<_, String>(5)?),
             };
             let parent: Option<String> = row.get(2)?;
             let service: String = row.get(0)?;
@@ -290,6 +366,7 @@ impl Copy {
         answer: impl Fn(&Resource) -> Result<String, AskError>,
     ) -> Result<String, AskError> {
         let _watch = Watch::answer()?;
+        check_length(names.iter().map(String::as_str))?;
         let mut text = String::new();
         let mut done = HashSet::new();
         let mut kinds = BTreeSet::new();

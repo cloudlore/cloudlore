@@ -8,7 +8,10 @@ use serde_json::Value;
 use super::by_name::short_name;
 use super::text::{Groups, cell, json, left_out, list};
 use super::types::is_only_type;
-use super::{AskError, Copy, MAX_LINES, MAX_LIST, MAX_NAMES, MAX_VALUE, MAX_WHO, Resource, Watch};
+use super::{
+    AskError, Copy, MAX_LINES, MAX_LIST, MAX_NAMES, MAX_VALUE, MAX_WHO, Resource, Watch,
+    check_length,
+};
 use crate::hide::HIDDEN;
 use crate::markdown::{cut, value};
 
@@ -20,6 +23,7 @@ impl Copy {
     pub fn find(&self, text: Option<&str>) -> Result<String, AskError> {
         let _watch = Watch::answer()?;
         let wanted = text.unwrap_or_default().trim();
+        check_length([wanted].into_iter())?;
         let mut out = String::new();
         if wanted.is_empty() {
             self.overview(&mut out)?;

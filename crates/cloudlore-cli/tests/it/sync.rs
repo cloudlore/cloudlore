@@ -344,7 +344,12 @@ fn small_slips_in_the_options_do_no_harm() {
     for option in ["--region", "--only"] {
         for value in ["", ",", "us-east-1,,sqs"] {
             let output = sync(&[option, value]);
-            assert!(!output.status.success(), "{option} {value}: {output:?}");
+            // As `--help` says for wrong arguments.
+            assert_eq!(
+                output.status.code(),
+                Some(2),
+                "{option} {value}: {output:?}"
+            );
         }
     }
     for (out, why) in [

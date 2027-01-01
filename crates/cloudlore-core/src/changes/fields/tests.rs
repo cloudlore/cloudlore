@@ -22,9 +22,9 @@ fn shown(before: &Value, after: &Value) -> Vec<Field> {
     let live = HashSet::from(["count".to_owned()]);
     let ordered = HashSet::from(["command".to_owned()]);
     let mut fields = Fields {
-        live: Some(&live),
+        live: vec![&live],
         ordered: &ordered,
-        skips_tags: false,
+        tags: None,
         found: Vec::new(),
         live_count: 0,
         live_names: BTreeSet::new(),
@@ -264,9 +264,9 @@ fn each_item_shows_if_there_was_no_list_before() {
     let answer = json!({"Tags": [{"Key": "a"}, {"Key": "b"}], "X": 1});
     let live = HashSet::new();
     let mut found = Fields {
-        live: Some(&live),
+        live: vec![&live],
         ordered: &live,
-        skips_tags: true,
+        tags: Some((&Value::Null, &Value::Null)),
         found: Vec::new(),
         live_count: 0,
         live_names: BTreeSet::new(),

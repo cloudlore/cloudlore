@@ -48,6 +48,9 @@ unreachable = "deny"
 todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
+# These stop it if nobody reads the output any more, as after `| head`.
+print_stdout = "deny"
+print_stderr = "deny"
 # The order of a hash map is random, and two copies of the same account must not differ.
 iter_over_hash_type = "deny"
 # An exception needs a reason, and `#[expect]` if it is not for a whole file.

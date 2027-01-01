@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
-use cloudlore_core::{Reach, Status};
+use cloudlore_core::{Reach, Status, as_data};
 use serde_json::{Value, json};
 
 use super::CollectError;
@@ -248,7 +248,9 @@ impl Run<'_> {
             let mut reason = format!("the {} does not exist", join.kind);
             for field in show {
                 if let Some(text) = text_at(item, field) {
-                    let _ = write!(reason, ", {field}: {text}");
+                    // Before it is marked, because hiding could take a part of the mark with it.
+                    let text = self.hider.text(text);
+                    let _ = write!(reason, ", {field}: {}", as_data(text.as_str()));
                 }
             }
             let status = Status::LeftBehind;

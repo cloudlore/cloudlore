@@ -95,6 +95,67 @@ fn compare(before: &Snapshot, now: &Snapshot, rules: &FieldRules, sql: &str) -> 
     rows.chain(changes.notes).collect()
 }
 
+/// Cognito has the tags of a pool in its own field, and EKS one level deeper.
+#[test]
+fn a_changed_tag_is_one_change_wherever_the_settings_have_it() {
+    for (config, path) in [
+        ("UserPoolTags", "/UserPoolTags"),
+        ("IdentityPoolTags", "/IdentityPoolTags"),
+        ("cluster", "/cluster/tags"),
+    ] {
+        let pool = |team: &str| {
+            let tags = json!({"team": team});
+            let inner = match config {
+                "cluster" => json!({"tags": tags, "logs": {"tags": {"of": team}}}),
+                _ => tags,
+            };
+            let mut raw = raw(&json!({"Get": {config: inner}}), &json!([]));
+            raw.tags_path = Some(format!("Get{}", path.replace('/', ".")));
+            copy(vec![raw], &[])
+        };
+        let found = compare(&pool("a"), &pool("b"), &rules(), "");
+        let mut expected = vec!["tags.team: a -> b"];
+        if config == "cluster" {
+            // Not the tags of the cluster.
+            expected.push("Get.cluster.logs.tags.of: a -> b");
+        }
+        assert_eq!(found, expected, "{path}");
+    }
+}
+
+/// Auto scaling moves the thresholds of the alarms that it made.
+#[test]
+fn a_field_can_be_live_for_resources_with_such_a_name_only() {
+    let alarm = |name: &str, limit: u32| {
+        let mut raw = raw(&json!({"Get": {"Threshold": limit}}), &json!([]));
+        raw.name = name.into();
+        copy(vec![raw], &[])
+    };
+    let rules = FieldRules {
+        live_if_named: vec![LiveIfNamed {
+            service: "sqs".into(),
+            start: "TargetTracking-".into(),
+            fields: HashSet::from(["threshold".to_owned()]),
+        }],
+        ..rules()
+    };
+    for (name, expected) in [
+        ("own-TargetTracking-", vec!["Get.Threshold: 1 -> 2"]),
+        (
+            "TargetTracking-table/a",
+            vec![
+                "Counters and times that change by themselves, left out: 1. Threshold of \
+                 sqs/queue/TargetTracking-table/a.",
+            ],
+        ),
+    ] {
+        assert_eq!(
+            compare(&alarm(name, 1), &alarm(name, 2), &rules, ""),
+            expected
+        );
+    }
+}
+
 #[test]
 fn the_rest_of_a_tag_is_compared_also_if_a_tag_changed() {
     let tag = |name: &str, value: &str, at_launch: bool| json!({"Key": name, "Value": value, "PropagateAtLaunch": at_launch});
@@ -133,8 +194,8 @@ fn a_name_is_only_compared_if_its_call_worked_both_times() {
     };
     let gap = |name: &str| {
         format!(
-            "Settings not compared, because a call did not work in one of the copies: 1. name of \
-             sqs/queue/{name}."
+            "Settings not compared, because a call did not work, or was not made, in one of the \
+             copies: 1. name of sqs/queue/{name}."
         )
     };
     for (before, now, wanted) in [
@@ -393,4 +454,103 @@ fn a_copy_with_damaged_settings_is_not_compared() {
         unknown.as_deref(),
         Some("not compared, because it could not be read")
     );
+}
+
+/// Without the call that describes it, only the name of all versions is known. The first and the last
+/// two are about the same task definitions, and nothing happened to any of them.
+#[test]
+fn a_version_that_could_not_be_read_is_not_gone_or_new() {
+    let mut rules = rules();
+    rules.versions = HashSet::from([SQS.to_owned()]);
+    rules.kinds.get_mut(SQS).unwrap().arn_calls = BTreeSet::from(["Get".to_owned()]);
+    let one = |end: &str| {
+        let config = if end.contains(':') {
+            json!({"Get": {"Size": end}})
+        } else {
+            json!({"List": end})
+        };
+        let mut raw = raw(&config, &json!([]));
+        raw.name = end.into();
+        raw.arn = Some(format!("arn:aws:sqs:us-east-1:1:{end}"));
+        raw
+    };
+    let all = |names: &[&str]| copy(names.iter().map(|name| one(name)).collect(), &["Get"]);
+    let unread = |name: &str| {
+        format!(
+            "Settings not compared, because a call did not work, or was not made, in one of the \
+             copies: 1. Get of sqs/queue/{name}."
+        )
+    };
+    for (before, now, expected) in [
+        (&["cron"][..], &["cron:5"][..], vec![unread("cron:5")]),
+        (&["cron:5"], &["cron"], vec![unread("cron")]),
+        // Something still uses an older one.
+        (
+            &["cron", "cron:3"],
+            &["cron:3", "cron:5"],
+            vec![unread("cron:5")],
+        ),
+        (
+            &["cron:3", "cron:5"],
+            &["cron", "cron:3"],
+            vec![unread("cron")],
+        ),
+        (&["cron"], &["cron"], vec![]),
+        (
+            &["cron"],
+            &[],
+            vec![
+                "gone arn:aws:sqs:us-east-1:1:cron".to_owned(),
+                "Gone, because every version of these was retired or deleted: sqs/queue/cron."
+                    .to_owned(),
+            ],
+        ),
+        (
+            &[],
+            &["cron"],
+            vec!["added arn:aws:sqs:us-east-1:1:cron".to_owned()],
+        ),
+    ] {
+        let lines = compare(&all(before), &all(now), &rules, "");
+        assert_eq!(lines, expected, "{before:?} {now:?}");
+    }
+}
+
+/// The version before left the call out on purpose. So its copy does not say what the answer was.
+#[test]
+fn a_call_that_nobody_made_before_is_no_change() {
+    let with = |answer: &Value, status: Status| {
+        let config = if answer.is_null() {
+            json!({})
+        } else {
+            json!({ "Get": answer })
+        };
+        let mut all = copy(vec![raw(&config, &json!([]))], &[]);
+        for row in all.coverage.iter_mut().filter(|row| row.call == "Get") {
+            row.status = status;
+        }
+        all
+    };
+    let without = with(&Value::Null, Status::NotSupported);
+    let read = with(&json!({"Streams": ["x"]}), Status::Ok);
+    let note = "Settings not compared, because a call did not work, or was not made, in one of the \
+        copies: 1. Get of sqs/queue/jobs.";
+    assert_eq!(compare(&without, &read, &rules(), ""), [note]);
+    assert_eq!(compare(&read, &without, &rules(), ""), [note]);
+    // If it was made and there was nothing, then this is new.
+    let empty = with(&Value::Null, Status::NotSet);
+    let lines = compare(&empty, &read, &rules(), "");
+    assert!(
+        lines.iter().any(|line| line.contains(": nothing -> ")),
+        "{lines:?}"
+    );
+
+    // What only a call finds that nobody made before may have been there all the time.
+    let mut before = copy(Vec::new(), &[]);
+    for row in before.coverage.iter_mut().filter(|row| row.call == "List") {
+        row.status = Status::NotSupported;
+    }
+    let now = copy(vec![raw(&json!({}), &json!([]))], &[]);
+    let lines = compare(&before, &now, &rules(), "");
+    assert_eq!(lines, ["maybe added arn:aws:sqs:us-east-1:1:jobs"]);
 }
