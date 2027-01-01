@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap, hash_map};
 
-use cloudlore_core::{FoundLink, RawResource, Reach, Status};
+use cloudlore_core::{FoundLink, RawResource, Reach, Status, as_data};
 use serde_json::{Map, Value};
 
 use super::CollectError;
@@ -261,7 +261,7 @@ impl Run<'_> {
                 added.unreadable += 1;
                 let name = title(self.hider, item, find.name.as_deref());
                 if let Some(name) = name.filter(|_| added.unreadable_names.len() < NAMED) {
-                    added.unreadable_names.push(name.to_owned());
+                    added.unreadable_names.push(as_data(name));
                 }
                 continue;
             };
