@@ -135,9 +135,10 @@ fn encode(text: &str, like: &str) -> String {
 }
 
 /// Whether this is how a file starts that gzip made. Nothing here can look inside. A name such as
-/// `H4sIservice` starts in the same way, so the rest of the start has to fit too.
+/// `H4sIservice` starts in the same way, so the rest of the start has to fit too. The system is 19 if
+/// the zlib of a Mac made it, as in Node and Python there.
 fn is_gzip(bytes: &[u8]) -> bool {
-    let known_system = |system: &u8| *system <= 13 || *system == 255;
+    let known_system = |system: &u8| matches!(*system, 0..=13 | 19 | 255);
     bytes.starts_with(&[0x1f, 0x8b, 8])
         && bytes.get(3).is_some_and(|flags| *flags < 32)
         && bytes.get(9).is_some_and(known_system)

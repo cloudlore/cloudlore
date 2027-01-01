@@ -172,8 +172,10 @@ impl Hider {
 /// Whether this is a secret of Kubernetes.
 fn is_kubernetes_secret(text: &str) -> bool {
     let is_kind = |line: &str| {
-        let value = line.trim().strip_prefix("kind:");
-        value.is_some_and(|value| value.trim().trim_matches(['"', '\'']) == "Secret")
+        let line = line.trim_start_matches([' ', '\t', '-']);
+        let value = line.strip_prefix("kind:").unwrap_or_default();
+        let value = value.split_once(" #").map_or(value, |(value, _)| value);
+        value.trim().trim_matches(['"', '\'']) == "Secret"
     };
     text.lines().any(is_kind)
 }

@@ -80,6 +80,8 @@ pub(crate) const AUDITED_THRICE: &[&str] = &[
     r#"jwk: {"kty":"EC","crv":"P-256","x":"ab","d":"@"}"#,
     "apiVersion: v1\nkind: Secret\ndata:\n  a: @",
     "data:\n  a: @\nkind: Secret",
+    "items:\n- kind: Secret\n  data:\n    a: @",
+    "kind: Secret # of the shop\ndata:\n  a: @",
 ];
 
 /// Texts close to these without a secret.

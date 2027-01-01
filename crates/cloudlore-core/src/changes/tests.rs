@@ -191,8 +191,23 @@ fn what_another_version_left_of_a_secret_does_not_come_back() {
         other[1].starts_with("Another version of cloudlore"),
         "{other:?}"
     );
+    let end = "hid another part, left out: 1. Get.Text of sqs/queue/jobs.";
+    assert!(other[2].ends_with(end), "{other:?}");
+    // A name can have a rest of the secret too, and a new value must not get lost in silence.
+    let now = raw(&json!({"Get": {"New": "[hidden]", "Size": 2}}), &json!([]));
+    let before = raw(
+        &json!({"Get": {"[hidden] horse": 1, "Size": 2}}),
+        &json!([]),
+    );
+    let other = compare(
+        &copy(vec![before], &[]),
+        &copy(vec![now], &[]),
+        &rules(),
+        sql,
+    );
+    assert!(!other.concat().contains("horse"), "{other:?}");
     assert!(
-        other[2].ends_with("hid another part, left out: 1."),
+        other.concat().contains("Get.New of sqs/queue/jobs"),
         "{other:?}"
     );
 }
