@@ -18,8 +18,8 @@ per_second = 15
 
 [[limit]]
 call = "ListFunctions"
-reason = "Published versions of a function are not read. They can have a role, a network, keys, a dead-letter queue or topic, an image and a log group of their own."
-hides_use = ["iam/role", "ec2/subnet", "ec2/security-group", "kms/key", "sqs/queue", "sns/topic", "logs/log-group", "ecr/repository"]
+reason = "Published versions of a function are not read. They can have a role, a network, keys, a dead-letter queue or topic, an image, a file system and a log group of their own."
+hides_use = ["iam/role", "ec2/subnet", "ec2/security-group", "kms/key", "sqs/queue", "sns/topic", "logs/log-group", "ecr/repository", "efs/file-system", "efs/access-point"]
 about = ["lambda/function"]
 
 [[limit]]
@@ -233,6 +233,6 @@ reason = "Not collected yet. The provisioned concurrency of a function is not sh
 
 [[skip]]
 call = "ListVersionsByFunction"
-reason = "Published versions of a function are not read. They can have a role, a network, keys, a dead-letter queue or topic, an image and a log group of their own."
-hides_use = ["iam/role", "ec2/subnet", "ec2/security-group", "kms/key", "sqs/queue", "sns/topic", "logs/log-group", "ecr/repository"]
+reason = "Published versions of a function are not read. They can have a role, a network, keys, a dead-letter queue or topic, an image, a file system and a log group of their own."
+hides_use = ["iam/role", "ec2/subnet", "ec2/security-group", "kms/key", "sqs/queue", "sns/topic", "logs/log-group", "ecr/repository", "efs/file-system", "efs/access-point"]
 about = ["lambda/function"]

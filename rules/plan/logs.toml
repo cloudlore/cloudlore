@@ -93,23 +93,23 @@ reason = "Describes what AWS offers, not what is in the account."
 
 [[skip]]
 call = "DescribeDeliveries"
-reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution", "firehose/delivery-stream"]
 
 [[skip]]
 call = "DescribeDeliveryDestinations"
-reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution", "firehose/delivery-stream"]
 
 [[skip]]
 call = "DescribeDeliverySources"
-reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution", "firehose/delivery-stream"]
 
 [[skip]]
 call = "DescribeDestinations"
-reason = "Not collected yet. Destinations that receive logs from other accounts are not shown. They have a role, and a policy that can name roles and users."
-hides_use = ["iam/role", "iam/user"]
+reason = "Not collected yet. Destinations that receive logs from other accounts are not shown. They lead to a Kinesis or Firehose stream, and have a role, and a policy that can name roles and users."
+hides_use = ["iam/role", "iam/user", "kinesis/stream", "firehose/delivery-stream"]
 
 [[skip]]
 call = "DescribeExportTasks"
@@ -161,13 +161,13 @@ about = ["logs/log-group"]
 
 [[skip]]
 call = "GetDelivery"
-reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution", "firehose/delivery-stream"]
 
 [[skip]]
 call = "GetDeliveryDestination"
-reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution", "firehose/delivery-stream"]
 
 [[skip]]
 call = "GetDeliveryDestinationPolicy"
@@ -176,8 +176,8 @@ hides_use = ["iam/role", "iam/user"]
 
 [[skip]]
 call = "GetDeliverySource"
-reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution", "firehose/delivery-stream"]
 
 [[skip]]
 call = "GetIntegration"

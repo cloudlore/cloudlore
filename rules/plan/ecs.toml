@@ -121,8 +121,8 @@ tags = "tags"
 
 [[limit]]
 call = "ListTaskDefinitionFamilies"
-reason = "Task definitions whose versions were all retired are only shown if a service, a rule or a schedule still runs one. A state machine or a single task can still run one, with its own roles, images, log groups, secrets, parameters and buckets."
-hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket"]
+reason = "Task definitions whose versions were all retired are only shown if a service, a rule or a schedule still runs one. A state machine, a schedule that calls RunTask itself or a single task can still run one, with its own roles, images, log groups, secrets, parameters, buckets and file systems."
+hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket", "efs/file-system", "efs/access-point"]
 
 [[skip]]
 call = "DescribeCapacityProviders"
@@ -260,8 +260,8 @@ reason = "Adds nothing. The describe calls already return the tags of clusters, 
 
 [[skip]]
 call = "ListTaskDefinitions"
-reason = "Not collected yet. Versions of a task definition that are neither the newest nor used by a service, a rule or a schedule are not shown. A state machine or a single task can still run one, with its own roles, images, log groups, secrets, parameters and buckets."
-hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket"]
+reason = "Not collected yet. Versions of a task definition that are neither the newest nor used by a service, a rule or a schedule are not shown. A state machine, a schedule that calls RunTask itself or a single task can still run one, with its own roles, images, log groups, secrets, parameters, buckets and file systems."
+hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket", "efs/file-system", "efs/access-point"]
 about = ["ecs/task-definition"]
 
 [[skip]]

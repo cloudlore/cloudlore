@@ -11,10 +11,13 @@ use cloudlore_core::{FoundLink, HIDDEN, Hider, RawResource, decode_base64, value
 use regex::Regex;
 use serde_json::Value;
 
-use crate::rules::LinkRule;
+use crate::rules::{LinkRule, With};
 
 use arn::{aws_host, innermost, is_wildcard_for, part_of, plain_start, shorten};
 use index::{Index, Lookup};
+
+/// What a link says if its name stands for several resources.
+const SHARED_NAME: &str = "more than one has this name";
 
 /// The region of services such as IAM.
 pub(crate) const GLOBAL: &str = "global";
@@ -35,6 +38,7 @@ pub(crate) struct Finder {
     host: Regex,
     bucket: Regex,
     aws_address: Regex,
+    id: Regex,
 }
 
 impl Finder {
@@ -49,6 +53,8 @@ impl Finder {
             aws_address: Regex::new(
                 r"(?i)\b((?:[a-z0-9-]+\.)+amazonaws\.com)(?::[0-9]+)?(?:/([a-z0-9_.-]+))?(?:/([a-z0-9_.-]+))?",
             )?,
+            // Such as `fs-0a1b2c3d4e5f60718`
+            id: Regex::new(r"\b[a-z]{1,10}-[0-9a-f]{8,17}\b")?,
             bucket: Regex::new(r"\bs3[an]?://([a-z0-9][a-z0-9.-]+[a-z0-9])")?,
         })
     }
@@ -110,14 +116,19 @@ impl Finder {
         let config = Value::Object(resource.config.clone());
         // A link rule keeps what it finds, so it only sees this.
         let public = hider.config(resource);
+        let mut here = public.clone();
+        drop_other_accounts(&mut here, &resource.account);
         let mut found = OwnLinks::new(resource);
         for rule in rules.iter().filter(|r| r.resource == resource.kind) {
             let when = rule.when.as_ref();
             if when.is_some_and(|path| values_at(&public, path).is_empty()) {
                 continue;
             }
-            for (text, detail) in texts(&public, rule) {
+            // Names and parts of ARNs are about this account.
+            let is_part = rule.names.is_some() || rule.arn.is_some();
+            for Part { text, detail, arn } in parts(if is_part { &here } else { &public }, rule) {
                 let text = text.strip_prefix(rule.strip.as_str()).unwrap_or(text);
+                let arn = arn.map(|arn| whole_arn(&arn, text, resource));
                 if rule.ignore.iter().any(|ignored| ignored == text) {
                     found.ignored.insert(text);
                     continue;
@@ -125,10 +136,16 @@ impl Finder {
                 if text.is_empty() || text.contains(HIDDEN) {
                     continue;
                 }
+                let mut is_shared = false;
                 let targets = if let Some(kind) = &rule.names {
-                    index.named(&resource.service, kind, text)
-                } else if let Some(arn) = &rule.arn {
-                    index.resolve(&whole_arn(arn, text, resource), false)
+                    let kinds = || std::iter::once(kind).chain(&rule.or_names);
+                    let named = |kind: &String| index.named(&resource.service, kind, text);
+                    let found = kinds().map(named).find(|found| !found.is_empty());
+                    is_shared = found.is_none()
+                        && kinds().any(|kind| index.is_shared(&resource.service, kind, text));
+                    found.unwrap_or_default()
+                } else if let Some(arn) = &arn {
+                    index.resolve(arn, false)
                 } else {
                     index.resolve(text, rule.arns_only)
                 };
@@ -142,7 +159,13 @@ impl Finder {
                     found.add_reversed(rule, targets, &detail);
                     continue;
                 }
-                found.add(rule, text, targets, &detail, turned);
+                if is_shared {
+                    found.add_shared(rule, text);
+                    continue;
+                }
+                // The name of a service alone does not say in which cluster it is.
+                let whole = arn.as_deref().filter(|_| rule.with.is_some());
+                found.add(rule, whole.unwrap_or(text), targets, &detail, turned);
             }
         }
         self.add_mentions(&config, &public, index, &mut found);
@@ -212,6 +235,9 @@ impl Finder {
         };
         if is_hidden {
             add(index.named_in_settings(text, setting), None, "");
+            for id in self.id.find_iter(text) {
+                add(index.exact(id.as_str()).into_iter().collect(), None, "");
+            }
         }
         for bucket in self.bucket.captures_iter(text) {
             let name = bucket.get(1).map_or("", |name| name.as_str());
@@ -302,6 +328,19 @@ impl OwnLinks<'_> {
         }
     }
 
+    /// Adds a link to a name that several resources have. It is not gone, and a guess would be wrong.
+    fn add_shared(&mut self, rule: &LinkRule, name: &str) {
+        self.known.entry(name.to_owned()).or_insert(true);
+        let link = FoundLink {
+            kind: rule.kind.clone(),
+            to_ref: name.to_owned(),
+            source_field: rule.field.clone(),
+            detail: SHARED_NAME.to_owned(),
+            by_wildcard: true,
+        };
+        self.links.push((self.own.clone(), link));
+    }
+
     /// Adds the links to `targets`, or to `text` itself if it names nothing that was collected.
     fn add(&mut self, rule: &LinkRule, text: &str, targets: Vec<&str>, detail: &str, turned: bool) {
         self.known.entry(text.to_owned()).or_insert(false);
@@ -346,8 +385,74 @@ fn whole_arn(template: &str, part: &str, from: &RawResource) -> String {
     arn.replace("{}", &part.replace('|', "/"))
 }
 
-/// The texts that a rule points to, each with what the fields next to it say.
-fn texts<'a>(config: &'a Value, rule: &LinkRule) -> Vec<(&'a str, String)> {
+/// Removes everything about another account, such as the metric that an alarm watches there.
+fn drop_other_accounts(value: &mut Value, own: &str) {
+    let is_other = |value: &Value| {
+        let account = value.get("AccountId").and_then(Value::as_str);
+        account.is_some_and(|account| account != own)
+    };
+    match value {
+        Value::Array(list) => {
+            list.retain(|item| !is_other(item));
+            for item in list {
+                drop_other_accounts(item, own);
+            }
+        }
+        Value::Object(map) => {
+            map.retain(|_, item| !is_other(item));
+            for item in map.values_mut() {
+                drop_other_accounts(item, own);
+            }
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+    }
+}
+
+/// A text that a rule points to.
+struct Part<'a> {
+    text: &'a str,
+    /// What the fields next to it say
+    detail: String,
+    /// The template of the ARN that it is a part of
+    arn: Option<String>,
+}
+
+fn parts<'a>(config: &'a Value, rule: &LinkRule) -> Vec<Part<'a>> {
+    let with_arn = |texts: Vec<(&'a str, String)>, arn: Option<&String>| {
+        let texts = texts.into_iter();
+        let parts = texts.map(|(text, detail)| Part {
+            text,
+            detail,
+            arn: arn.cloned(),
+        });
+        parts.collect()
+    };
+    let Some(With { at, field, or_arn }) = &rule.with else {
+        return with_arn(texts(config, &rule.field, rule), rule.arn.as_ref());
+    };
+    let Some(inner) = rule.field.strip_prefix(at.as_str()) else {
+        return Vec::new();
+    };
+    let inner = inner.trim_start_matches('.');
+    let both = values_at(config, at).into_iter().flat_map(|place| {
+        let others = values_at(place, field);
+        let other = others.first().and_then(|other| other.as_str());
+        let arn = match (other, &rule.arn) {
+            (Some(other), Some(arn)) => Some(arn.replace("{with}", other)),
+            _ => or_arn.clone(),
+        };
+        // Without an ARN, the text alone would say too little.
+        let found: Vec<Part<'a>> = match arn {
+            Some(arn) => with_arn(texts(place, inner, rule), Some(&arn)),
+            None => Vec::new(),
+        };
+        found
+    });
+    both.collect()
+}
+
+/// The texts at `path`, each with what the fields next to it say.
+fn texts<'a>(config: &'a Value, path: &str, rule: &LinkRule) -> Vec<(&'a str, String)> {
     let mut all = Vec::new();
     let mut add = |values: Vec<&'a Value>, detail: &str| {
         for text in values.into_iter().filter_map(Value::as_str) {
@@ -356,13 +461,13 @@ fn texts<'a>(config: &'a Value, rule: &LinkRule) -> Vec<(&'a str, String)> {
             all.extend(parts.map(|part| (part, detail.to_owned())));
         }
     };
-    match rule.field.rsplit_once('.') {
+    match path.rsplit_once('.') {
         Some((parent, last)) if !rule.detail.is_empty() => {
             for parent in values_at(config, parent) {
                 add(values_at(parent, last), &detail(parent, &rule.detail));
             }
         }
-        _ => add(values_at(config, &rule.field), &rule.note),
+        _ => add(values_at(config, path), &rule.note),
     }
     all
 }

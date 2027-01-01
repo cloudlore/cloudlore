@@ -21,6 +21,25 @@ fn nested(path: &str, value: Value) -> Value {
         })
 }
 
+/// The list with this name, at any depth.
+fn list_in<'a>(value: &'a mut Value, name: &str) -> Option<&'a mut Vec<Value>> {
+    let fields = match value {
+        Value::Object(map) => map
+            .iter_mut()
+            .map(|(key, one)| (key == name, one))
+            .collect(),
+        Value::Array(list) => list.iter_mut().map(|one| (false, one)).collect(),
+        _ => Vec::new(),
+    };
+    fields.into_iter().find_map(|(is_it, one)| {
+        if is_it && one.is_array() {
+            one.as_array_mut()
+        } else {
+            list_in(one, name)
+        }
+    })
+}
+
 /// The rules of every service, and the real hiding.
 struct Real {
     rules: BTreeMap<String, Vec<LinkRule>>,
@@ -135,6 +154,12 @@ impl<'a> Line<'a> {
             item.extend(beside.as_object().unwrap().clone());
         }
         let mut config = nested(parent, item);
+        if let Some(other) = self.more.get("beside_list") {
+            let step = parent.rsplit('.').next().unwrap();
+            let name = step.split('[').next().unwrap();
+            let list = list_in(&mut config, name).unwrap();
+            list.push(serde_json::to_value(other).unwrap());
+        }
         if let Some(path) = self.more.get("only_if").filter(|_| with_condition) {
             let other = nested(path.as_str().unwrap(), json!({}));
             for (call, fields) in other.as_object().unwrap() {

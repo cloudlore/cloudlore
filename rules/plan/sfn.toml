@@ -10,8 +10,8 @@ target = "AWSStepFunctions"
 
 [[limit]]
 call = "ListStateMachines"
-reason = "Published versions of a state machine are not read. They have a role, a log group, a KMS key and a definition of their own, which can start functions, tasks and other state machines, or use queues, topics, tables and buckets."
-hides_use = ["iam/role", "logs/log-group", "kms/key", "lambda/function", "ecs/cluster", "ecs/task-definition", "ec2/subnet", "ec2/security-group", "sqs/queue", "sns/topic", "dynamodb/table", "events/event-bus", "events/connection", "s3/bucket", "sfn/state-machine", "sfn/activity", "apigateway/rest-api", "apigatewayv2/api"]
+reason = "Published versions of a state machine are not read. They have a role, a log group, a KMS key and a definition of their own, which can start functions, tasks and other state machines, or use queues, topics, tables, streams and buckets."
+hides_use = ["iam/role", "logs/log-group", "kms/key", "lambda/function", "ecs/cluster", "ecs/task-definition", "ec2/subnet", "ec2/security-group", "sqs/queue", "sns/topic", "dynamodb/table", "events/event-bus", "events/connection", "s3/bucket", "sfn/state-machine", "sfn/activity", "apigateway/rest-api", "apigatewayv2/api", "kinesis/stream", "firehose/delivery-stream"]
 about = ["sfn/state-machine"]
 
 [[list]]
@@ -105,6 +105,6 @@ reason = "Not collected yet. Aliases, and the versions they point to, are not sh
 
 [[skip]]
 call = "ListStateMachineVersions"
-reason = "Published versions of a state machine are not read. They have a role, a log group, a KMS key and a definition of their own, which can start functions, tasks and other state machines, or use queues, topics, tables and buckets."
-hides_use = ["iam/role", "logs/log-group", "kms/key", "lambda/function", "ecs/cluster", "ecs/task-definition", "ec2/subnet", "ec2/security-group", "sqs/queue", "sns/topic", "dynamodb/table", "events/event-bus", "events/connection", "s3/bucket", "sfn/state-machine", "sfn/activity", "apigateway/rest-api", "apigatewayv2/api"]
+reason = "Published versions of a state machine are not read. They have a role, a log group, a KMS key and a definition of their own, which can start functions, tasks and other state machines, or use queues, topics, tables, streams and buckets."
+hides_use = ["iam/role", "logs/log-group", "kms/key", "lambda/function", "ecs/cluster", "ecs/task-definition", "ec2/subnet", "ec2/security-group", "sqs/queue", "sns/topic", "dynamodb/table", "events/event-bus", "events/connection", "s3/bucket", "sfn/state-machine", "sfn/activity", "apigateway/rest-api", "apigatewayv2/api", "kinesis/stream", "firehose/delivery-stream"]
 about = ["sfn/state-machine"]

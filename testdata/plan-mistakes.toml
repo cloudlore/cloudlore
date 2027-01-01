@@ -691,8 +691,8 @@ file = "plan/ecs.toml"
 old = '''
 [[limit]]
 call = "ListTaskDefinitionFamilies"
-reason = "Task definitions whose versions were all retired are only shown if a service, a rule or a schedule still runs one. A state machine or a single task can still run one, with its own roles, images, log groups, secrets, parameters and buckets."
-hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket"]
+reason = "Task definitions whose versions were all retired are only shown if a service, a rule or a schedule still runs one. A state machine, a schedule that calls RunTask itself or a single task can still run one, with its own roles, images, log groups, secrets, parameters, buckets and file systems."
+hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket", "efs/file-system", "efs/access-point"]
 
 [[skip]]'''
 new = "[[skip]]"
@@ -1120,3 +1120,110 @@ file = "links/wafv2.toml"
 old = "**.IPSetReferenceStatement.ARN"
 new = "**.IPSetReferenceStatement.Arns"
 expected = "Arns"
+
+[[mistake]]
+name = "waf for CloudFront asks for the regions: ListWebACLs"
+file = "plan/wafv2-cloudfront.toml"
+old = '''
+call = "ListWebACLs"
+input = { Scope = "CLOUDFRONT"'''
+new = '''
+call = "ListWebACLs"
+input = { Scope = "REGIONAL"'''
+expected = "sends Scope = REGIONAL"
+
+[[mistake]]
+name = "waf for CloudFront asks for the regions: ListRuleGroups"
+file = "plan/wafv2-cloudfront.toml"
+old = '''
+call = "ListRuleGroups"
+input = { Scope = "CLOUDFRONT"'''
+new = '''
+call = "ListRuleGroups"
+input = { Scope = "REGIONAL"'''
+expected = "sends Scope = REGIONAL"
+
+[[mistake]]
+name = "waf for CloudFront asks for the regions: ListIPSets"
+file = "plan/wafv2-cloudfront.toml"
+old = '''
+call = "ListIPSets"
+input = { Scope = "CLOUDFRONT"'''
+new = '''
+call = "ListIPSets"
+input = { Scope = "REGIONAL"'''
+expected = "sends Scope = REGIONAL"
+
+[[mistake]]
+name = "waf for CloudFront asks one detail of the regions"
+file = "plan/wafv2-cloudfront.toml"
+old = '''
+call = "GetIPSet"
+type = "ip-set"
+bind = { Name = "Name", Id = "Id" }
+input = { Scope = "CLOUDFRONT"'''
+new = '''
+call = "GetIPSet"
+type = "ip-set"
+bind = { Name = "Name", Id = "Id" }
+input = { Scope = "REGIONAL"'''
+expected = "sends Scope = REGIONAL"
+
+[[mistake]]
+name = "waf for CloudFront with the ARN of a region"
+file = "plan/wafv2-cloudfront.toml"
+old = '''
+:global/ipset/'''
+new = '''
+:regional/ipset/'''
+expected = "is the same as in the first plan"
+
+[[mistake]]
+name = "waf for the regions asks for CloudFront"
+file = "plan/wafv2.toml"
+old = '''
+call = "ListIPSets"
+input = { Scope = "REGIONAL"'''
+new = '''
+call = "ListIPSets"
+input = { Scope = "CLOUDFRONT"'''
+expected = "sends Scope = CLOUDFRONT"
+
+[[mistake]]
+name = "waf hides one level of nested rules"
+file = "sensitive/wafv2.toml"
+old = '''
+field = "GetWebACL.WebACL.**.SearchString"'''
+new = '''
+field = "GetWebACL.WebACL.Rules.Statement.ByteMatchStatement.SearchString"'''
+expected = "can have another one inside"
+
+[[mistake]]
+name = "a fixed region in an ARN"
+file = "plan/cognito-idp.toml"
+old = '''
+arn = "arn:aws:cognito-idp:{region}:{account}:userpool/{name}"'''
+new = '''
+arn = "arn:aws:cognito-idp:us-east-1:{account}:userpool/{name}"'''
+expected = "only a global plan can have a region"
+
+[[mistake]]
+name = "scaling policies: a page larger than AWS allows"
+file = "plan/application-autoscaling.toml"
+old = '''
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "ecs", MaxResults = 10'''
+new = '''
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "ecs", MaxResults = 50'''
+expected = "is not between 1 and 10"
+
+[[mistake]]
+name = "an alarm finds its ECS service without a cluster"
+file = "links/cloudwatch.toml"
+old = '''
+with = { at = "DescribeAlarms.**[Namespace=AWS/ECS]", field = "Dimensions[Name=ClusterName].Value" }
+'''
+new = '''
+'''
+expected = "nothing gives a value for {with}"

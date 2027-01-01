@@ -156,6 +156,13 @@ impl<'a> Answer<'a> {
         found
     }
 
+    /// True if a type can have another one of itself inside, such as a condition in a condition.
+    pub fn is_inside_itself(&self, place: Place<'a>) -> bool {
+        let children = self.children(place).into_iter().map(|child| child.place);
+        let is_type = matches!(place, Place::Type(_));
+        is_type && self.with_all_inside(children.collect()).contains(&place)
+    }
+
     /// True for a place that holds a text. cloudlore ignores numbers where it needs a name.
     pub fn is_text(&self, place: Place<'_>) -> bool {
         match place {

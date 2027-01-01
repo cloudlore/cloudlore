@@ -188,14 +188,17 @@ fn parts(rules: &Path, files: &[String]) -> Result<Vec<String>, Error> {
 
 /// The types that links find by name: the service of the link, its field and the type.
 fn named_types(service: &str, links: Links) -> impl Iterator<Item = (String, String, String)> {
-    links.link.into_iter().filter_map(move |link| {
-        let name = link.names?;
-        let kind = if name.contains('/') {
-            name
-        } else {
-            format!("{service}/{name}")
-        };
-        Some((service.to_string(), link.field, kind))
+    links.link.into_iter().flat_map(move |link| {
+        let names = link.names.into_iter().chain(link.or_names);
+        let found = names.map(|name| {
+            let kind = if name.contains('/') {
+                name
+            } else {
+                format!("{service}/{name}")
+            };
+            (service.to_string(), link.field.clone(), kind)
+        });
+        found.collect::<Vec<_>>()
     })
 }
 
@@ -212,7 +215,8 @@ fn check_service(
         return Ok(());
     };
     problems.extend(calls(model, &table));
-    let mut plan: Plan = match table.try_into() {
+    problems.extend(service::fixed_regions(&table));
+    let mut plan: Plan = match table.clone().try_into() {
         Ok(plan) => plan,
         Err(error) => {
             problems.push(format!("cannot understand the plan: {}", error.message()));
@@ -224,7 +228,8 @@ fn check_service(
     for name in parts {
         if let Some(part) = read::<Plan>(folder, "plan", name, problems)? {
             let found = inputs::overwritten(&part).into_iter();
-            let found = found.chain(service::part_problems(&plan, &part));
+            let raw = read::<Table>(folder, "plan", name, problems)?.unwrap_or_default();
+            let found = found.chain(service::part_problems(&table, &raw));
             problems.extend(found.map(|text| format!("{name}: {text}")));
             plan = plan.with_part(part);
         }

@@ -30,8 +30,12 @@ const NAMED_IN_SETTINGS: &[(&str, &str)] = &[
 ];
 
 /// These often have the name of a stage or a team, such as `prod`. So the name of the setting has to
-/// say what it is, as in `CLUSTER=prod`.
+/// say what it is, as in `CLUSTER=prod`. A schedule that stops a database says `DbInstanceIdentifier`.
 const NAMED_WITH_HINT: &[(&str, &str, &str)] = &[
+    ("dbinstance", "rds", "db-instance"),
+    ("db_instance", "rds", "db-instance"),
+    ("dbcluster", "rds", "db-cluster"),
+    ("db_cluster", "rds", "db-cluster"),
     ("cluster", "ecs", "cluster"),
     ("bus", "events", "event-bus"),
 ];
@@ -194,6 +198,14 @@ impl<'a> Lookup<'a, '_> {
             .or_else(|| id(name.strip_suffix('.')?))
             .into_iter()
             .collect()
+    }
+
+    /// Whether several have this name here, so that [`Self::named`] finds none of them.
+    pub(super) fn is_shared(self, service: &str, kind: &str, name: &str) -> bool {
+        let (service, kind) = kind.split_once('/').unwrap_or((service, kind));
+        let key = (service.to_owned(), kind.to_owned(), name.to_owned());
+        let all = self.index.by_name.get(&key).map_or(&[][..], Vec::as_slice);
+        all.iter().filter(|target| self.is_near(target)).count() > 1
     }
 
     /// The IDs that `text` points to. A policy can use wildcards, and can name something inside

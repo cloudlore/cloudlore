@@ -547,7 +547,7 @@ fn text(value: &Value, key: &str) -> Option<String> {
     value.get(key)?.as_str().map(str::to_string)
 }
 
-fn documentation(traits: &BTreeMap<String, Value>) -> String {
+pub fn documentation(traits: &BTreeMap<String, Value>) -> String {
     traits
         .get("smithy.api#documentation")
         .and_then(Value::as_str)

@@ -275,6 +275,21 @@ pub struct TypedField {
     pub when: Option<String>,
     /// Only links have this.
     pub names: Option<String>,
+    /// Only links have this.
+    #[serde(default)]
+    pub or_names: Vec<String>,
+    /// Only links have this.
+    pub arn: Option<String>,
+    /// Only links have this.
+    pub with: Option<With>,
+}
+
+/// Another part of the ARN, near the field.
+#[derive(Debug, Deserialize)]
+pub struct With {
+    pub at: String,
+    pub field: String,
+    pub or_arn: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

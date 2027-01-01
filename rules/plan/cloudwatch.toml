@@ -63,6 +63,10 @@ name = "Name"
 arn = "Arn"
 arn_like = "arn:aws:cloudwatch:{region}:{account}:metric-stream/{name}"
 
+[[limit]]
+call = "DescribeAlarms"
+reason = "An alarm with a query instead of a metric, such as SELECT or PromQL, does not show what it watches. Neither does one that watches another account."
+
 # The alarms that a composite one is made of. Its own rule names them inside a text.
 [[detail]]
 call = "DescribeAlarms"
@@ -135,8 +139,8 @@ reason = "Not collected yet. Rules that keep alarms silent at some times are not
 
 [[skip]]
 call = "GetDashboard"
-reason = "Not collected yet. Dashboards are not shown. A widget can name a function that draws it."
-hides_use = ["lambda/function"]
+reason = "Not collected yet. Dashboards are not shown. A widget can search log groups, or name a function that draws it."
+hides_use = ["lambda/function", "logs/log-group"]
 about = ["cloudwatch/dashboard"]
 often = true
 
@@ -180,8 +184,8 @@ reason = "Not collected yet. Rules that keep alarms silent at some times are not
 
 [[skip]]
 call = "ListDashboards"
-reason = "Not collected yet. Dashboards are not shown. A widget can name a function that draws it."
-hides_use = ["lambda/function"]
+reason = "Not collected yet. Dashboards are not shown. A widget can search log groups, or name a function that draws it."
+hides_use = ["lambda/function", "logs/log-group"]
 about = ["cloudwatch/dashboard"]
 often = true
 

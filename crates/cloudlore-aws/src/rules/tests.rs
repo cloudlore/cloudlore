@@ -191,7 +191,7 @@ fn what_can_hide_a_use_is_marked() {
         ("cloudfront:GetDistributionConfig", "s3/bucket"),
         (
             "ecs:ListTaskDefinitions",
-            "iam/role ecr/repository secretsmanager/secret",
+            "iam/role ecr/repository secretsmanager/secret efs/file-system efs/access-point",
         ),
         ("ecs:ListTaskDefinitionFamilies", "iam/role"),
         (
@@ -200,22 +200,28 @@ fn what_can_hide_a_use_is_marked() {
         ),
         ("ecs:ListTasks", "ecs/cluster"),
         ("ecs:DescribeCapacityProviders", "autoscaling/group"),
-        ("ec2:DescribeFlowLogs", "logs/log-group s3/bucket iam/role"),
+        (
+            "ec2:DescribeFlowLogs",
+            "logs/log-group s3/bucket iam/role firehose/delivery-stream",
+        ),
         ("rds:DescribeDBProxies", "secretsmanager/secret iam/role"),
         ("rds:DescribeEventSubscriptions", "sns/topic"),
         ("route53:GetQueryLoggingConfig", "logs/log-group"),
         ("s3:GetBucketInventoryConfiguration", "s3/bucket kms/key"),
         (
             "lambda:ListFunctions",
-            "iam/role ec2/security-group ecr/repository",
+            "iam/role ec2/security-group ecr/repository efs/access-point",
         ),
-        ("sfn:ListStateMachines", "iam/role lambda/function"),
+        (
+            "sfn:ListStateMachines",
+            "iam/role lambda/function kinesis/stream firehose/delivery-stream",
+        ),
         ("events:DescribeConnection", "secretsmanager/secret"),
         ("eks:ListAccessEntries", "iam/role iam/user eks/cluster"),
         (
             "eks:ListClusters",
             "ec2/volume ecr/repository secretsmanager/secret ssm/parameter kms/key \
-             elbv2/target-group",
+             elbv2/target-group efs/file-system efs/access-point",
         ),
         ("s3:ListBuckets", "kms/key"),
         (
@@ -224,15 +230,29 @@ fn what_can_hide_a_use_is_marked() {
         ),
         (
             "kinesis:ListChannels",
-            "iam/role kms/key s3/bucket logs/log-group",
+            "kinesis/stream iam/role kms/key s3/bucket logs/log-group",
+        ),
+        ("kinesis:ListQueues", "kinesis/stream"),
+        (
+            "cloudfront:ListRealtimeLogConfigs",
+            "kinesis/stream iam/role",
         ),
         (
-            "kinesis:ListQueues",
-            "iam/role kms/key s3/bucket logs/log-group",
+            "cloudfront:ListDistributionTenants",
+            "wafv2/web-acl acm/certificate",
         ),
+        (
+            "logs:DescribeDestinations",
+            "kinesis/stream firehose/delivery-stream",
+        ),
+        ("logs:DescribeDeliveries", "firehose/delivery-stream"),
+        ("wafv2:ListRuleGroups", "wafv2/rule-group"),
         ("cognito-idp:ListGroups", "iam/role"),
         ("cloudwatch:GetDataset", "kms/key"),
-        ("cloudwatch:ListDashboards", "lambda/function"),
+        (
+            "cloudwatch:ListDashboards",
+            "lambda/function logs/log-group",
+        ),
         ("wafv2:ListLoggingConfigurations", "logs/log-group"),
     ] {
         let (service, name) = call.split_once(':').unwrap();

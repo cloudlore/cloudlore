@@ -116,3 +116,20 @@ fn an_input_can_come_from_an_earlier_answer() {
         );
     }
 }
+
+/// Many models only say it in a sentence. AWS can refuse more.
+#[test]
+fn a_page_is_not_larger_than_the_documentation_says() {
+    let most = |count: u32| {
+        changed(
+            "json = [",
+            &format!("input = {{ MaxResults = {count} }}\njson = ["),
+        )
+    };
+    let nothing: [&str; 0] = [];
+    assert_eq!(most(1000), nothing);
+    assert_eq!(
+        most(1001),
+        ["ListThings: input MaxResults: the number 1001 is not between 1 and 1000"]
+    );
+}

@@ -270,3 +270,41 @@ fn an_address_of_s3_leads_to_the_bucket() {
         )]
     );
 }
+
+/// Such as the command in the start script of a server that mounts a file system.
+#[test]
+fn an_id_inside_a_hidden_text_is_a_mention() {
+    let id = "fs-0a1b2c3d4e5f60718";
+    let found = |text: &str| {
+        let config = json!({"Get": {"Secret": text}});
+        targets(config, &[("files", &[id])])
+    };
+    for text in [
+        format!("mount -t efs {id}:/ /mnt"),
+        format!("mount -t nfs4 us-east-1a.{id}.efs.us-east-1.amazonaws.com:/ /mnt"),
+    ] {
+        assert_eq!(found(&text), [arn("files")], "{text}");
+    }
+    // One that is not here could be a part of a secret, and is not kept.
+    let nothing: [&str; 0] = [];
+    assert_eq!(found("mount -t efs fs-0a1b2c3d4e5f60719:/ /mnt"), nothing);
+    assert_eq!(found(&format!("x{id}9")), nothing);
+}
+
+/// A schedule can stop a database, which it names in the hidden text that it sends.
+#[test]
+fn the_name_of_a_database_needs_a_setting_that_says_so() {
+    let found = |setting: &str| {
+        let text = json!({ setting: "main" }).to_string();
+        let mut all = vec![
+            queue("own", json!({"Get": {"Secret": text}}), &[]),
+            queue("main", json!({}), &[]),
+        ];
+        all[1].resource.service = "rds".into();
+        all[1].resource.kind = "db-instance".into();
+        links(all).len()
+    };
+    assert_eq!(found("DbInstanceIdentifier"), 1);
+    assert_eq!(found("DB_INSTANCE"), 1);
+    assert_eq!(found("Stage"), 0);
+}

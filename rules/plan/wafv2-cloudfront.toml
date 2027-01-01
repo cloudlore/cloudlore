@@ -117,6 +117,12 @@ items = "LoggingConfigurations"
 key = "ResourceArn"
 
 [[limit]]
+call = "ListRuleGroups"
+reason = "Policies of Firewall Manager are not read. One can use a rule group of this account that no web ACL here names."
+hides_use = ["wafv2/rule-group"]
+about = ["wafv2/rule-group"]
+
+[[limit]]
 call = "ListLoggingConfigurations"
 reason = "Logs that Security Lake or a rule of CloudWatch turned on are not shown, only those that someone set for a web ACL. They can go to a log group."
 hides_use = ["logs/log-group"]

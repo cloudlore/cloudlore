@@ -72,6 +72,10 @@ impl Copy {
         let mut seen = HashSet::from([resource.id.clone()]);
         // What to say, and who it is said about. Those of the resource itself come first.
         let (mut direct, mut indirect) = (Groups::default(), Groups::default());
+        let mut has_use = direction == Direction::Uses;
+        // This resource and its own parts. What only watches it can be used by others, and that is no
+        // use of this one.
+        let mut whole = HashSet::from([resource.id.clone()]);
         while let Some(at) = waiting.pop_front() {
             let is_first = at.id == resource.id;
             let mut rows = query.query([&at.id])?;
@@ -95,6 +99,12 @@ impl Copy {
                     && end
                         .as_ref()
                         .is_some_and(|end| is_own_part(&at.full_kind(), &kind, &end.full_kind()));
+                has_use |= whole.contains(&at.id)
+                    && (is_first || !is_own_use)
+                    && !(is_part || is_about(&kind, end.as_ref()));
+                if let Some(end) = end.as_ref().filter(|_| is_part && whole.contains(&at.id)) {
+                    whole.insert(end.id.clone());
+                }
                 let label = if let Some(end) = &end {
                     end.label()
                 } else {
@@ -129,6 +139,32 @@ impl Copy {
                 }
             }
         }
+        let found = Found {
+            direct,
+            indirect,
+            has_use,
+        };
+        found.write(text, direction, none);
+        Ok(())
+    }
+}
+
+/// What links to a resource, or what it links to.
+struct Found {
+    direct: Groups,
+    /// Through those above
+    indirect: Groups,
+    /// Whether any of it is a use of the resource
+    has_use: bool,
+}
+
+impl Found {
+    fn write(self, text: &mut String, direction: Direction, none: &str) {
+        let Self {
+            direct,
+            indirect,
+            has_use,
+        } = self;
         let title = match direction {
             Direction::Uses => "Uses",
             Direction::UsedBy => "Used by",
@@ -138,6 +174,9 @@ impl Copy {
         } else {
             let _ = writeln!(text, "{title}:");
             direct.write(text);
+        }
+        if !has_use && !direct.is_empty() {
+            let _ = writeln!(text, "None of these is a use. Other than that: {none}");
         }
         if !indirect.is_empty() {
             let _ = writeln!(text, "{title}, through those:");
@@ -149,6 +188,11 @@ impl Copy {
                  are attached to. Ask `used-by` for them if it matters.\n",
             );
         }
-        Ok(())
     }
+}
+
+/// What is only about a resource, or made it: an alarm, what scales it, or a stack.
+fn is_about(kind: &str, from: Option<&Resource>) -> bool {
+    let is_stack = || from.is_some_and(|from| from.full_kind() == "cloudformation/stack");
+    ["scales", "watches"].contains(&kind) || kind == "contains" && is_stack()
 }

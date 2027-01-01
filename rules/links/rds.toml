@@ -18,6 +18,13 @@ type = "db-instance"
 field = "DescribeDBInstances.ActivityStreamKmsKeyId"
 kind = "encrypted_by"
 
+# Where the database writes who did what.
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.ActivityStreamKinesisStreamName"
+kind = "sends_to"
+names = "kinesis/stream"
+
 [[link]]
 type = "db-instance"
 field = "DescribeDBInstances.MasterUserSecret.KmsKeyId"
@@ -89,6 +96,13 @@ kind = "encrypted_by"
 type = "db-cluster"
 field = "DescribeDBClusters.ActivityStreamKmsKeyId"
 kind = "encrypted_by"
+
+# Where the database writes who did what.
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.ActivityStreamKinesisStreamName"
+kind = "sends_to"
+names = "kinesis/stream"
 
 [[link]]
 type = "db-cluster"

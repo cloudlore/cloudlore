@@ -38,6 +38,28 @@ fn a_rule_for_another_type_hides_nothing() {
     );
 }
 
+/// The same field one level deeper would stay in the copy.
+#[test]
+fn a_hide_rule_reaches_every_level_of_a_type_inside_itself() {
+    let hide = |field: &str| {
+        with_sensitive(&format!(
+            "{HIDE}[[hide]]\ntype = 'thing'\nfield = '{field}'"
+        ))
+    };
+    let nothing: [&str; 0] = [];
+    for good in ["GetThing.Test", "GetThing.Test.**.Text"] {
+        assert_eq!(hide(good), nothing, "{good}");
+    }
+    for bad in [
+        "GetThing.Test.Text",
+        "GetThing.Test.Not.Text",
+        "GetThing.Test.All.Text",
+    ] {
+        let why = "`Test` can have another one inside, so this needs `**`";
+        assert_eq!(hide(bad), [format!("sensitive: hide {bad}: {why}")]);
+    }
+}
+
 #[test]
 fn hide_and_keep_must_exist() {
     let hide = |field: &str| {

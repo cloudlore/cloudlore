@@ -71,6 +71,8 @@ fn values_that_name_nothing_are_ignored() {
         strip: String::new(),
         if_found: false,
         when: None,
+        or_names: Vec::new(),
+        with: None,
     };
     let rules = HashMap::from([("sqs", std::slice::from_ref(&rule))]);
     let hider = Hider::new(Vec::new()).unwrap();
@@ -164,6 +166,8 @@ fn a_link_says_what_every_statement_allows() {
         strip: String::new(),
         if_found: false,
         when: None,
+        or_names: Vec::new(),
+        with: None,
     };
     let rules = HashMap::from([("sqs", std::slice::from_ref(&rule))]);
     let hider = Hider::new(Vec::new()).unwrap();
@@ -268,6 +272,92 @@ fn an_exact_name_wins_over_a_wildcard_in_the_same_field() {
         assert_eq!(links.len(), 1, "{links:?}");
         assert_eq!(links[0].to_ref, exact);
         assert_eq!(links[0].by_wildcard, by_wildcard);
+    }
+}
+
+/// Two clusters can have a service with the same name. The ARN has both names.
+#[test]
+fn a_part_of_an_arn_can_come_from_next_to_the_field() {
+    let rule = LinkRule {
+        arn: Some("arn:aws:sqs:{region}:{account}:{with}-{}".into()),
+        with: Some(With {
+            at: "Get.**[Of=sqs]".into(),
+            field: "Parts[Name=Group].Value".into(),
+            or_arn: Some("arn:aws:sqs:{region}:{account}:{}".into()),
+        }),
+        ..rule("Get.**[Of=sqs].Parts[Name=Queue].Value", "watches")
+    };
+    let part = |name: &str, value: &str| json!({"Name": name, "Value": value});
+    let metric = |parts: Vec<Value>| json!({"Of": "sqs", "Parts": parts});
+    let found = |rule: &LinkRule, metrics: Vec<Value>| -> Vec<String> {
+        let all = vec![
+            queue("own", json!({"Get": {"Metrics": metrics}}), &[]),
+            queue("a-jobs", json!({}), &[]),
+            queue("b-jobs", json!({}), &[]),
+            queue("jobs", json!({}), &[]),
+        ];
+        let links = by_rule(rule, all).into_iter();
+        links.map(|(_, to, _)| to).collect()
+    };
+    let in_group = |group| metric(vec![part("Queue", "jobs"), part("Group", group)]);
+    assert_eq!(found(&rule, vec![in_group("b")]), [arn("b-jobs")]);
+    let both = vec![in_group("a"), in_group("b")];
+    assert_eq!(found(&rule, both), [arn("a-jobs"), arn("b-jobs")]);
+    assert_eq!(found(&rule, vec![in_group("gone")]), [arn("gone-jobs")]);
+    let alone = || vec![metric(vec![part("Queue", "jobs")])];
+    assert_eq!(found(&rule, alone()), [arn("jobs")]);
+    let mut without = rule;
+    without.with.as_mut().unwrap().or_arn = None;
+    assert!(found(&without, alone()).is_empty());
+}
+
+/// An alarm can watch a queue of another account. One here with the same name is not it.
+#[test]
+fn a_name_in_another_account_is_not_one_here() {
+    let rule = LinkRule {
+        names: Some("queue".into()),
+        ..rule("Get.**.Queue", "watches")
+    };
+    for (account, expected) in [
+        (json!("999988887777"), Vec::new()),
+        (json!("000000000000"), vec![arn("jobs")]),
+        (json!(null), vec![arn("jobs")]),
+    ] {
+        let config = json!({"Get": {"Metrics": [{"AccountId": account, "Of": {"Queue": "jobs"}}]}});
+        let all = vec![queue("own", config, &[]), queue("jobs", json!({}), &[])];
+        let links = by_rule(&rule, all).into_iter();
+        let links: Vec<String> = links.map(|(_, to, _)| to).collect();
+        assert_eq!(links, expected, "{account}");
+    }
+}
+
+/// Otherwise `unused` says that the alarm watches something that is gone.
+#[test]
+fn a_name_that_two_have_is_not_one_that_is_gone() {
+    let rule = LinkRule {
+        names: Some("queue".into()),
+        ..rule("Get.Queue", "watches")
+    };
+    for (count, is_open) in [(0, false), (2, true)] {
+        let mut all = vec![queue("own", json!({"Get": {"Queue": "jobs"}}), &[])];
+        for number in 0..count {
+            let mut other = queue("jobs", json!({}), &[]);
+            other.resource.arn = Some(arn(&format!("{number}/jobs")));
+            all.push(other);
+        }
+        let rules = HashMap::from([("sqs", std::slice::from_ref(&rule))]);
+        let hider = Hider::new(Vec::new()).unwrap();
+        Finder::new().unwrap().connect(&mut all, &rules, &hider);
+        let links = &all[0].resource.links;
+        assert_eq!(links.len(), 1, "{links:?}");
+        assert_eq!(links[0].to_ref, "jobs");
+        assert_eq!(links[0].by_wildcard, is_open);
+        let detail = if is_open {
+            "more than one has this name"
+        } else {
+            ""
+        };
+        assert_eq!(links[0].detail, detail);
     }
 }
 

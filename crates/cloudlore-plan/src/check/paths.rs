@@ -1,8 +1,8 @@
 //! Finds paths that lead nowhere. cloudlore would silently find nothing there.
 
-use super::files::{Entry, Fields, Plan, Rules};
+use super::files::{Entry, Fields, Plan, Rules, TypedField};
 use super::{answer_of, call_of};
-use crate::answer::Answer;
+use crate::answer::{ANY_DEPTH, Answer};
 use crate::model::Model;
 
 /// What the place at the end of a path must be.
@@ -42,6 +42,10 @@ pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
         if let Some(when) = &link.when {
             rule("links: when", Some(&link.kind), when, Want::Anything);
         }
+        if let Some(with) = &link.with {
+            let field = format!("{}.{}", with.at, with.field);
+            rule("links: with", Some(&link.kind), &field, Want::Text);
+        }
         let parent = link.field.rsplit_once('.').map_or("", |(parent, _)| parent);
         for field in &link.detail {
             let field = format!("{parent}.{field}");
@@ -67,7 +71,68 @@ pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
     for hide in rules.sensitive.hide.iter().filter(|h| has_filter(&h.field)) {
         found.push(format!("sensitive: hide {}: {NO_FILTER}", hide.field));
     }
+    for hide in &rules.sensitive.hide {
+        let level = one_level(model, &rules.plan, &hide.kind, &hide.field);
+        found.extend(level.map(|name| {
+            format!(
+                "sensitive: hide {}: `{name}` can have another one inside, so this needs `**`",
+                hide.field
+            )
+        }));
+    }
+    for link in &rules.links.link {
+        let why = wrong_part(link);
+        found.extend(why.map(|why| format!("links: {}: {why}", link.field)));
+    }
     found
+}
+
+/// What is wrong with the second part of the ARN in a link.
+fn wrong_part(link: &TypedField) -> Option<String> {
+    let has_place = link.arn.as_ref().is_some_and(|arn| arn.contains("{with}"));
+    let Some(with) = &link.with else {
+        return has_place.then(|| "nothing gives a value for {with}".to_string());
+    };
+    let rest = link.field.strip_prefix(with.at.as_str());
+    if !rest.is_some_and(|rest| rest.starts_with('.')) {
+        return Some(format!("with: it does not start with {}", with.at));
+    }
+    if with
+        .or_arn
+        .as_ref()
+        .is_some_and(|arn| arn.contains("{with}"))
+    {
+        return Some("with: or_arn is for when there is no {with}".to_string());
+    }
+    (!has_place).then(|| "with: the ARN has no {with}".to_string())
+}
+
+/// The first step of a path after which the same type can come again, if the path goes on with a
+/// name. Then it only reaches some of them.
+fn one_level<'a>(model: &Model, plan: &Plan, kind: &str, field: &'a str) -> Option<&'a str> {
+    let (call, rest) = field.split_once('.')?;
+    let steps: Vec<&str> = rest.split('.').collect();
+    for entry in plan.entries().filter(|entry| entry.stored_as() == call) {
+        for fields in entry.finds().iter().filter(|fields| fields.kind == kind) {
+            let Some(answer) = answer_of(model, plan, entry) else {
+                continue;
+            };
+            for (at, next) in steps.iter().enumerate().skip(1) {
+                let start = fields.whole_path(&steps[..at].join("."));
+                let places = answer.find(&start).unwrap_or_default();
+                let is_deep = places
+                    .into_iter()
+                    .any(|place| answer.is_inside_itself(place));
+                if is_deep && *next != ANY_DEPTH {
+                    return Some(steps[at - 1]);
+                }
+                if *next == ANY_DEPTH {
+                    break;
+                }
+            }
+        }
+    }
+    None
 }
 
 /// Checks a field of another service that `section` names, given that service's model and plan.

@@ -91,7 +91,7 @@ reason = "Not collected yet. Whether the account committed to pay for a minimum 
 [[skip]]
 call = "DescribeChannel"
 reason = "Not collected yet. Channels, which deliver the records of a stream by themselves, are not shown. They can use a role, a key, a bucket and a log group."
-hides_use = ["iam/role", "kms/key", "s3/bucket", "logs/log-group"]
+hides_use = ["iam/role", "kms/key", "s3/bucket", "logs/log-group", "kinesis/stream"]
 about = ["kinesis/channel"]
 
 [[skip]]
@@ -100,8 +100,8 @@ reason = "Returns the limits of the account, not configuration."
 
 [[skip]]
 call = "DescribeQueue"
-reason = "Not collected yet. Queues inside a stream are not shown. They can use a role, a key and a log group, and a bucket for what they could not deliver."
-hides_use = ["iam/role", "kms/key", "s3/bucket", "logs/log-group"]
+reason = "Not collected yet. Queues inside a stream are not shown. Each reads a stream."
+hides_use = ["kinesis/stream"]
 about = ["kinesis/queue"]
 
 [[skip]]
@@ -123,13 +123,13 @@ reason = "Blocked. Returns what is needed to read records."
 [[skip]]
 call = "ListChannels"
 reason = "Not collected yet. Channels, which deliver the records of a stream by themselves, are not shown. They can use a role, a key, a bucket and a log group."
-hides_use = ["iam/role", "kms/key", "s3/bucket", "logs/log-group"]
+hides_use = ["iam/role", "kms/key", "s3/bucket", "logs/log-group", "kinesis/stream"]
 about = ["kinesis/channel"]
 
 [[skip]]
 call = "ListQueues"
-reason = "Not collected yet. Queues inside a stream are not shown. They can use a role, a key and a log group, and a bucket for what they could not deliver."
-hides_use = ["iam/role", "kms/key", "s3/bucket", "logs/log-group"]
+reason = "Not collected yet. Queues inside a stream are not shown. Each reads a stream."
+hides_use = ["kinesis/stream"]
 about = ["kinesis/queue"]
 
 [[skip]]

@@ -98,7 +98,7 @@ pub(crate) fn next_page(
     if let Some(path) = &call.has_more
         && values_at(answer, path).into_iter().any(is_true)
     {
-        return Err("there is more, and AWS gives no way to ask for it");
+        return Err("there is more, and cloudlore cannot ask for it");
     }
     let Some(paging) = &call.paging else {
         return Ok(None);

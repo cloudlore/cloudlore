@@ -34,11 +34,12 @@ items = "UserPools"
 name = "Id"
 title = "Name"
 arn = "arn:aws:cognito-idp:{region}:{account}:userpool/{name}"
-# The last two are how others say who signed someone in.
+# The others are how someone else says who signed a person in. The last one is for pools with the newer issuer.
 refs = [
     "Id",
     "cognito-idp.{region}.amazonaws.com/{name}",
     "https://cognito-idp.{region}.amazonaws.com/{name}",
+    "https://issuer-cognito-idp.{region}.amazonaws.com/{name}",
 ]
 
 # AWS gives the next two no ARN. Two apps of one pool can have the same name.
@@ -261,7 +262,7 @@ reason = "Blocked. Returns an address where a file with users can be sent to."
 
 [[skip]]
 call = "ListUserPoolClientSecrets"
-reason = "Blocked. Returns the secrets of an app."
+reason = "Blocked. About the secrets of an app. AWS only returns their IDs, but the answer has a field for the secret."
 
 [[skip]]
 call = "ListUserPoolReplicas"

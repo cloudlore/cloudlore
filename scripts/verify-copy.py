@@ -1455,8 +1455,9 @@ def firehose(s):
         answer = s.ask("list-delivery-streams", *more)
         if answer is None:
             return
-        names += answer.get("DeliveryStreamNames") or []
-        if not answer.get("HasMoreDeliveryStreams") or not names:
+        page = answer.get("DeliveryStreamNames") or []
+        names += page
+        if not answer.get("HasMoreDeliveryStreams") or not page:
             break
         more = [f"--exclusive-start-delivery-stream-name={names[-1]}"]
     s.complete.add("delivery-stream")

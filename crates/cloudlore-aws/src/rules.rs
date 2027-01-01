@@ -13,7 +13,7 @@ use thiserror::Error;
 use field_files::{LinkFile, SensitiveFile, SummaryFile};
 use plan_file::{LeftOut, NoDetail};
 
-pub(crate) use field_files::LinkRule;
+pub(crate) use field_files::{LinkRule, With};
 pub(crate) use fixes::{ArnFix, arn_fixes, field_rules};
 pub use plan_file::Service;
 pub(crate) use plan_file::{

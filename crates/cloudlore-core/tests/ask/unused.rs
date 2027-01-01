@@ -731,12 +731,25 @@ fn alarms_and_scaling_are_no_use() {
         resource("sqs", "queue", "jobs"),
         resource("sns", "topic", "on-call"),
         resource("dynamodb", "table", "orders"),
+        about(alarm("cpu"), "watches", "arn:aws:rds:::db-cluster/main"),
+        resource("rds", "db-cluster", "main"),
+        about(alarm("cpu-2"), "watches", "arn:aws:rds:::db-cluster/in-use"),
+        about(
+            resource("lambda", "function", "app"),
+            "mentions",
+            "arn:aws:rds:::db-cluster/in-use",
+        ),
+        resource("rds", "db-cluster", "in-use"),
     ];
     let copy = Copy::write("ask-alarms", all, Status::Ok);
     let text = open(&copy).unused(None).unwrap();
     assert_eq!(
         section(&text, "Nothing in this copy uses these:"),
-        ["- dynamodb/table: orders", "- sqs/queue: jobs"]
+        [
+            "- dynamodb/table: orders",
+            "- lambda/function: app",
+            "- sqs/queue: jobs"
+        ]
     );
     assert_eq!(
         section(&text, GONE),
@@ -755,6 +768,21 @@ fn alarms_and_scaling_are_no_use() {
           application-autoscaling/scaling-policy/busy"
         ]
     );
+    // So they do not take away the doubt.
+    for (name, doubt) in [
+        ("dynamodb/table/orders", "nothing found"),
+        (
+            "rds/db-cluster/main",
+            "nothing found, but programs may know its address",
+        ),
+    ] {
+        let line = format!("None of these is a use. Other than that: {doubt}\n");
+        let text = used_by(&copy, name);
+        assert!(text.contains(&line), "{text}");
+        assert!(show(&copy, name).contains(&line), "{name}");
+    }
+    assert!(!used_by(&copy, "topic/on-call").contains("None of these"));
+    assert!(!used_by(&copy, "rds/db-cluster/in-use").contains("None of these"));
     let text = used_by(&copy, "alarm/slow");
     let all = "- watches: cloudwatch/composite-alarm/all, sqs/queue/jobs";
     assert_eq!(section(&text, "Used by:"), [all]);

@@ -42,6 +42,23 @@ pub(crate) struct LinkRule {
     pub(crate) if_found: bool,
     /// Only counts if this path has a value too.
     pub(crate) when: Option<String>,
+    /// Other types that the name can be of, if none of the first has it.
+    #[serde(default)]
+    pub(crate) or_names: Vec<String>,
+    /// Another part of `arn`, which is there as `{with}`.
+    pub(crate) with: Option<With>,
+}
+
+/// A part of an ARN that is near the field, such as the cluster of a service.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct With {
+    /// The start of the path in `field`. Both parts are inside one of these.
+    pub(crate) at: String,
+    /// Where the other part is, from there
+    pub(crate) field: String,
+    /// The ARN if there is no other part. Without this, there is no link then.
+    pub(crate) or_arn: Option<String>,
 }
 
 #[derive(Deserialize)]

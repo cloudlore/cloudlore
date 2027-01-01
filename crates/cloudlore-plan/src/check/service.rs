@@ -1,7 +1,9 @@
 //! Checks what the plan says about the service itself: its address, its name in signatures and the
 //! format of its requests. With a mistake here, every call fails or goes to the wrong place.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+
+use toml::{Table, Value};
 
 use super::files::Plan;
 use crate::model::{Format, Model};
@@ -46,39 +48,146 @@ pub fn problems(model: &Model, plan: &Plan) -> Vec<String> {
 
 /// A second plan is for what the service keeps in one place for all regions. The rest has to be the same:
 /// the other checks look at both together, so they do not see what only one of them lacks.
-pub fn part_problems(whole: &Plan, part: &Plan) -> Vec<String> {
-    let host = whole.host.replace("{region}", "us-east-1");
-    let target = |plan: &Plan| {
-        let protocol = &plan.protocol;
-        (
-            protocol.format.clone(),
-            protocol.version.clone(),
-            protocol.target.clone(),
-        )
+pub fn part_problems(whole: &Table, part: &Table) -> Vec<String> {
+    let text = |plan: &Table, name: &str| {
+        let value = plan.get(name).and_then(Value::as_str);
+        value.unwrap_or_default().to_string()
     };
+    let host = text(whole, "host").replace("{region}", "us-east-1");
+    let is_same = |name: &str| part.get(name) == whole.get(name);
     let settings = [
-        ("host", part.host == host),
-        ("global", part.global),
-        ("signing_name", part.signing_name == whole.signing_name),
-        ("protocol", target(part) == target(whole)),
+        ("host", text(part, "host") == host),
+        ("global", part.get("global") == Some(&Value::Boolean(true))),
+        ("signing_name", is_same("signing_name")),
+        ("protocol", is_same("protocol")),
+        // Both share the limits, by their place in this list.
+        ("rate", is_same("rate")),
     ];
     let wrong = settings.into_iter().filter(|(_, is_right)| !is_right);
-    let wrong =
-        wrong.map(|(what, _)| format!("{what} does not fit the first plan of this service"));
-    // What each call reads, and whether that has the tags.
-    let reads = |plan: &Plan| -> BTreeSet<(String, String, bool)> {
-        let entries = plan.entries().flat_map(|entry| {
-            let finds = entry.finds().iter();
-            finds.map(|find| (entry.call.clone(), find.kind.clone(), find.tags.is_some()))
-        });
-        entries.collect()
-    };
-    let (ours, theirs) = (reads(part), reads(whole));
+    let mut found: Vec<String> = wrong
+        .map(|(what, _)| format!("{what} does not fit the first plan of this service"))
+        .collect();
+    let only_first = ["also", "version", "skip", "no_detail"];
+    let misplaced = only_first.iter().filter(|name| part.contains_key(**name));
+    found.extend(
+        misplaced.map(|name| format!("[[{name}]] belongs in the first plan of this service")),
+    );
+    let (ours, theirs) = (requests(part), requests(whole));
     let differ = ours.symmetric_difference(&theirs);
-    let differ = differ.map(|(call, kind, _)| {
+    let differ: BTreeSet<_> = differ.map(|(call, kind, _)| (call, kind)).collect();
+    found.extend(differ.into_iter().map(|(call, kind)| {
         format!("{call} for `{kind}` is not the same as in the first plan of this service")
+    }));
+    let (ours, theirs) = (sent_texts(part), sent_texts(whole));
+    if ours == theirs {
+        found.push("it asks for the same as the first plan of this service".to_string());
+    }
+    for (input, values) in &ours {
+        let others = theirs.get(input).cloned().unwrap_or_default();
+        if *values != others {
+            found.extend(values.intersection(&others).map(|value| {
+                format!("one plan of this service sends {input} = {value} everywhere, and the other only sometimes")
+            }));
+        }
+    }
+    let arns = |plan: &Table| -> BTreeSet<String> {
+        let finds = finds(plan).into_iter();
+        let arns = finds.filter_map(|find| find.get("arn_like")?.as_str().map(str::to_string));
+        arns.map(|arn| arn.replace("{region}", "us-east-1"))
+            .collect()
+    };
+    let (ours, theirs) = (arns(part), arns(whole));
+    found.extend(
+        ours.intersection(&theirs)
+            .map(|arn| format!("arn_like {arn} is the same as in the first plan of this service")),
+    );
+    found
+}
+
+/// Every table in the lists of calls.
+fn entries(plan: &Table) -> Vec<&Table> {
+    let lists = ["list", "join", "detail", "limit"].into_iter();
+    let lists = lists.filter_map(|name| plan.get(name)?.as_array());
+    lists.flatten().filter_map(Value::as_table).collect()
+}
+
+/// What each entry finds, which is in the entry itself if it is only one type.
+fn finds(plan: &Table) -> Vec<&Table> {
+    let entries = entries(plan).into_iter();
+    let all = entries.flat_map(|entry| match entry.get("find").and_then(Value::as_array) {
+        Some(finds) => finds.iter().filter_map(Value::as_table).collect(),
+        None => vec![entry],
     });
-    wrong.chain(differ).collect()
+    all.collect()
+}
+
+/// The call, the types and everything else of each entry, except what makes the two plans differ: the
+/// texts that are sent, the name for the answer and the ARNs.
+fn requests(plan: &Table) -> BTreeSet<(String, String, String)> {
+    let all = entries(plan).into_iter().map(|entry| {
+        let mut entry = entry.clone();
+        entry.remove("save_as");
+        if let Some(Value::Table(input)) = entry.get_mut("input") {
+            for (_, value) in input.iter_mut().filter(|(_, value)| value.is_str()) {
+                *value = Value::String(String::new());
+            }
+        }
+        let mut kinds = Vec::new();
+        let mut finish = |find: &mut Table| {
+            find.remove("arn");
+            find.remove("arn_like");
+            kinds.extend(find.get("type").and_then(Value::as_str).map(str::to_string));
+        };
+        finish(&mut entry);
+        if let Some(Value::Array(finds)) = entry.get_mut("find") {
+            for find in finds.iter_mut().filter_map(Value::as_table_mut) {
+                finish(find);
+            }
+        }
+        let call = entry
+            .get("call")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        (call.to_string(), kinds.join(", "), entry.to_string())
+    });
+    all.collect()
+}
+
+/// The texts that the calls of a plan send, by input.
+fn sent_texts(plan: &Table) -> BTreeMap<String, BTreeSet<String>> {
+    let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for entry in entries(plan) {
+        let input = entry.get("input").and_then(Value::as_table);
+        for (name, value) in input.into_iter().flatten() {
+            if let Some(text) = value.as_str() {
+                found
+                    .entry(name.clone())
+                    .or_default()
+                    .insert(text.to_string());
+            }
+        }
+    }
+    found
+}
+
+/// A fixed region is wrong in every other one.
+pub fn fixed_regions(plan: &Table) -> Vec<String> {
+    if plan.get("global") == Some(&Value::Boolean(true)) {
+        return Vec::new();
+    }
+    let is_fixed = |find: &&Table| {
+        let arns = ["arn", "arn_like"].into_iter();
+        let mut arns = arns.filter_map(|name| find.get(name)?.as_str());
+        arns.any(|arn| {
+            let region = arn.split(':').nth(3).unwrap_or_default();
+            arn.starts_with("arn:") && !region.is_empty() && region != "{region}"
+        })
+    };
+    let wrong = finds(plan).into_iter().filter(is_fixed);
+    let kinds = wrong.filter_map(|find| find.get("type")?.as_str());
+    kinds
+        .map(|kind| format!("type `{kind}`: only a global plan can have a region in its ARN"))
+        .collect()
 }
 
 /// Without these, the check above has nothing to compare.

@@ -127,3 +127,40 @@ fn also_needs_a_field_that_exists() {
         ["[[also]] ListThings.OtherArn: `Things` has no `OtherArn`"]
     );
 }
+
+#[test]
+fn another_part_of_an_arn_has_to_be_there() {
+    let link = |with: &str| {
+        let text = format!(
+            "[[link]]\ntype = 'thing'\nkind = 'watches'\nfield = 'GetThing.Env.Value'\n{with}"
+        );
+        with_rules(|rules| rules.links = toml::from_str(&text).unwrap())
+    };
+    let good = "arn = 'arn:aws:x:::{with}/{}'\nwith = { at = 'GetThing.Env', field = 'Name' }";
+    let nothing: [&str; 0] = [];
+    assert_eq!(link(good), nothing);
+    for (from, to, why) in [
+        (
+            "'Name'",
+            "'Nam'",
+            "links: with GetThing.Env.Nam: `Env` has no `Nam`",
+        ),
+        (
+            "GetThing.Env",
+            "GetThing.Extra",
+            "links: GetThing.Env.Value: with: it does not start with GetThing.Extra",
+        ),
+        (
+            "{with}/",
+            "",
+            "links: GetThing.Env.Value: with: the ARN has no {with}",
+        ),
+    ] {
+        assert_eq!(link(&good.replace(from, to)), [why]);
+    }
+    let without = "arn = 'arn:aws:x:::{with}/{}'";
+    assert_eq!(
+        link(without),
+        ["links: GetThing.Env.Value: nothing gives a value for {with}"]
+    );
+}

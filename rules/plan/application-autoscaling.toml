@@ -190,9 +190,10 @@ name = "ResourceId"
 arn = "ScalableTargetARN"
 arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
 
+# AWS takes 50 in the other two calls, and only 10 here.
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "ecs", MaxResults = 50 }
+input = { ServiceNamespace = "ecs", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -206,7 +207,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "dynamodb", MaxResults = 50 }
+input = { ServiceNamespace = "dynamodb", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -219,7 +220,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "lambda", MaxResults = 50 }
+input = { ServiceNamespace = "lambda", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -232,7 +233,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "rds", MaxResults = 50 }
+input = { ServiceNamespace = "rds", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -245,7 +246,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "elasticache", MaxResults = 50 }
+input = { ServiceNamespace = "elasticache", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -258,7 +259,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "neptune", MaxResults = 50 }
+input = { ServiceNamespace = "neptune", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -271,7 +272,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "ec2", MaxResults = 50 }
+input = { ServiceNamespace = "ec2", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -284,7 +285,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "appstream", MaxResults = 50 }
+input = { ServiceNamespace = "appstream", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -297,7 +298,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "sagemaker", MaxResults = 50 }
+input = { ServiceNamespace = "sagemaker", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -310,7 +311,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "comprehend", MaxResults = 50 }
+input = { ServiceNamespace = "comprehend", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -323,7 +324,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "cassandra", MaxResults = 50 }
+input = { ServiceNamespace = "cassandra", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -336,7 +337,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "kafka", MaxResults = 50 }
+input = { ServiceNamespace = "kafka", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -349,7 +350,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "elasticmapreduce", MaxResults = 50 }
+input = { ServiceNamespace = "elasticmapreduce", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -362,7 +363,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "workspaces", MaxResults = 50 }
+input = { ServiceNamespace = "workspaces", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]
@@ -375,7 +376,7 @@ has_parts = true
 
 [[list]]
 call = "DescribeScalingPolicies"
-input = { ServiceNamespace = "custom-resource", MaxResults = 50 }
+input = { ServiceNamespace = "custom-resource", MaxResults = 10 }
 paging = { input = "NextToken", output = "NextToken" }
 
 [[list.find]]

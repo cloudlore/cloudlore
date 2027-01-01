@@ -7,7 +7,7 @@
 #   Anything else after the arrow is the text of a resource that cloudlore does not collect.
 # A table instead of a text can have more:
 #   value: what AWS writes, if it is longer than the key. `{}` stands for the key.
-#   beside: other fields next to it. detail: what the link says about itself.
+#   beside: other fields next to it. beside_list: another item of the list that it is in. detail: what the link says about itself.
 #   only_if: another field that has to be there. if_found: no link without the other resource.
 #   ignores: a value that means nothing.
 #   others: how many other links come out of the same fields. Without this, there must be none.
@@ -369,6 +369,11 @@
 "DescribeServices.taskSets.networkConfiguration.awsvpcConfiguration.subnets" = "in_network -> ec2/subnet by id"
 "DescribeServices.taskSets.loadBalancers.targetGroupArn" = "routes_to <- elbv2/target-group by arn"
 "DescribeServices.roleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS itself" }
+"DescribeServices.deploymentConfiguration.alarms.alarmNames" = [
+    { link = "mentions -> cloudwatch/alarm by name", detail = "to stop a bad deployment" },
+    { link = "mentions -> cloudwatch/composite-alarm by name", detail = "to stop a bad deployment" },
+    { link = "mentions -> cloudwatch/log-alarm by name", detail = "to stop a bad deployment" },
+]
 "DescribeServices.loadBalancers.advancedConfiguration.roleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS itself" }
 "DescribeServices.deploymentConfiguration.lifecycleHooks.roleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS itself" }
 "DescribeServices.deployments.volumeConfigurations.managedEBSVolume.roleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS itself" }
@@ -430,10 +435,12 @@
 "DescribeCacheClusters.CacheSubnetGroupName" = "in_network -> elasticache/subnet-group by name"
 "DescribeCacheClusters.ReplicationGroupId" = "member_of -> elasticache/replication-group by name"
 "DescribeCacheClusters.LogDeliveryConfigurations.DestinationDetails.CloudWatchLogsDetails.LogGroup" = "mentions -> logs/log-group by name"
+"DescribeCacheClusters.LogDeliveryConfigurations.DestinationDetails.KinesisFirehoseDetails.DeliveryStream" = "sends_to -> firehose/delivery-stream by name"
 
 [links."elasticache/replication-group"]
 "DescribeReplicationGroups.KmsKeyId" = "encrypted_by -> kms/key by arn"
 "DescribeReplicationGroups.LogDeliveryConfigurations.DestinationDetails.CloudWatchLogsDetails.LogGroup" = "mentions -> logs/log-group by name"
+"DescribeReplicationGroups.LogDeliveryConfigurations.DestinationDetails.KinesisFirehoseDetails.DeliveryStream" = "sends_to -> firehose/delivery-stream by name"
 
 [links."elasticache/serverless-cache"]
 "DescribeServerlessCaches.SecurityGroupIds" = "protected_by -> ec2/security-group by id"
@@ -588,6 +595,7 @@
 "DescribeDBInstances.KmsKeyId" = "encrypted_by -> kms/key by arn"
 "DescribeDBInstances.PerformanceInsightsKMSKeyId" = "encrypted_by -> kms/key by arn"
 "DescribeDBInstances.ActivityStreamKmsKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeDBInstances.ActivityStreamKinesisStreamName" = "sends_to -> kinesis/stream by name"
 "DescribeDBInstances.MasterUserSecret.KmsKeyId" = "encrypted_by -> kms/key by arn"
 "DescribeDBInstances.MonitoringRoleArn" = "assumes_role -> iam/role by arn"
 "DescribeDBInstances.AssociatedRoles.RoleArn" = "assumes_role -> iam/role by arn"
@@ -603,6 +611,7 @@
 "DescribeDBClusters.KmsKeyId" = "encrypted_by -> kms/key by arn"
 "DescribeDBClusters.PerformanceInsightsKMSKeyId" = "encrypted_by -> kms/key by arn"
 "DescribeDBClusters.ActivityStreamKmsKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeDBClusters.ActivityStreamKinesisStreamName" = "sends_to -> kinesis/stream by name"
 "DescribeDBClusters.MasterUserSecret.KmsKeyId" = "encrypted_by -> kms/key by arn"
 "DescribeDBClusters.MonitoringRoleArn" = "assumes_role -> iam/role by arn"
 "DescribeDBClusters.AssociatedRoles.DBClusterRole.RoleArn" = "assumes_role -> iam/role by arn"
@@ -715,6 +724,11 @@
 "DescribeAlarms.**[Namespace=AWS/DynamoDB].Dimensions[Name=TableName].Value" = "watches -> dynamodb/table by name"
 "DescribeAlarms.**[Namespace=AWS/RDS].Dimensions[Name=DBInstanceIdentifier].Value" = "watches -> rds/db-instance by name"
 "DescribeAlarms.**[Namespace=AWS/RDS].Dimensions[Name=DBClusterIdentifier].Value" = "watches -> rds/db-cluster by name"
+"DescribeAlarms.**[Namespace=AWS/Neptune].Dimensions[Name=DBInstanceIdentifier].Value" = "watches -> rds/db-instance by name"
+"DescribeAlarms.**[Namespace=AWS/Neptune].Dimensions[Name=DBClusterIdentifier].Value" = "watches -> rds/db-cluster by name"
+"DescribeAlarms.**[Namespace=AWS/DocDB].Dimensions[Name=DBInstanceIdentifier].Value" = "watches -> rds/db-instance by name"
+"DescribeAlarms.**[Namespace=AWS/DocDB].Dimensions[Name=DBClusterIdentifier].Value" = "watches -> rds/db-cluster by name"
+"DescribeAlarms.**[Namespace=AWS/ECR].Dimensions[Name=RepositoryName].Value" = "watches -> ecr/repository by name"
 "DescribeAlarms.**[Namespace=AWS/ElastiCache].Dimensions[Name=CacheClusterId].Value" = "watches -> elasticache/cluster by name"
 "DescribeAlarms.**[Namespace=AWS/ElastiCache].Dimensions[Name=ReplicationGroupId].Value" = "watches -> elasticache/replication-group by name"
 "DescribeAlarms.**[Namespace=AWS/EC2].Dimensions[Name=InstanceId].Value" = "watches -> ec2/instance by id"
@@ -723,9 +737,9 @@
 "DescribeAlarms.**[Namespace=AWS/AutoScaling].Dimensions[Name=AutoScalingGroupName].Value" = "watches -> autoscaling/group by name"
 "DescribeAlarms.**[Namespace=AWS/EBS].Dimensions[Name=VolumeId].Value" = "watches -> ec2/volume by id"
 "DescribeAlarms.**[Namespace=AWS/NATGateway].Dimensions[Name=NatGatewayId].Value" = "watches -> ec2/nat-gateway by id"
-"DescribeAlarms.**[Namespace=AWS/ECS].Dimensions[Name=ServiceName].Value" = "watches -> ecs/service by name"
+"DescribeAlarms.**[Namespace=AWS/ECS].Dimensions[Name=ServiceName].Value" = { link = "watches -> ecs/service by name", beside_list = { Name = "ClusterName", Value = "main" }, others = 1 }
 "DescribeAlarms.**[Namespace=AWS/ECS].Dimensions[Name=ClusterName].Value" = "watches -> ecs/cluster by name"
-"DescribeAlarms.**[Namespace=ECS/ContainerInsights].Dimensions[Name=ServiceName].Value" = "watches -> ecs/service by name"
+"DescribeAlarms.**[Namespace=ECS/ContainerInsights].Dimensions[Name=ServiceName].Value" = { link = "watches -> ecs/service by name", beside_list = { Name = "ClusterName", Value = "main" }, others = 1 }
 "DescribeAlarms.**[Namespace=ECS/ContainerInsights].Dimensions[Name=ClusterName].Value" = "watches -> ecs/cluster by name"
 "DescribeAlarms.**[Namespace=ContainerInsights].Dimensions[Name=ClusterName].Value" = "watches -> eks/cluster by name"
 "DescribeAlarms.**[Namespace=AWS/ApplicationELB].Dimensions[Name=LoadBalancer].Value" = { link = "watches -> elbv2/load-balancer by name", value = "app/{}/1" }
@@ -737,7 +751,8 @@
 "DescribeAlarms.**[Namespace=AWS/ApiGateway].Dimensions[Name=ApiId].Value" = "watches -> apigatewayv2/api by id"
 "DescribeAlarms.**[Namespace=AWS/CloudFront].Dimensions[Name=DistributionId].Value" = "watches -> cloudfront/distribution by id"
 "DescribeAlarms.**[Namespace=AWS/States].Dimensions[Name=StateMachineArn].Value" = "watches -> sfn/state-machine by arn"
-"DescribeAlarms.**[Namespace=AWS/Events].Dimensions[Name=RuleName].Value" = "watches -> events/rule by name"
+"DescribeAlarms.**[Namespace=AWS/States].Dimensions[Name=ActivityArn].Value" = "watches -> sfn/activity by arn"
+"DescribeAlarms.**[Namespace=AWS/Events].Dimensions[Name=RuleName].Value" = { link = "watches -> events/rule by name", beside_list = { Name = "EventBusName", Value = "shop-bus" } }
 "DescribeAlarms.**[Namespace=AWS/Scheduler].Dimensions[Name=ScheduleGroup].Value" = "watches -> scheduler/schedule-group by name"
 "DescribeAlarms.**[Namespace=AWS/Logs].Dimensions[Name=LogGroupName].Value" = "watches -> logs/log-group by name"
 "DescribeAlarms.**[Namespace=AWS/CertificateManager].Dimensions[Name=CertificateArn].Value" = "watches -> acm/certificate by arn"
@@ -754,7 +769,11 @@
 "ChildAlarms.MetricAlarms.AlarmArn" = "watches -> cloudwatch/alarm by arn"
 "ChildAlarms.LogAlarms.AlarmArn" = "watches -> cloudwatch/log-alarm by arn"
 "ChildAlarms.CompositeAlarms.AlarmArn" = "watches -> cloudwatch/composite-alarm by arn"
-"DescribeAlarms.ActionsSuppressor" = { link = "watches -> cloudwatch/alarm by name", detail = "to keep its own actions silent" }
+"DescribeAlarms.ActionsSuppressor" = [
+    { link = "watches -> cloudwatch/alarm by name", detail = "to keep its own actions silent" },
+    { link = "watches -> cloudwatch/composite-alarm by name", detail = "to keep its own actions silent" },
+    { link = "watches -> cloudwatch/log-alarm by name", detail = "to keep its own actions silent" },
+]
 "DescribeAlarms.AlarmActions" = { link = "invokes -> sns/topic by arn", detail = "if it goes off" }
 "DescribeAlarms.OKActions" = { link = "invokes -> sns/topic by arn", detail = "if it is fine again" }
 "DescribeAlarms.InsufficientDataActions" = { link = "invokes -> sns/topic by arn", detail = "if there is not enough data" }
@@ -815,6 +834,8 @@
 "GetWebACL.WebACL.**.RuleGroupReferenceStatement.ARN" = "contains -> wafv2/rule-group by arn"
 "GetWebACL.WebACL.**.IPSetReferenceStatement.ARN" = "contains -> wafv2/ip-set by arn"
 "GetWebACL.WebACL.**.RegexPatternSetReferenceStatement.ARN" = "contains -> wafv2/regex-pattern-set by arn"
+"GetWebACL.WebACL.**.BedrockGuardrails.ProtectRequestOnly.RoleArn" = { link = "assumes_role -> iam/role by arn", detail = "to ask Bedrock" }
+"GetWebACL.WebACL.**.BedrockGuardrails.ProtectRequestAndResponse.RoleArn" = { link = "assumes_role -> iam/role by arn", detail = "to ask Bedrock" }
 "ListLoggingConfigurations.LogDestinationConfigs" = [
     "logs_to -> logs/log-group by arn",
     "logs_to -> s3/bucket by arn",
@@ -824,6 +845,8 @@
 [links."wafv2/rule-group"]
 "GetRuleGroup.RuleGroup.**.IPSetReferenceStatement.ARN" = "contains -> wafv2/ip-set by arn"
 "GetRuleGroup.RuleGroup.**.RegexPatternSetReferenceStatement.ARN" = "contains -> wafv2/regex-pattern-set by arn"
+"GetRuleGroup.RuleGroup.**.BedrockGuardrails.ProtectRequestOnly.RoleArn" = { link = "assumes_role -> iam/role by arn", detail = "to ask Bedrock" }
+"GetRuleGroup.RuleGroup.**.BedrockGuardrails.ProtectRequestAndResponse.RoleArn" = { link = "assumes_role -> iam/role by arn", detail = "to ask Bedrock" }
 
 [links."cognito-idp/user-pool"]
 "DescribeUserPool.UserPool.LambdaConfig.PreSignUp" = "invokes -> lambda/function by arn"
@@ -905,7 +928,7 @@
 "sqs/queue" = ["."]
 "autoscaling/group" = ["PolicyARN"]
 "cognito-identity/identity-pool" = ["IdentityPoolId"]
-"cognito-idp/user-pool" = ["Id", "cognito-idp.{region}.amazonaws.com/{name}", "https://cognito-idp.{region}.amazonaws.com/{name}"]
+"cognito-idp/user-pool" = ["Id", "cognito-idp.{region}.amazonaws.com/{name}", "https://cognito-idp.{region}.amazonaws.com/{name}", "https://issuer-cognito-idp.{region}.amazonaws.com/{name}"]
 "cognito-idp/user-pool-client" = ["ClientId"]
 "efs/access-point" = ["AccessPointId"]
 "efs/file-system" = ["FileSystemId", "{name}.efs.{region}.amazonaws.com"]

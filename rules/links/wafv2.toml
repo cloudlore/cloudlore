@@ -75,6 +75,19 @@ type = "web-acl"
 field = "GetWebACL.WebACL.**.RegexPatternSetReferenceStatement.ARN"
 kind = "contains"
 
+# WAF asks Bedrock whether a prompt is harmful.
+[[link]]
+type = "web-acl"
+field = "GetWebACL.WebACL.**.BedrockGuardrails.ProtectRequestOnly.RoleArn"
+kind = "assumes_role"
+note = "to ask Bedrock"
+
+[[link]]
+type = "web-acl"
+field = "GetWebACL.WebACL.**.BedrockGuardrails.ProtectRequestAndResponse.RoleArn"
+kind = "assumes_role"
+note = "to ask Bedrock"
+
 [[link]]
 type = "rule-group"
 field = "GetRuleGroup.RuleGroup.**.IPSetReferenceStatement.ARN"
@@ -84,6 +97,18 @@ kind = "contains"
 type = "rule-group"
 field = "GetRuleGroup.RuleGroup.**.RegexPatternSetReferenceStatement.ARN"
 kind = "contains"
+
+[[link]]
+type = "rule-group"
+field = "GetRuleGroup.RuleGroup.**.BedrockGuardrails.ProtectRequestOnly.RoleArn"
+kind = "assumes_role"
+note = "to ask Bedrock"
+
+[[link]]
+type = "rule-group"
+field = "GetRuleGroup.RuleGroup.**.BedrockGuardrails.ProtectRequestAndResponse.RoleArn"
+kind = "assumes_role"
+note = "to ask Bedrock"
 
 # A log group, a bucket or a Firehose stream.
 [[link]]
