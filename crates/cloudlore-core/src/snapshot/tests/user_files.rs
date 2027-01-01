@@ -121,6 +121,13 @@ fn a_link_that_leads_out_of_the_copy_is_not_ours() {
         assert!(foreign(linked()).ends_with("/links/mine"), "{to}");
         fs::write(out.join(DATABASE), "not a database").unwrap();
         assert!(foreign(linked()).ends_with("/links/mine"), "{to}");
+        // An earlier version did not list its links.
+        let list = fs::read_to_string(out.join(HASHES)).unwrap();
+        let lines = list.split_inclusive('\n');
+        let texts: String = lines.filter(|line| !line.ends_with(" ->\n")).collect();
+        assert_ne!(texts, list);
+        fs::write(out.join(HASHES), texts).unwrap();
+        assert!(foreign(linked()).ends_with("/links/mine"), "{to}");
         fs::remove_file(&theirs).unwrap();
         linked().unwrap();
     }

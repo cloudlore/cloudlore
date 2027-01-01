@@ -466,6 +466,31 @@ fn a_different_item_with_the_same_id_is_a_gap() {
     assert_eq!(run(["read", "read"]), [""; 0]);
 }
 
+/// It can only be linked to one of them, so the other must not get lost in silence.
+#[test]
+fn the_same_item_below_two_others_is_a_gap() {
+    let aws = FakeAws::start(|call, _| {
+        let stream = |name| {
+            let arn = format!("arn:aws:kinesis:us-east-1:111122223333:stream/{name}");
+            json!({"StreamName": name, "StreamARN": arn})
+        };
+        let reader = "arn:aws:kinesis:us-east-1:111122223333:stream/orders/consumer/reader:1";
+        let body = match call {
+            "ListStreams" => json!({"StreamSummaries": [stream("orders"), stream("users")]}),
+            "ListStreamConsumers" => {
+                json!({"Consumers": [{"ConsumerName": "reader", "ConsumerARN": reader}]})
+            }
+            _ => json!({}),
+        };
+        (200, body.to_string())
+    });
+    let home = TempDir::new();
+    let output = sync_only("kinesis", home.path(), &aws.url);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(names(home.path()), ["orders", "reader", "users"]);
+    assert!(gaps(home.path()).contains(&"- reader partial".to_owned()));
+}
+
 /// Only the last one is in the copy, so the other must not get lost in silence.
 #[test]
 fn two_different_answers_about_one_resource_are_a_gap() {
