@@ -19,7 +19,7 @@ Security:
 - Passwords with quotes, commas, `&` or spaces in them are hidden as a whole, also in addresses such as `postgres://ann:x'y@host`.
 - A secret in JSON, in a tag or in an argument of a command is hidden if the same name counts in a plain text, such as `jwt`, `Authorization` or `routing_key`.
 - A secret is no longer missed if one more name stands in front of it, as in `# db password` above `"password": "x"`.
-- More is recognized: `secret key X`, `pswd`, rows of Markdown tables, secrets of Kubernetes in YAML, commands of PowerShell in base64, SNMP programs, and more kinds of tokens.
+- More is recognized: `secret key X`, `pswd`, rows of Markdown tables, secrets of Kubernetes in YAML and JSON, commands of PowerShell in base64, what gzip made on a Mac, SNMP programs, and more kinds of tokens.
 - Settings such as `auth: cognito`, `token: none` and `TOKEN_ISSUER=https://...` stay readable, and so do ARNs that end in names such as `auth-tokens`.
 - An identity pool of Cognito shows the names of its login providers again.
 - Texts with signs that are not English are searched as fast as others. Before, it took about 75 times as long.
