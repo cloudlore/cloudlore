@@ -15,7 +15,7 @@ You get an answer within 7 days. Only the newest version gets fixes.
 - A question to the copy changes it, or reads another file
 - A sync deletes or changes a file that you made
 
-A password in a plain sentence, such as the description "the password is hunter2", is hidden if it stands next to a word such as "password" and does not look like a word or a name. "The password is sunshine" stays visible, and that is a known limit. Behind "token" or "secret", the name of one is more likely, so there the value has to look like a program made it. If cloudlore misses a common format, that is a bug worth reporting.
+A password in a plain sentence, such as the description "the password is hunter2", is hidden if it stands next to a word such as "password" and does not look like a word or a name. "The password is sunshine" stays visible, and that is a known limit. Behind "token" or "secret", the name of one is more likely, so there the value has to look like a program made it. On a line that only has a name such as `password:` and a value, all of the value is hidden, also with spaces, quotes and commas in it. A password that has one more name and a value in it, as in `x;port=80`, is cut there, and that is a known limit. If cloudlore misses a common format, that is a bug worth reporting.
 
 cloudlore does not look for secrets in the name, ID or ARN of a resource. A resource named `password=example` keeps that name in the copy, because links and lookups need the real one. That is a known limit too.
 
