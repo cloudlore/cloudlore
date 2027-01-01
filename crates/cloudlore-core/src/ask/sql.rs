@@ -37,6 +37,8 @@ impl Copy {
         )?;
         let footer = self.unseen_in_sql(sql)? + &self.footer()?;
         self.db.pragma_update(None, "hard_heap_limit", MAX_MEMORY)?;
+        // A large sort would else go to a file, which has no limit.
+        self.db.pragma_update(None, "temp_store", "MEMORY")?;
         self.db.authorizer(Some(only_reading))?;
         self.db.set_limit(Limit::SQLITE_LIMIT_LENGTH, MAX_BYTES)?;
         let start = Instant::now();
@@ -90,7 +92,7 @@ impl Copy {
             .flat_map(BTreeMap::values)
             .flatten();
         let mut names_call = calls.any(|call| words.contains(call.as_str()));
-        let is_about_config = has_config(sql);
+        let (is_about_config, is_about_tags) = (has_config(sql), has_word(sql, "tags"));
         let is_quoted = |name: &str| sql.contains(&format!("'{name}'"));
         let is_type_named =
             |kind: &str| is_quoted(kind) || kind.split('/').nth(1).is_some_and(is_quoted);
@@ -118,12 +120,17 @@ impl Copy {
         let mut all = Vec::new();
         while let Some(row) = rows.next()? {
             let (service, call): (String, String) = (row.get(0)?, row.get(1)?);
-            let is_setting = |(kind, calls): &(&String, &Vec<String>)| {
-                service_in(kind) == service && calls.contains(&call)
+            let is_null = |(kind, calls): &(&String, &Vec<String>)| {
+                // Some answers have the tags among the settings, or the call for all types has them.
+                let has_tag_call = calls.iter().any(|call| call.contains("Tag"));
+                let can_have_tags = is_about_tags && (!has_tag_call || call.contains("Tag"));
+                let is_its_call = service_in(kind) == service && calls.contains(&call);
+                is_its_call && (is_about_config || can_have_tags)
+                    || service == "tag" && is_about_tags && !has_tag_call
             };
             let is_named = words.contains(call.as_str());
             names_call |= is_named;
-            if !(is_named || is_about_config && asked.iter().any(is_setting)) {
+            if !(is_named || asked.iter().any(is_null)) {
                 continue;
             }
             let status = value(&row.get::<_, String>(2)?);
@@ -231,10 +238,6 @@ impl Copy {
 /// Whether a query shows the settings of resources, by name or with all columns.
 fn has_config(sql: &str) -> bool {
     let sql = sql.to_lowercase();
-    let has = |name: &str| {
-        sql.split(|c: char| !c.is_alphanumeric())
-            .any(|word| word == name)
-    };
     // Not `count(*)` or a product.
     let is_all = |(at, _): (usize, &str)| {
         let before = sql[..at].trim_end();
@@ -242,7 +245,12 @@ fn has_config(sql: &str) -> bool {
             .iter()
             .any(|end| before.ends_with(end))
     };
-    has("config") || has("resources") && sql.match_indices('*').any(is_all)
+    has_word(&sql, "config") || has_word(&sql, "resources") && sql.match_indices('*').any(is_all)
+}
+
+fn has_word(sql: &str, name: &str) -> bool {
+    sql.split(|c: char| !c.is_alphanumeric())
+        .any(|word| word.eq_ignore_ascii_case(name))
 }
 
 /// `query_only` and the read-only file already stop changes to the copy. This also stops reading
