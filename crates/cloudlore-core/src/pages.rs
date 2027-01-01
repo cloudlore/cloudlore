@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::ask::Listed;
 use crate::coverage::{FOUND_BY, Gap, Gaps, TYPES_READ, USE_NOT_READ, Unseen};
+use crate::database::is_own_part;
 use crate::hide::SafeText;
 use crate::on_its_own::OnItsOwn;
 use crate::snapshot::{PlacedLink, PlacedResource, not_found_note};
@@ -165,9 +166,11 @@ struct Ends<'a> {
     about: Vec<End<'a>>,
 }
 
-/// Whether a link from `from` says nothing about use. The command `unused` decides the same way.
-fn is_no_use(kind: &str, from: &SafeResource) -> bool {
-    ["scales", "watches"].contains(&kind) || kind == "contains" && from.kind() == "stack"
+/// Whether a link from `from` to `to` says nothing about use. The command `used-by` decides the same way.
+fn is_no_use(link: &str, from: &SafeResource, to: &SafeResource) -> bool {
+    ["scales", "watches"].contains(&link)
+        || link == "contains" && from.kind() == "stack"
+        || is_own_part(&kind(to), link, &kind(from))
 }
 
 /// What is missing from a copy.
@@ -305,7 +308,7 @@ fn ends<'a>(links: &'a [PlacedLink<'a>]) -> BTreeMap<&'a str, Ends<'a>> {
         });
         if let Some(to) = to {
             let ends = all.entry(to.resource.id()).or_default();
-            let list = if is_no_use(&link.kind, from.resource) {
+            let list = if is_no_use(&link.kind, from.resource, to.resource) {
                 &mut ends.about
             } else {
                 &mut ends.used_by
@@ -377,7 +380,7 @@ fn summary(placed: &PlacedResource<'_>, ends: &Ends<'_>, missing: &Missing) -> S
     if !ends.about.is_empty() {
         let _ = writeln!(
             text,
-            "\n## Made, scaled or watched by ({})\n\nNone of these is a use.\n",
+            "\n## Own parts, and what made, scales or watches it ({})\n\nNone of these is a use.\n",
             ends.about.len()
         );
         list_ends(&mut text, placed, &ends.about, ("to_id", "from_id"));

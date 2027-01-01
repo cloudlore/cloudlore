@@ -803,6 +803,39 @@ fn a_list_of_links_says_that_more_can_be_missing() {
     assert!(!index.contains("--only"), "{index}");
 }
 
+/// As in `used-by`. Each network has a route table of its own, whether or not anything runs there.
+#[test]
+fn own_parts_do_not_count_as_a_use_on_the_page() {
+    let vpc = "arn:aws:ec2:::vpc/net";
+    let page = |name: &str, other: Option<&str>| {
+        let mut all = vec![resource("ec2", "vpc", "net")];
+        let mut table = resource("ec2", "route-table", "main");
+        link(&mut table, "in_network", vpc);
+        all.push(table);
+        if let Some(other) = other {
+            let mut server = resource("ec2", "instance", other);
+            link(&mut server, "in_network", vpc);
+            all.push(server);
+        }
+        let copy = Copy::write(name, all, Status::Ok);
+        copy.read("aws/000000000000/us-east-1/ec2/vpc/net/summary.md")
+    };
+    let alone = page("pages-own-part", None);
+    assert!(
+        alone.contains("\n## Used by (0)\n\nNothing found"),
+        "{alone}"
+    );
+    assert!(
+        alone.contains("None of these is a use.\n\n- in_network: route-table [main]"),
+        "{alone}"
+    );
+    let used = page("pages-own-part-used", Some("web"));
+    assert!(
+        used.contains("\n## Used by (1)\n\n- in_network: instance [web]"),
+        "{used}"
+    );
+}
+
 /// Application Auto Scaling makes alarms by itself, so a table that nothing uses can have several.
 #[test]
 fn an_alarm_or_a_stack_does_not_count_as_a_use() {
@@ -839,7 +872,7 @@ fn an_alarm_or_a_stack_does_not_count_as_a_use() {
     assert_eq!(unused, ["visits"]);
     assert_eq!(users(&copy), [""; 0]);
     let page = copy.read(&format!("{folder}/table/visits/summary.md"));
-    let text = "\n## Used by (0)\n\nNothing found.\n\n## Made, scaled or watched by (3)\n\n\
+    let text = "\n## Used by (0)\n\nNothing found.\n\n## Own parts, and what made, scales or watches it (3)\n\n\
         None of these is a use.\n\n- contains: stack [";
     assert!(page.contains(text), "{page}");
     assert!(page.contains("\n- watches: alarm [high]"), "{page}");
