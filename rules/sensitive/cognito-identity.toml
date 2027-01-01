@@ -1,6 +1,6 @@
 note = "Checked against the Cognito identity pools model on 2026-12-29. AWS marks no field of these answers as sensitive, but the one below can hold a secret. Names and tags are free text and are scanned."
 
-# The IDs of apps at other services. For Twitter, the secret of the app comes after the ID.
+# The IDs of apps at other services. The names of the services stay. For Twitter, the secret of the app comes after the ID.
 [[hide]]
 type = "identity-pool"
-field = "DescribeIdentityPool.SupportedLoginProviders"
+field = "DescribeIdentityPool.SupportedLoginProviders.*"

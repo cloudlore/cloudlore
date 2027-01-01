@@ -98,6 +98,18 @@ fn a_pool_leads_to_what_it_uses_and_an_identity_pool_to_it() {
     );
 }
 
+/// The ID of an app can have its secret behind it. The names of the providers say who can sign in.
+#[test]
+fn an_identity_pool_shows_its_login_providers_without_their_apps() {
+    let aws = FakeAws::start(cognito);
+    let sql = "SELECT config ->> '$.DescribeIdentityPool.SupportedLoginProviders' FROM resources
+        WHERE type = 'identity-pool'";
+    assert_eq!(
+        query("cognito-identity", &aws, sql, nothing_leaks),
+        [r#"{"api.twitter.com":"[hidden]"}"#]
+    );
+}
+
 /// The name of the domain comes from another call. Without its answer, nobody knows whether there is one.
 #[test]
 fn a_domain_is_only_asked_for_if_there_is_one() {
