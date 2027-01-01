@@ -211,7 +211,17 @@ fn another_part_of_an_arn_has_to_be_there() {
     ] {
         assert_eq!(link(good), nothing);
     }
-    // There, `{region}` is the word `global`.
+    let without = "arn = 'arn:aws:x:::{with}/{}'";
+    assert_eq!(
+        link(without),
+        ["links: GetThing.Env.Value: nothing gives a value for {with}"]
+    );
+}
+
+/// There, `{region}` is the word `global`.
+#[test]
+fn a_global_plan_has_a_fixed_region_in_its_arns() {
+    let nothing: [&str; 0] = [];
     let in_global = |region: &str| {
         let text = format!(
             "[[link]]\ntype = 'thing'\nkind = 'watches'\nfield = 'GetThing.Env.Value'\n\
@@ -226,10 +236,5 @@ fn another_part_of_an_arn_has_to_be_there() {
     assert_eq!(
         in_global("{region}"),
         ["links: GetThing.Env.Value: a global plan has no {region}"]
-    );
-    let without = "arn = 'arn:aws:x:::{with}/{}'";
-    assert_eq!(
-        link(without),
-        ["links: GetThing.Env.Value: nothing gives a value for {with}"]
     );
 }

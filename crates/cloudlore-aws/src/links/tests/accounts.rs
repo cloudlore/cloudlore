@@ -243,7 +243,7 @@ fn an_app_leads_to_the_provider_in_its_own_pool() {
     assert_eq!(from_first(&real, "invokes", all), expected);
 }
 
-fn alarm(real: &Real, fields: Value) -> Found {
+fn alarm(real: &Real, fields: &Value) -> Found {
     let config = json!({"DescribeAlarms": fields});
     of(
         real,
@@ -271,7 +271,7 @@ fn an_alarm_on_a_web_acl_goes_by_the_name_for_metrics() {
         let mut global = acl(&everywhere, "shop", "shop-metrics");
         global.resource.region = "global".into();
         let all = vec![
-            alarm(&real, fields),
+            alarm(&real, &fields),
             acl(&regional, "shop", "shop-metrics"),
             global,
             acl(&abroad, "shop", "shop-metrics"),
@@ -308,7 +308,7 @@ fn an_alarm_on_a_metric_filter_watches_its_log_group() {
         ]}),
     ] {
         let all = vec![
-            alarm(&real, fields.clone()),
+            alarm(&real, &fields),
             group("app", "us-east-1", "Shop", "errors"),
             group("other-metric", "us-east-1", "Shop", "errors2"),
             group("other-namespace", "us-east-1", "Shop2", "errors"),
@@ -329,7 +329,7 @@ fn an_alarm_with_its_actions_off_does_not_invoke_them() {
         let all = || {
             let fields = json!({"ActionsEnabled": on, "AlarmActions": [topic]});
             vec![
-                alarm(&real, fields),
+                alarm(&real, &fields),
                 of(&real, "sns/topic", "ops", &topic, json!({})),
             ]
         };
