@@ -3,7 +3,9 @@
 use cloudlore_core::Hider;
 use serde_json::json;
 
-use crate::examples::{NOT_ORDINARY, ORDINARY, ORDINARY_SENTENCES, ORDINARY_TWICE, every_secret};
+use crate::examples::{
+    NOT_ORDINARY, ORDINARY, ORDINARY_SENTENCES, ORDINARY_THRICE, ORDINARY_TWICE, every_secret,
+};
 use crate::tokens::tokens;
 use crate::{SECRET, filled};
 
@@ -67,6 +69,7 @@ fn hiding_twice_is_the_same_as_hiding_once() {
     let ordinary = ORDINARY
         .iter()
         .chain(ORDINARY_SENTENCES)
+        .chain(ORDINARY_THRICE)
         .map(|text| (*text).to_owned());
     let mixed = tokens.iter().map(|token| format!("a {token}, b {token}"));
     let texts: Vec<String> = examples.chain(ordinary).chain(mixed).collect();
@@ -111,6 +114,7 @@ fn leaves_ordinary_text_alone() {
     let hider = Hider::new(Vec::new()).unwrap();
     let hidden: Vec<String> = ORDINARY
         .iter()
+        .chain(ORDINARY_THRICE)
         .map(|text| (text, hider.text(text)))
         .filter(|(text, clean)| clean.as_str() != **text)
         .map(|(text, clean)| format!("{text}\n    {}", clean.as_str()))

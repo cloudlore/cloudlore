@@ -1,5 +1,7 @@
 //! Secrets on several lines of YAML.
 
+use std::ops::Range;
+
 use super::looks::is_made_up;
 use super::{HIDDEN, Hider};
 
@@ -9,6 +11,20 @@ pub(super) const YAML_NAME: &str = r#"^([ \t]*(?:- +)*)["']?([A-Za-z0-9_./-]+)["
 /// A line in YAML that names what the value next to it is for.
 pub(super) const YAML_PAIR: &str =
     r#"(?i)^[ \t]*(?:- +)*["']?(?:parameter)?(?:name|key)["']?[ \t]*:[ \t]*(.*?)[ \t]*$"#;
+
+/// The line in YAML with that value, if all of it is on the line. What starts with one of these signs
+/// is a tag, a variable or a block.
+pub(super) const YAML_VALUE: &str = r#"(?i)^[ \t]*(?:- +)*["']?(?:parameter)?val(?:ue)?["']?[ \t]*:[ \t]+([^\s!&*$|>{\[].*?)[ \t]*$"#;
+
+/// One item of a list in YAML that can have a line such as `name: jwt` and one such as `value: x`.
+#[derive(Default)]
+struct Item {
+    /// How far to the right its lines start.
+    depth: usize,
+    name: Option<String>,
+    /// Where the value is in the new text.
+    value: Option<Range<usize>>,
+}
 
 impl Hider {
     /// What is indented below the name of a secret in YAML, whatever is in it.
@@ -22,12 +38,18 @@ impl Hider {
         // How far to the right the names of an item start that has one such as `name: DB_PASSWORD`.
         // Then its value is a secret.
         let mut named = None;
+        let mut item = Item::default();
         // The same for `stringData`, which is how Kubernetes calls the values of a secret.
         let mut data = None;
         while let Some(line) = lines.next() {
             clean.push_str(line);
             let line = line.trim_end_matches(['\r', '\n']);
             let depth = line.len() - line.trim_start_matches([' ', '\t', '-']).len();
+            if let Some(value) = self.value_of_item(&mut item, line, depth, &clean) {
+                clean.replace_range(value, HIDDEN);
+                is_changed = true;
+                continue;
+            }
             if let Some(rest) = string_data(line) {
                 data = Some(depth);
                 // All in one line, as in `stringData: {name: x}`
@@ -94,6 +116,45 @@ impl Hider {
             }
         }
         is_changed.then_some(clean)
+    }
+
+    /// Where in `clean` the value of this item is, if its name says that it is a secret. `line` is the
+    /// end of `clean`, and can have the name or the value. Either can come first.
+    fn value_of_item(
+        &self,
+        item: &mut Item,
+        line: &str,
+        depth: usize,
+        clean: &str,
+    ) -> Option<Range<usize>> {
+        if line.trim_start().starts_with("- ") || !line.trim().is_empty() && depth < item.depth {
+            *item = Item::default();
+        }
+        if item.name.is_none() && item.value.is_none() {
+            item.depth = depth;
+        }
+        if depth != item.depth {
+            return None;
+        }
+        if let Some(found) = self.yaml_pair.captures(line) {
+            item.name = Some(found[1].trim_matches(['"', '\'']).to_owned());
+        } else {
+            let found = self.yaml_value.captures(line)?.get(1)?;
+            let start = clean.trim_end_matches(['\r', '\n']).len() - line.len();
+            let quote = found.as_str().starts_with(['"', '\'']);
+            let value = found.range();
+            let value = start + value.start + usize::from(quote)..start + value.end;
+            // The quote at the end stays too.
+            let is_closed = clean[value.clone()].ends_with(['"', '\'']) && quote;
+            item.value = Some(value.start..value.end - usize::from(is_closed));
+        }
+        let (name, value) = (item.name.as_ref()?, item.value.clone()?);
+        let text = &clean[value.clone()];
+        let is_secret = self.is_secret_key(name, text) && !self.is_known(name, &text.into());
+        (is_secret && !text.is_empty() && text != HIDDEN).then(|| {
+            *item = Item::default();
+            value
+        })
     }
 }
 

@@ -233,6 +233,12 @@ fn the_secret_next_to_the_id_of_an_aws_key_is_hidden_too() {
         format!(r#"{{"a":"{id}","b":"{secret}"}}"#),
         format!(r#"{{"a":"{secret}","b":"{id}"}}"#),
         format!(r#"x {{"a":"{id}","b":"{secret}"}} y"#),
+        // The ID or the secret can be a name too.
+        format!(r#"{{"{id}":"{secret}"}}"#),
+        format!(r#"{{"{secret}":"{id}"}}"#),
+        format!(r#"{{"accounts":{{"{id}":{{"secret":"{secret}"}}}}}}"#),
+        format!(r#"{{"{id}":1,"{secret}":2}}"#),
+        format!(r#"x {{"{id}":"{secret}"}} y"#),
         format!(r#"[{{"name":"a","value":"{id}"}},{{"name":"b","value":"{secret}"}}]"#),
     ] {
         let clean = hider.text(&text);

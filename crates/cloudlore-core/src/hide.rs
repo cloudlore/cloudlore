@@ -31,14 +31,16 @@ mod yaml;
 pub use encoded::decode_base64;
 pub use safe::{SafeResource, SafeText};
 
-use arguments::{KEY_FILE, LOGIN_OPTION, PUBLIC_OPTION, SECRET_ARGUMENT, SECRET_OPTION};
+use arguments::{
+    ANY_ARGUMENT, ANY_OPTION, KEY_FILE, LOGIN_OPTION, PUBLIC_OPTION, SECRET_ARGUMENT, SECRET_OPTION,
+};
 use by_name::{KEY_NAME, Names, PUBLIC_KEY_NAME, SECRET_KEY, SECRET_NAME};
 use encoded::{BASE64, ENCODED};
 use json::IMAGE;
 use keys::{KEY_ID, KEY_SECRET, MIXED_KEY};
 use patterns::{NAMES, Pattern, patterns};
 use settings::Plain;
-use yaml::{YAML_NAME, YAML_PAIR};
+use yaml::{YAML_NAME, YAML_PAIR, YAML_VALUE};
 
 /// What stands in place of a secret.
 pub const HIDDEN: &str = "[hidden]";
@@ -72,6 +74,8 @@ pub struct Hider {
     secret_option: Regex,
     public_option: Regex,
     secret_argument: Regex,
+    any_argument: Regex,
+    any_option: Regex,
     key_file: Regex,
     image: Regex,
     secret_key: Regex,
@@ -84,6 +88,7 @@ pub struct Hider {
     key_secret: Regex,
     yaml_name: Regex,
     yaml_pair: Regex,
+    yaml_value: Regex,
     base64: Regex,
     basic: Regex,
     /// Names that have the word of a secret in them, and are about something else.
@@ -125,6 +130,8 @@ impl Hider {
             secret_option: compile(SECRET_OPTION)?,
             public_option: compile(PUBLIC_OPTION)?,
             secret_argument: compile(SECRET_ARGUMENT)?,
+            any_argument: compile(ANY_ARGUMENT)?,
+            any_option: compile(ANY_OPTION)?,
             key_file: compile(KEY_FILE)?,
             image: compile(IMAGE)?,
             secret_key: compile(SECRET_KEY)?,
@@ -137,6 +144,7 @@ impl Hider {
             key_secret: compile(KEY_SECRET)?,
             yaml_name: compile(YAML_NAME)?,
             yaml_pair: compile(YAML_PAIR)?,
+            yaml_value: compile(YAML_VALUE)?,
             base64: compile(BASE64)?,
             basic: compile(r"(?i)\bbasic\s+$")?,
             other_word: compile("(?i)tokeni[sz](?:er|ation|ed?)|secretar(?:y|ies)|passwordless")?,

@@ -74,7 +74,7 @@ impl Hider {
     }
 
     /// Nothing if no pattern found something.
-    fn scan_patterns(&self, text: &str) -> Option<String> {
+    pub(super) fn scan_patterns(&self, text: &str) -> Option<String> {
         if text.len() <= SHORT && !self.any.is_match(text) {
             return None;
         }

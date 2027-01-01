@@ -1,5 +1,12 @@
 //! More commands, files and code, each with a word of its own.
 
+/// Labels in front of a name and a password, or of several passwords.
+macro_rules! names_of_logins {
+    () => {
+        r"(?:creds?|credentials?|(?:user(?:name)?|login|admin|account|e-?mail)[ \t]*/[ \t]*(?:password|passwd|passwort|pass|pwd|pw)|passwords|passwds|tokens|secrets|(?:api|access|secret)[ _-]?keys)"
+    };
+}
+
 pub(super) const PROGRAMS: &[(&str, &str)] = &[
     // More commands and files, each with a word of its own
     // `host:port:database:user:password` of `.pgpass`
@@ -282,9 +289,16 @@ pub(super) const PROGRAMS: &[(&str, &str)] = &[
         ),
         "${1}[hidden]",
     ),
-    // creds: admin / x
+    // creds: admin / x. In `table/auth-tokens:policyName/x`, which is a part of an ARN, the name is in
+    // a path and no space follows the colon.
     (
-        r#"(?i)(?P<start>\b(?:creds?|credentials?|(?:user(?:name)?|login|admin|account|e-?mail)[ \t]*/[ \t]*(?:password|passwd|passwort|pass|pwd|pw)|passwords|passwds|tokens|secrets|(?:api|access|secret)[ _-]?keys)[*_`]{0,3}[ \t]*[:=：][ \t]*)(?P<any>[^\r\n"'<>{}\[\]\\;]{3,200})"#,
+        concat!(
+            r#"(?i)(?P<start>(?:\b"#,
+            names_of_logins!(),
+            r#"[*_`]{0,3}(?:[ \t]*[=：]|[ \t]+:|:[ \t])|(?:^|[^a-z0-9/_.:-])(?:[a-z0-9_.-]*[.-])?"#,
+            names_of_logins!(),
+            r#"[*_`]{0,3}:)[ \t]*)(?P<any>[^\r\n"'<>{}\[\]\\;]{3,200})"#
+        ),
         "${start}[hidden]",
     ),
     // login: admin / x. The first word is only a name.

@@ -12,13 +12,12 @@ impl Hider {
         if let Some((name, value)) = pair(tags)
             && let Some(item) = tags.get(value)
             && self.is_secret_in(name, item)
-            && !names_kms_key(name, item)
         {
             tags.insert(value.to_owned(), HIDDEN.into());
         }
         // Also for a pair, because it may be a map of tags after all.
         for (name, value) in tags.iter_mut() {
-            if self.is_secret_in(name, value) && !names_kms_key(name, value) {
+            if self.is_secret_in(name, value) {
                 *value = HIDDEN.into();
             }
         }
@@ -26,10 +25,7 @@ impl Hider {
 }
 
 /// Whether a tag such as `encryption-key` only says which KMS key something uses.
-fn names_kms_key(tag: &str, value: &Value) -> bool {
-    let Some(text) = value.as_str() else {
-        return false;
-    };
+pub(super) fn names_kms_key(tag: &str, text: &str) -> bool {
     let is_arn = text.starts_with("arn:aws") && text.split(':').nth(2) == Some("kms");
     tag.to_lowercase().ends_with("key")
         && (is_arn || text.starts_with("alias/"))

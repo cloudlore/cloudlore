@@ -2,6 +2,7 @@
 
 use serde_json::Value;
 
+use super::tags::names_kms_key;
 use super::{HIDDEN, Hider};
 
 /// Conditions of AWS with a name that only looks like the one of a secret.
@@ -90,6 +91,9 @@ const SECRET_FIELDS: &[&str] = &[
 /// the address of a subscriber.
 const SECRET_CONDITIONS: &[&str] = &["aws:referer", "aws:useragent", "sns:endpoint"];
 
+/// Characters of a value that are looked at together with its name.
+const MAX_VALUE: usize = 300;
+
 /// Who chose the names in a piece of JSON.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Names {
@@ -108,8 +112,10 @@ impl Hider {
                 // Headers can be a list of lists, each with a name and a value.
                 if list.iter().all(|item| two_texts(item).is_some()) {
                     for item in &mut *list {
-                        let is_secret = two_texts(item).is_some_and(|(name, _)| {
-                            self.is_secret_name(name) || self.secret_key.is_match(name)
+                        let is_secret = two_texts(item).is_some_and(|(name, value)| {
+                            let is_secret =
+                                self.is_secret_name(name) || self.is_secret_key(name, value);
+                            is_secret && !self.is_known(name, &value.into())
                         });
                         if is_secret && let Some(value) = item.get_mut(1) {
                             hide_inside(value);
@@ -139,12 +145,10 @@ impl Hider {
                         Names::User => false,
                         Names::Steps => kind.is_some_and(|kind| STEP_TYPES.contains(&kind)),
                     };
-                    if SECRET_FIELDS.contains(&lower.as_str())
-                        || (!known
-                            && (self.secret_key.is_match(name) || self.is_key(name))
-                            && !PUBLIC_CONDITIONS.contains(&name.as_str()))
-                    {
+                    if SECRET_FIELDS.contains(&lower.as_str()) {
                         hide_inside(item);
+                    } else if !known && !PUBLIC_CONDITIONS.contains(&name.as_str()) {
+                        self.hide_with_name(name, item);
                     }
                     if SECRET_CONDITIONS.contains(&lower.as_str()) {
                         *item = HIDDEN.into();
@@ -182,10 +186,62 @@ impl Hider {
         self.secret_name.is_match(&name) || self.is_key(&name)
     }
 
-    /// Whether a value is a secret because of its name.
+    /// Whether a value is a secret because of its name, if the user chose both.
     pub(super) fn is_secret_in(&self, name: &str, value: &Value) -> bool {
         let text = value.as_str();
-        self.is_secret_name(name) && !text.is_some_and(|text| self.plain.is_setting(name, text))
+        text.is_some_and(|text| self.is_secret_in_text(name, text))
+            || self.is_secret_name(name) && !self.is_known(name, value)
+    }
+
+    /// The same in JSON. A name in the middle of another one does not count there.
+    pub(super) fn is_secret_key(&self, name: &str, value: &str) -> bool {
+        self.secret_key.is_match(name) || self.is_key(name) || self.is_secret_in_text(name, value)
+    }
+
+    /// Whether the value is no secret, although it has the name of one.
+    pub(super) fn is_known(&self, name: &str, value: &Value) -> bool {
+        match value {
+            Value::String(text) => self.plain.is_setting(name, text) || names_kms_key(name, text),
+            Value::Number(number) => self.plain.is_setting(name, &number.to_string()),
+            _ => false,
+        }
+    }
+
+    /// Whether `name: value` in a text loses more than the two lose by themselves. So a name that
+    /// counts in a text also counts where the two stand apart.
+    pub(super) fn is_secret_in_text(&self, name: &str, value: &str) -> bool {
+        // What comes later does not depend on the name.
+        let value = match value.char_indices().nth(MAX_VALUE) {
+            Some((end, _)) => &value[..end],
+            None => value,
+        };
+        let name = format!("{name}: ");
+        let left = |text: &str| {
+            let clean = self.scan_patterns(text);
+            clean.map_or(text.len(), |clean| clean.replace(HIDDEN, "").len())
+        };
+        let both = self.scan_patterns(&format!("{name}{value}"));
+        both.is_some_and(|both| both.replace(HIDDEN, "").len() < left(&name) + left(value))
+    }
+
+    /// Hides a value in JSON if its name says that it is a secret.
+    fn hide_with_name(&self, name: &str, value: &mut Value) {
+        match value {
+            Value::Array(list) => {
+                for item in list {
+                    self.hide_with_name(name, item);
+                }
+            }
+            Value::Object(_) if self.secret_key.is_match(name) || self.is_key(name) => {
+                hide_inside(value);
+            }
+            Value::String(text) if !self.is_secret_key(name, text) => {}
+            Value::Number(_) if !self.is_secret_key(name, "") => {}
+            Value::String(_) | Value::Number(_) if !self.is_known(name, value) => {
+                hide_inside(value);
+            }
+            _ => {}
+        }
     }
 }
 

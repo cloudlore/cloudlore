@@ -19,6 +19,10 @@ pub(super) const SECRET_ARGUMENT: &str = concat!(
     r")(?:=|:\s+)|/(?:p:)?(?:[a-z]*(?:password|passwd|pwd|passphrase)|pass|pw|rp)[:=])"
 );
 
+/// Any option or variable with its value in the same item, and any option alone.
+pub(super) const ANY_ARGUMENT: &str = r"^(?:--?)?([A-Za-z][A-Za-z0-9_.-]*)(?:=|:\s+)";
+pub(super) const ANY_OPTION: &str = "^--?([A-Za-z][A-Za-z0-9_.-]+)$";
+
 /// An option and its value, if the value is only the path of a file with a key.
 pub(super) const KEY_FILE: &str = concat!(
     "(?i)^(?:--?)?",
@@ -71,6 +75,12 @@ impl Hider {
             } else if let Some(at) = password_of_login(text).filter(|_| after_login) {
                 let (name, sign) = text[..at].split_at(at - 1);
                 **item = format!("{}{sign}{HIDDEN}", self.scan(name)).into();
+            } else if let Some(at) = self.value_by_name(text, &last) {
+                let clean = self.scan(text).into_owned();
+                // `Authorization: Bearer [hidden]` says more than `Authorization: [hidden]`.
+                let is_whole = clean.ends_with(HIDDEN);
+                let hidden = || format!("{}{HIDDEN}", &text[..at]);
+                **item = if is_whole { clean } else { hidden() }.into();
             } else {
                 self.scan_value(item);
             }
@@ -93,6 +103,25 @@ impl Hider {
             && !self.plain.is_setting(&text[..end], &text[end..])
             && (text.starts_with(['-', '/']) || !is_shell(last));
         is_secret.then_some(end)
+    }
+
+    /// Where the value starts, if a text with the same name and value would lose it. That covers the
+    /// names that are no option of their own, such as `jwt=x`, and those of other keys.
+    fn value_by_name(&self, text: &str, last: &str) -> Option<usize> {
+        if is_shell(last) {
+            return None;
+        }
+        if let Some(found) = self.any_argument.captures(text) {
+            let end = found.get(0)?.end();
+            return self
+                .is_secret_in_text(&found[1], &text[end..])
+                .then_some(end);
+        }
+        let name = self.any_option.captures(last)?;
+        let is_secret = !text.starts_with('-')
+            && !last.ends_with("-stdin")
+            && self.is_secret_in_text(&name[1], text);
+        is_secret.then_some(0)
     }
 
     /// What the patterns find in a command that is written as one text, they have to find in a list
