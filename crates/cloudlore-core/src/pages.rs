@@ -211,10 +211,12 @@ impl Missing {
     }
 
     /// What to say below the links that lead to a resource, or if there are none.
-    fn more_users(&self, resource: &SafeResource, is_none: bool) -> String {
+    fn more_users(&self, resource: &SafeResource, ends: &Ends<'_>) -> String {
         let kind = kind(resource);
+        let is_none = ends.used_by.is_empty();
+        let is_scaled = ends.about.iter().any(|end| end.kind == "scales");
         let is_unseen = !self.unseen.about(&kind).is_empty();
-        let own = OnItsOwn::of(&kind, resource.config(), false).into_iter();
+        let own = OnItsOwn::of(&kind, resource.config(), is_scaled).into_iter();
         let own = own.filter(|reason| is_none || reason.adds_users());
         let mut doubts: Vec<String> = own.map(|reason| reason.doubt(short)).collect();
         let others = [
@@ -371,7 +373,7 @@ fn summary(placed: &PlacedResource<'_>, ends: &Ends<'_>, missing: &Missing) -> S
 
     let _ = writeln!(text, "\n## Used by ({})\n", ends.used_by.len());
     list_ends(&mut text, placed, &ends.used_by, ("to_id", "from_id"));
-    text.push_str(&missing.more_users(resource, ends.used_by.is_empty()));
+    text.push_str(&missing.more_users(resource, ends));
     if !ends.about.is_empty() {
         let _ = writeln!(
             text,

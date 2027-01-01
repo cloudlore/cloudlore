@@ -15,6 +15,10 @@ const PUBLIC_BLOCKS: [&str; 4] = [
     "RestrictPublicBuckets",
 ];
 
+/// The instance profiles in the answers of IAM. Each has its role with the trust policy, which says who
+/// may take on the role and nothing about the profile.
+const PROFILES: [&str; 2] = ["ListInstanceProfiles", "InstanceProfileList"];
+
 /// The answer about public access to one bucket, or to all of an account.
 enum PublicBlock {
     NotRead,
@@ -162,7 +166,11 @@ pub(super) fn own_access(config: &Value, path: &mut String, found: &mut Vec<(Str
                     found.push((format!("{path}.AccessControlList"), others.into()));
                 }
             }
+            let is_profile = PROFILES.iter().any(|one| path.ends_with(one));
             for (name, inner) in map {
+                if is_profile && name == "Roles" {
+                    continue;
+                }
                 let length = path.len();
                 if !path.is_empty() {
                     path.push('.');

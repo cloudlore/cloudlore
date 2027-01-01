@@ -198,6 +198,10 @@ fn an_image_below_the_prefix_of_a_cache_rule_needs_the_rule() {
             format!("{registry}/hub/library/nginx@sha256:ab"),
             Some(&deeper),
         ),
+        (
+            "111122223333.dkr-ecr.us-east-1.on.aws/hub/nginx:1".to_owned(),
+            Some(&hub),
+        ),
         (format!("{registry}/hub-2/nginx:1"), None),
         (format!("{registry}/hub:1"), None),
         (format!("{registry}/my/hub/nginx:1"), None),

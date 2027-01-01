@@ -234,6 +234,9 @@ fn what_runs_is_not_called_unused() {
             "{text}"
         );
     }
+    for text in answers(&copy, "ecs/service", "sleeps") {
+        assert!(text.contains("scaling can start it"), "{text}");
+    }
     for text in answers(&copy, "ecs/service", "stopped") {
         assert!(
             !text.contains("it is running") && !text.contains("scaling can"),
@@ -344,14 +347,21 @@ fn every_answer_says_that_use_from_outside_is_not_known() {
 /// A server that somebody deleted leaves both behind, and each names the other.
 #[test]
 fn a_role_and_its_instance_profile_do_not_hide_each_other() {
+    // AWS answers with the role and its trust policy in each profile, and the other way round.
+    let trust = json!({"Statement": [{"Effect": "Allow", "Action": "sts:AssumeRole",
+        "Principal": {"Service": "ec2.amazonaws.com"}}]});
+    let in_profile = json!({"Roles": {"AssumeRolePolicyDocument": trust}});
+    let of_role = json!({"GetAccountAuthorizationDetails": {
+        "AssumeRolePolicyDocument": trust, "InstanceProfileList": in_profile}});
+    let of_profile = json!({"ListInstanceProfiles": in_profile});
     let pair = |name: &str| {
-        let mut role = resource("iam", "role", name);
+        let mut role = with_config(resource("iam", "role", name), &of_role);
         link(
             &mut role,
             "mentions",
             &format!("arn:aws:iam:::instance-profile/{name}"),
         );
-        let mut profile = resource("iam", "instance-profile", name);
+        let mut profile = with_config(resource("iam", "instance-profile", name), &of_profile);
         link(
             &mut profile,
             "assumes_role",
@@ -380,7 +390,7 @@ fn a_role_and_its_instance_profile_do_not_hide_each_other() {
         [
             "- ec2/instance: web",
             "- iam/instance-profile: old",
-            "- iam/role: old",
+            "- iam/role: old (no use recorded)",
             "- lambda/function: f",
         ]
     );
@@ -390,6 +400,10 @@ fn a_role_and_its_instance_profile_do_not_hide_each_other() {
             "{name}"
         );
     }
+    // The trust policy is about the role, and stands there once.
+    let trusted = |name| used_by(&copy, name).matches("also give access").count();
+    assert_eq!(trusted("role/old"), 1);
+    assert_eq!(trusted("instance-profile/old"), 0);
     for name in ["role/used", "instance-profile/used"] {
         let text = used_by(&copy, name);
         assert!(!text.contains("None of these is a use."), "{text}");
