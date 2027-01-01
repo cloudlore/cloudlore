@@ -12,23 +12,27 @@ use crate::markdown::{cut, value};
 
 /// They have security groups, but nothing can connect to them. The first two only send. The others
 /// only say how to start something, which then has those groups.
-const NOBODY_CONNECTS: [&str; 5] = [
+const NOBODY_CONNECTS: [&str; 7] = [
     "lambda/function",
     "apigatewayv2/vpc-link",
     "ec2/launch-template",
     "autoscaling/launch-configuration",
     "events/rule",
+    "firehose/delivery-stream",
+    "scheduler/schedule",
 ];
-const STARTS_OTHERS: [&str; 3] = [
+const STARTS_OTHERS: [&str; 4] = [
     "ec2/launch-template",
     "autoscaling/launch-configuration",
     "events/rule",
+    "scheduler/schedule",
 ];
 /// They normally have security groups, so without any, something was not read.
-const BEHIND_GROUPS: [&str; 8] = [
+const BEHIND_GROUPS: [&str; 9] = [
     "ec2/instance",
     "ec2/network-interface",
     "ecs/service",
+    "efs/mount-target",
     "eks/cluster",
     "elasticache/cluster",
     "elasticache/replication-group",

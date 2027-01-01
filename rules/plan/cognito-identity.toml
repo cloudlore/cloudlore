@@ -1,0 +1,65 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "cognito-identity"
+signing_name = "cognito-identity"
+host = "cognito-identity.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "AWSCognitoIdentityService"
+
+[[list]]
+call = "ListIdentityPools"
+input = { MaxResults = 60 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "identity-pool"
+items = "IdentityPools"
+name = "IdentityPoolId"
+title = "IdentityPoolName"
+arn = "arn:aws:cognito-identity:{region}:{account}:identitypool/{name}"
+refs = ["IdentityPoolId"]
+
+[[detail]]
+call = "DescribeIdentityPool"
+type = "identity-pool"
+bind = { IdentityPoolId = "IdentityPoolId" }
+tags = "IdentityPoolTags"
+
+[[detail]]
+call = "GetIdentityPoolRoles"
+type = "identity-pool"
+bind = { IdentityPoolId = "IdentityPoolId" }
+
+[[skip]]
+call = "DescribeIdentity"
+reason = "Blocked. Returns data about a person who signed in, not configuration."
+
+[[skip]]
+call = "GetCredentialsForIdentity"
+reason = "Blocked. Returns a login for AWS."
+
+[[skip]]
+call = "GetId"
+reason = "Blocked. Makes an identity if there is none."
+
+[[skip]]
+call = "GetOpenIdToken"
+reason = "Blocked. Returns a token that lets someone sign in."
+
+[[skip]]
+call = "GetOpenIdTokenForDeveloperIdentity"
+reason = "Blocked. Returns a token that lets someone sign in."
+
+[[skip]]
+call = "GetPrincipalTagAttributeMap"
+reason = "Not collected yet. Which facts about a person become tags of their login is not shown."
+
+[[skip]]
+call = "ListIdentities"
+reason = "Blocked. Returns data about people who signed in, not configuration."
+
+[[skip]]
+call = "ListTagsForResource"
+reason = "Adds nothing. DescribeIdentityPool already returns them."

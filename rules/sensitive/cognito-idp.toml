@@ -1,0 +1,46 @@
+note = "Checked against the Cognito user pools model on 2026-12-29. AWS marks the secret of an app as sensitive, but not those of other services that people sign in with. Messages to users, names, descriptions, addresses and tags are free text and are scanned."
+
+# The secret that an app proves itself with.
+[[hide]]
+type = "user-pool-client"
+field = "DescribeUserPoolClient.UserPoolClient.ClientSecret"
+
+# What the user pool proves itself with at Google, Apple, Facebook or a company login.
+[[hide]]
+type = "identity-provider"
+field = "DescribeIdentityProvider.IdentityProvider.ProviderDetails.client_secret"
+
+[[hide]]
+type = "identity-provider"
+field = "DescribeIdentityProvider.IdentityProvider.ProviderDetails.private_key"
+
+# The settings of a SAML login, whole or as an address that can have a key in it.
+[[hide]]
+type = "identity-provider"
+field = "DescribeIdentityProvider.IdentityProvider.ProviderDetails.MetadataFile"
+
+[[hide]]
+type = "identity-provider"
+field = "DescribeIdentityProvider.IdentityProvider.ProviderDetails.MetadataURL"
+keep_host = true
+
+# Only who knows this ID can use the role, so that others cannot make Cognito send messages.
+[[hide]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.**.ExternalId"
+
+[[hide]]
+type = "user-pool"
+field = "GetUserPoolMfaConfig.SmsMfaConfiguration.**.ExternalId"
+
+[[hide]]
+type = "user-pool-client"
+field = "DescribeUserPoolClient.UserPoolClient.**.ExternalId"
+
+[[keep]]
+field = "ListUserPoolClients.ClientId"
+reason = "The name of an app, which every visitor of its sign-in page sees in the address. Without the secret it lets nobody in."
+
+[[keep]]
+field = "DescribeUserPoolClient.UserPoolClient.ClientId"
+reason = "The name of an app, which every visitor of its sign-in page sees in the address. Without the secret it lets nobody in."

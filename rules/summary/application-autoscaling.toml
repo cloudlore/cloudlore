@@ -1,0 +1,30 @@
+[[summary]]
+type = "scalable-target"
+fields = [
+    "DescribeScalableTargets.ScalableDimension",
+    "DescribeScalableTargets.MinCapacity",
+    "DescribeScalableTargets.MaxCapacity",
+    "DescribeScalableTargets.SuspendedState.DynamicScalingInSuspended",
+    "DescribeScalableTargets.SuspendedState.DynamicScalingOutSuspended",
+    "DescribeScalableTargets.SuspendedState.ScheduledScalingSuspended",
+]
+
+[[summary]]
+type = "scaling-policy"
+fields = [
+    "DescribeScalingPolicies.PolicyType",
+    "DescribeScalingPolicies.ResourceId",
+    "DescribeScalingPolicies.ScalableDimension",
+    "DescribeScalingPolicies.TargetTrackingScalingPolicyConfiguration.TargetValue",
+    "DescribeScalingPolicies.TargetTrackingScalingPolicyConfiguration.PredefinedMetricSpecification.PredefinedMetricType",
+]
+
+[[summary]]
+type = "scheduled-action"
+fields = [
+    "DescribeScheduledActions.Schedule",
+    "DescribeScheduledActions.Timezone",
+    "DescribeScheduledActions.ResourceId",
+    "DescribeScheduledActions.ScalableTargetAction.MinCapacity",
+    "DescribeScheduledActions.ScalableTargetAction.MaxCapacity",
+]

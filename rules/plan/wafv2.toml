@@ -1,0 +1,348 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "wafv2"
+signing_name = "wafv2"
+host = "wafv2.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "AWSWAF_20190729"
+
+# From "AWS WAF quotas" in the developer guide. Every call has a limit of its own.
+[[rate]]
+calls = ["GetIPSet"]
+per_second = 5
+
+[[rate]]
+calls = ["GetPermissionPolicy"]
+per_second = 5
+
+[[rate]]
+calls = ["GetRegexPatternSet"]
+per_second = 5
+
+[[rate]]
+calls = ["GetRuleGroup"]
+per_second = 5
+
+[[rate]]
+calls = ["GetWebACL"]
+per_second = 5
+
+[[rate]]
+calls = ["ListIPSets"]
+per_second = 5
+
+[[rate]]
+calls = ["ListLoggingConfigurations"]
+per_second = 5
+
+[[rate]]
+calls = ["ListRegexPatternSets"]
+per_second = 5
+
+[[rate]]
+calls = ["ListRuleGroups"]
+per_second = 5
+
+[[rate]]
+calls = ["ListTagsForResource"]
+per_second = 5
+
+[[rate]]
+calls = ["ListWebACLs"]
+per_second = 5
+
+[[rate]]
+calls = ["ListResourcesForWebACL"]
+per_second = 1
+
+[[list]]
+call = "ListWebACLs"
+input = { Scope = "REGIONAL", Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+
+[[list.find]]
+type = "web-acl"
+items = "WebACLs"
+name = "Name"
+arn = "ARN"
+arn_like = "arn:aws:wafv2:{region}:{account}:regional/webacl/{name}/{id}"
+
+[[list]]
+call = "ListRuleGroups"
+input = { Scope = "REGIONAL", Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+
+[[list.find]]
+type = "rule-group"
+items = "RuleGroups"
+name = "Name"
+arn = "ARN"
+arn_like = "arn:aws:wafv2:{region}:{account}:regional/rulegroup/{name}/{id}"
+
+[[list]]
+call = "ListIPSets"
+input = { Scope = "REGIONAL", Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+
+[[list.find]]
+type = "ip-set"
+items = "IPSets"
+name = "Name"
+arn = "ARN"
+arn_like = "arn:aws:wafv2:{region}:{account}:regional/ipset/{name}/{id}"
+
+[[list]]
+call = "ListRegexPatternSets"
+input = { Scope = "REGIONAL", Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+
+[[list.find]]
+type = "regex-pattern-set"
+items = "RegexPatternSets"
+name = "Name"
+arn = "ARN"
+arn_like = "arn:aws:wafv2:{region}:{account}:regional/regexpatternset/{name}/{id}"
+
+[[join]]
+call = "ListLoggingConfigurations"
+type = "web-acl"
+input = { Scope = "REGIONAL", Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+items = "LoggingConfigurations"
+key = "ResourceArn"
+
+[[limit]]
+call = "ListLoggingConfigurations"
+reason = "Logs that Security Lake or a rule of CloudWatch turned on are not shown, only those that someone set for a web ACL. They can go to a log group."
+hides_use = ["logs/log-group"]
+about = ["wafv2/web-acl"]
+
+[[detail]]
+call = "GetWebACL"
+type = "web-acl"
+bind = { Name = "Name", Id = "Id" }
+input = { Scope = "REGIONAL" }
+
+[[detail]]
+call = "GetRuleGroup"
+type = "rule-group"
+bind = { Name = "Name", Id = "Id" }
+input = { Scope = "REGIONAL" }
+
+[[detail]]
+call = "GetIPSet"
+type = "ip-set"
+bind = { Name = "Name", Id = "Id" }
+input = { Scope = "REGIONAL" }
+
+[[detail]]
+call = "GetRegexPatternSet"
+type = "regex-pattern-set"
+bind = { Name = "Name", Id = "Id" }
+input = { Scope = "REGIONAL" }
+
+[[detail]]
+call = "GetPermissionPolicy"
+type = "rule-group"
+bind = { ResourceArn = "ARN" }
+json = ["Policy"]
+not_set = ["WAFNonexistentItemException"]
+
+# AWS answers for one kind of resource at a time, and without one only for load balancers.
+[[detail]]
+call = "ListResourcesForWebACL"
+save_as = "ProtectedLoadBalancers"
+type = "web-acl"
+bind = { WebACLArn = "ARN" }
+input = { ResourceType = "APPLICATION_LOAD_BALANCER" }
+
+[[detail]]
+call = "ListResourcesForWebACL"
+save_as = "ProtectedApiStages"
+type = "web-acl"
+bind = { WebACLArn = "ARN" }
+input = { ResourceType = "API_GATEWAY" }
+
+[[detail]]
+call = "ListResourcesForWebACL"
+save_as = "ProtectedUserPools"
+type = "web-acl"
+bind = { WebACLArn = "ARN" }
+input = { ResourceType = "COGNITO_USER_POOL" }
+
+[[detail]]
+call = "ListResourcesForWebACL"
+save_as = "ProtectedGraphqlApis"
+type = "web-acl"
+bind = { WebACLArn = "ARN" }
+input = { ResourceType = "APPSYNC" }
+
+[[detail]]
+call = "ListResourcesForWebACL"
+save_as = "ProtectedAppRunnerServices"
+type = "web-acl"
+bind = { WebACLArn = "ARN" }
+input = { ResourceType = "APP_RUNNER_SERVICE" }
+
+[[detail]]
+call = "ListResourcesForWebACL"
+save_as = "ProtectedVerifiedAccess"
+type = "web-acl"
+bind = { WebACLArn = "ARN" }
+input = { ResourceType = "VERIFIED_ACCESS_INSTANCE" }
+
+[[detail]]
+call = "ListResourcesForWebACL"
+save_as = "ProtectedLoadBalancerProxies"
+type = "web-acl"
+bind = { WebACLArn = "ARN" }
+input = { ResourceType = "ELB_PROXY" }
+
+[[detail]]
+call = "ListResourcesForWebACL"
+save_as = "ProtectedAgentGateways"
+type = "web-acl"
+bind = { WebACLArn = "ARN" }
+input = { ResourceType = "AGENTCORE_GATEWAY" }
+
+[[detail]]
+call = "ListTagsForResource"
+type = "web-acl"
+list = "TagInfoForResource"
+bind = { ResourceARN = "ARN" }
+input = { Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+tags = "TagInfoForResource.TagList"
+bulk_tags = "wafv2"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "rule-group"
+list = "TagInfoForResource"
+bind = { ResourceARN = "ARN" }
+input = { Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+tags = "TagInfoForResource.TagList"
+bulk_tags = "wafv2"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "ip-set"
+list = "TagInfoForResource"
+bind = { ResourceARN = "ARN" }
+input = { Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+tags = "TagInfoForResource.TagList"
+bulk_tags = "wafv2"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "regex-pattern-set"
+list = "TagInfoForResource"
+bind = { ResourceARN = "ARN" }
+input = { Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+tags = "TagInfoForResource.TagList"
+bulk_tags = "wafv2"
+
+[[skip]]
+call = "DescribeAllManagedProducts"
+reason = "Returns the rule groups that AWS and sellers offer to everybody, not configuration of this account."
+
+[[skip]]
+call = "DescribeManagedProductsByVendor"
+reason = "Returns the rule groups that AWS and sellers offer to everybody, not configuration of this account."
+
+[[skip]]
+call = "DescribeManagedRuleGroup"
+reason = "Returns the rule groups that AWS and sellers offer to everybody, not configuration of this account."
+
+[[skip]]
+call = "GetDecryptedAPIKey"
+reason = "Blocked. Takes an API key and returns what is in it."
+
+[[skip]]
+call = "GetEvent"
+reason = "Blocked. Returns requests or what is known about who sent them, which are data and not configuration."
+
+[[skip]]
+call = "GetEventActor"
+reason = "Blocked. Returns requests or what is known about who sent them, which are data and not configuration."
+
+[[skip]]
+call = "GetLoggingConfiguration"
+reason = "Adds nothing. ListLoggingConfigurations already returns it."
+
+[[skip]]
+call = "GetManagedRuleSet"
+reason = "Not collected yet. Rule groups that this account sells in the AWS Marketplace are not shown."
+
+[[skip]]
+call = "GetMobileSdkRelease"
+reason = "Returns the versions of a program that AWS offers, not configuration."
+
+[[skip]]
+call = "GetRateBasedStatementManagedKeys"
+reason = "Blocked. Returns the IP addresses that a rule blocks right now, which are data and not configuration."
+
+[[skip]]
+call = "GetRevenueStatistics"
+reason = "Blocked. Returns payments and how much they bring in, which are data and not configuration."
+
+[[skip]]
+call = "GetRevenueStatisticsSummary"
+reason = "Blocked. Returns payments and how much they bring in, which are data and not configuration."
+
+[[skip]]
+call = "GetRevenueStatisticsTimeSeries"
+reason = "Blocked. Returns payments and how much they bring in, which are data and not configuration."
+
+[[skip]]
+call = "GetSampledRequests"
+reason = "Blocked. Returns web requests of visitors with their addresses and headers, which are data and not configuration."
+
+[[skip]]
+call = "GetTopPathStatisticsByTraffic"
+reason = "Blocked. Returns requests or what is known about who sent them, which are data and not configuration."
+
+[[skip]]
+call = "GetWebACLForResource"
+reason = "Adds nothing. ListResourcesForWebACL says the same from the other side."
+
+[[skip]]
+call = "ListAPIKeys"
+reason = "Blocked. Returns the keys that web pages use for a CAPTCHA."
+
+[[skip]]
+call = "ListAvailableManagedRuleGroupVersions"
+reason = "Returns the rule groups that AWS and sellers offer to everybody, not configuration of this account."
+
+[[skip]]
+call = "ListAvailableManagedRuleGroups"
+reason = "Returns the rule groups that AWS and sellers offer to everybody, not configuration of this account."
+
+[[skip]]
+call = "ListEventActors"
+reason = "Blocked. Returns requests or what is known about who sent them, which are data and not configuration."
+
+[[skip]]
+call = "ListEvents"
+reason = "Blocked. Returns requests or what is known about who sent them, which are data and not configuration."
+
+[[skip]]
+call = "ListEventsByWebACL"
+reason = "Blocked. Returns requests or what is known about who sent them, which are data and not configuration."
+
+[[skip]]
+call = "ListManagedRuleSets"
+reason = "Not collected yet. Rule groups that this account sells in the AWS Marketplace are not shown."
+
+[[skip]]
+call = "ListMobileSdkReleases"
+reason = "Returns the versions of a program that AWS offers, not configuration."
+
+[[skip]]
+call = "ListSettlementRecords"
+reason = "Blocked. Returns payments and how much they bring in, which are data and not configuration."

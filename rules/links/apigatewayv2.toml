@@ -50,3 +50,18 @@ kind = "in_network"
 type = "vpc-link"
 field = "GetVpcLinks.securityGroupIds"
 kind = "protected_by"
+
+# Who signs people in. That can also be someone outside AWS.
+[[link]]
+type = "api"
+field = "GetAuthorizers.items.jwtConfiguration.issuer"
+kind = "invokes"
+note = "to sign people in"
+if_found = true
+
+[[link]]
+type = "api"
+field = "GetAuthorizers.items.jwtConfiguration.audience"
+kind = "invokes"
+note = "to sign people in"
+if_found = true

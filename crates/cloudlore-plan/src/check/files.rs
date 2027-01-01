@@ -78,6 +78,9 @@ pub struct InputFix {
 
 #[derive(Debug, Default, Deserialize)]
 pub struct Plan {
+    /// The service. A file with another name is a second plan for it, see [`Plan::with_part`].
+    #[serde(default)]
+    pub name: String,
     #[serde(default)]
     pub signing_name: String,
     #[serde(default)]
@@ -145,12 +148,16 @@ pub struct Entry {
     pub input: Table,
     #[serde(default)]
     pub bind: BTreeMap<String, String>,
+    /// Of a detail call, the earlier one whose answer `bind` starts at
+    pub after: Option<String>,
     #[serde(default)]
     pub same: Vec<String>,
     pub batch: Option<Batch>,
     pub for_each: Option<String>,
     pub off: Option<SwitchedOff>,
     pub paging: Option<Paging>,
+    /// The path of a field that says that the answer is not everything
+    pub has_more: Option<String>,
     #[serde(default)]
     pub json: Vec<String>,
     pub json_body: Option<String>,
@@ -301,6 +308,16 @@ pub struct Allowed {
 }
 
 impl Plan {
+    /// Adds the calls of a second plan for the same service, which asks for the same types in another
+    /// way. The other rule files are about both.
+    pub fn with_part(mut self, part: Self) -> Self {
+        self.limit.extend(part.limit);
+        self.list.extend(part.list);
+        self.join.extend(part.join);
+        self.detail.extend(part.detail);
+        self
+    }
+
     /// Every call that is made. A call can be in here more than once.
     pub fn entries(&self) -> impl Iterator<Item = &Entry> {
         self.list.iter().chain(&self.join).chain(&self.detail)
@@ -333,6 +350,11 @@ impl Plan {
 }
 
 impl Entry {
+    /// The name that the answer has in a copy, which the other rule files use.
+    pub fn stored_as(&self) -> &String {
+        self.save_as.as_ref().unwrap_or(&self.call)
+    }
+
     /// What a call stores: a part of the answer for each type.
     pub fn finds(&self) -> &[Fields] {
         if self.find.is_empty() {

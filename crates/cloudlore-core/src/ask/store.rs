@@ -79,13 +79,13 @@ impl Copy {
         let mut users_of = MaybeUsers::new(&statements, self.by_wildcard()?);
         let missing = self.attached_to_missing()?;
         let shared = self.shared()?;
-        let rules_on = self.rules_on()?;
+        let self_started = self.self_started()?;
         let mut insert = self.db.prepare("INSERT INTO not_used VALUES (?1, ?2)")?;
         for resource in self.resources(&format!("?1 = '' AND {}", not_used()), "")? {
             let kind = resource.full_kind();
             let who = if is_by_address(&kind, missing.contains_key(&resource.id)) {
                 Some("programs that know its address".to_owned())
-            } else if rules_on.contains(&resource.id) {
+            } else if self_started.contains(&resource.id) {
                 Some("events or its schedule".to_owned())
             } else if kind == USER {
                 Some("whoever logs in as this user".to_owned())

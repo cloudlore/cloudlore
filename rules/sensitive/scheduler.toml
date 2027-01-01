@@ -1,0 +1,10 @@
+note = "Checked against the EventBridge Scheduler model on 2026-12-29. AWS marks no field as sensitive. What a schedule sends to its target is always hidden. Descriptions and tags are free text and are scanned."
+
+# Fixed text that is sent to the target, such as the settings of a job or a token.
+[[hide]]
+type = "schedule"
+field = "GetSchedule.Target.Input"
+
+[[hide]]
+type = "schedule"
+field = "GetSchedule.Target.SageMakerPipelineParameters.PipelineParameterList.Value"

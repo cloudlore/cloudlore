@@ -11,7 +11,7 @@ use super::maybe_users::MaybeUsers;
 use super::text::{Groups, list, write_lines};
 use super::types::{is_only_type, service_in};
 use super::{AskError, Copy, MAX_NAMES, Resource, Watch, is_aws_own};
-use crate::database::{BY_ADDRESS, USER, is_rule_on, not_used};
+use crate::database::{BY_ADDRESS, FROM_USED, SELF_STARTED, USER, is_self_started, not_used};
 use crate::markdown::value;
 
 const LEFT_BEHIND: &str = "Left behind by something that no longer exists:";
@@ -25,7 +25,7 @@ struct Unused {
     /// Their own settings let others use these.
     by_own: Groups,
     by_address: Groups,
-    /// Rules that are on.
+    /// Rules and schedules that are on, and what fetches its data by itself.
     by_event: Groups,
     users: Groups,
     /// One line for each that is only attached to things that are not in the copy.
@@ -161,7 +161,7 @@ impl Copy {
         statements.retain(|statement| !is_aws_own(&statement.holder));
         let mut users_of = MaybeUsers::new(&statements, self.by_wildcard()?);
         let mut last_used = self.last_used()?;
-        let rules_on = self.rules_on()?;
+        let self_started = self.self_started()?;
         let mut found = Unused::default();
         for resource in all {
             let kind = resource.full_kind();
@@ -170,7 +170,7 @@ impl Copy {
                 found.by_address.add(value(&kind), short_name(resource));
                 continue;
             }
-            if rules_on.contains(&resource.id) {
+            if self_started.contains(&resource.id) {
                 found.by_event.add(value(&kind), short_name(resource));
                 continue;
             }
@@ -229,10 +229,9 @@ impl Copy {
     pub(super) fn attached_to_missing(
         &self,
     ) -> rusqlite::Result<HashMap<String, BTreeSet<String>>> {
-        let mut query = self.db.prepare(
-            "SELECT from_id, to_ref FROM links
-             WHERE to_id IS NULL AND kind IN ('attached_to', 'used_by')",
-        )?;
+        let mut query = self.db.prepare(&format!(
+            "SELECT from_id, to_ref FROM links WHERE to_id IS NULL AND kind IN {FROM_USED}"
+        ))?;
         let mut rows = query.query([])?;
         let mut all: HashMap<String, BTreeSet<String>> = HashMap::new();
         while let Some(row) = rows.next()? {
@@ -242,20 +241,21 @@ impl Copy {
         Ok(all)
     }
 
-    /// The IDs of the rules of `EventBridge` that events or a schedule start.
-    pub(super) fn rules_on(&self) -> rusqlite::Result<BTreeSet<String>> {
+    /// The IDs of what events or a schedule start.
+    pub(super) fn self_started(&self) -> rusqlite::Result<BTreeSet<String>> {
         let mut ids = BTreeSet::new();
-        for rule in self.resources("?1 = '' AND service = 'events' AND type = 'rule'", "")? {
-            if self.is_rule_on(&rule)? {
-                ids.insert(rule.id);
+        let can_be = format!("?1 = '' AND service || '/' || type IN {SELF_STARTED}");
+        for one in self.resources(&can_be, "")? {
+            if self.is_self_started(&one)? {
+                ids.insert(one.id);
             }
         }
         Ok(ids)
     }
 
-    pub(super) fn is_rule_on(&self, resource: &Resource) -> rusqlite::Result<bool> {
+    pub(super) fn is_self_started(&self, resource: &Resource) -> rusqlite::Result<bool> {
         let kind = resource.full_kind();
-        if kind != "events/rule" {
+        if !SELF_STARTED.contains(&format!("'{kind}'")) {
             return Ok(false);
         }
         let config: String = self.db.query_row(
@@ -264,7 +264,7 @@ impl Copy {
             |row| row.get(0),
         )?;
         let config: Map<String, Value> = serde_json::from_str(&config).unwrap_or_default();
-        Ok(is_rule_on(&kind, &config))
+        Ok(is_self_started(&kind, &config))
     }
 
     /// One line for each thing whose owner is gone, in these services. Without any, in all.

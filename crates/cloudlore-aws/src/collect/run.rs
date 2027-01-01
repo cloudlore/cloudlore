@@ -278,21 +278,22 @@ impl Run<'_> {
         }
     }
 
-    /// Inputs that come from a resource's own list item, or its ARN. If one is missing, that is
-    /// reported and nothing is returned.
+    /// Inputs that come from a resource's own list item or another answer about it, or its ARN. If
+    /// one is missing, that is reported and nothing is returned.
     pub(super) fn bound(
         &mut self,
         service: &Service,
         call: &Call,
         bind: &BTreeMap<String, String>,
         entry: &Entry,
+        answer: &Value,
     ) -> Option<Map<String, Value>> {
         let mut bound = Map::new();
         for (target, path) in bind {
             let value = match path.as_str() {
                 "{arn}" => entry.found.resource.arn.as_deref(),
                 "{name}" => Some(entry.name.as_str()),
-                path => text_at(&entry.item, path),
+                path => text_at(answer, path),
             };
             let Some(value) = value else {
                 let reason = format!("no value for the input {target}");

@@ -1,0 +1,2 @@
+note = "Checked against the Kinesis model on 2026-12-29. AWS marks no field of these answers as sensitive, and none holds a secret. Policies and tags are free text and are scanned."
+hide = []

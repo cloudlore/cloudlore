@@ -48,3 +48,15 @@ kind = "routes_to"
 type = "account"
 field = "GetAccount.cloudwatchRoleArn"
 kind = "assumes_role"
+
+# User pools that decide who gets in.
+[[link]]
+type = "rest-api"
+field = "GetAuthorizers.item.providerARNs"
+kind = "invokes"
+note = "to sign people in"
+
+[[link]]
+type = "stage"
+field = "GetStages.webAclArn"
+kind = "filtered_by"

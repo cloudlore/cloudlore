@@ -1,0 +1,11 @@
+[[summary]]
+type = "schedule"
+fields = [
+    "GetSchedule.State",
+    "GetSchedule.ScheduleExpression",
+    "GetSchedule.ScheduleExpressionTimezone",
+    "GetSchedule.StartDate",
+    "GetSchedule.EndDate",
+    "GetSchedule.ActionAfterCompletion",
+    "GetSchedule.Description",
+]

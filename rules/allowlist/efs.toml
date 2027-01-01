@@ -1,0 +1,50 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-29.
+
+[[call]]
+name = "efs:DescribeFileSystems"
+http = "GET /2015-02-01/file-systems"
+approved = true
+returns = "All file systems, with size, key and tags. No files."
+
+[[call]]
+name = "efs:DescribeMountTargets"
+http = "GET /2015-02-01/mount-targets"
+approved = true
+returns = "Where a file system can be reached: the subnet, the address and the network interface."
+
+[[call]]
+name = "efs:DescribeMountTargetSecurityGroups"
+http = "GET /2015-02-01/mount-targets/{MountTargetId}/security-groups"
+approved = true
+returns = "The security groups of a mount target."
+
+[[call]]
+name = "efs:DescribeAccessPoints"
+http = "GET /2015-02-01/access-points"
+approved = true
+returns = "The access points of all file systems: the folder and the user that each one stands for, and tags. No files."
+
+[[call]]
+name = "efs:DescribeFileSystemPolicy"
+http = "GET /2015-02-01/file-systems/{FileSystemId}/policy"
+approved = true
+returns = "Who may use a file system. The policy is free text written by the user, scanned before saving."
+
+[[call]]
+name = "efs:DescribeBackupPolicy"
+http = "GET /2015-02-01/file-systems/{FileSystemId}/backup-policy"
+approved = true
+returns = "Whether AWS Backup makes copies of a file system by itself."
+
+[[call]]
+name = "efs:DescribeLifecycleConfiguration"
+http = "GET /2015-02-01/file-systems/{FileSystemId}/lifecycle-configuration"
+approved = true
+returns = "When files move to cheaper storage."
+
+[[call]]
+name = "efs:DescribeReplicationConfigurations"
+http = "GET /2015-02-01/file-systems/replication-configurations"
+approved = true
+returns = "Where a file system is copied to, and with which role."

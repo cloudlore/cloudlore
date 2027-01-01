@@ -698,7 +698,15 @@ fn the_guide_explains_every_kind_in_the_link_rules() {
             .flatten()
         {
             let kind = rule["kind"].as_str().unwrap();
-            assert!(guide.contains(&format!("- `{kind}`: ")), "{kind}");
+            let has_kind = |line: &str| {
+                let names = line
+                    .strip_prefix("- ")
+                    .and_then(|line| line.split_once(": "));
+                names.is_some_and(|(names, _)| {
+                    names.split(", ").any(|name| name == format!("`{kind}`"))
+                })
+            };
+            assert!(guide.lines().any(has_kind), "{kind}");
             checked += 1;
         }
     }

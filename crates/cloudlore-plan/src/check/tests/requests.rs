@@ -86,3 +86,33 @@ fn http_is_only_for_rest() {
         "{found:?}"
     );
 }
+
+#[test]
+fn an_input_can_come_from_an_earlier_answer() {
+    let second = |after: &str, path: &str| {
+        let second = format!(
+            "\n[[detail]]\ncall = \"GetThing\"\nsave_as = \"Again\"\ntype = \"thing\"\n\
+             after = \"{after}\"\nbind = {{ ThingId = \"{path}\" }}\n"
+        );
+        let mut rules = rules(&format!("{}{second}", plan()));
+        let hide = format!("{HIDE}[[hide]]\ntype = \"thing\"\nfield = \"Again.Env\"\n");
+        rules.sensitive = toml::from_str(&hide).unwrap();
+        check(&service("awsJson1_1"), &rules)
+    };
+    let nothing: [&str; 0] = [];
+    assert_eq!(second("GetThing", "Doc"), nothing);
+    assert_eq!(
+        second("GetThing", "Title"),
+        ["GetThing: input ThingId, after GetThing: the answer has no `Title`"]
+    );
+    // Not itself, and not one that comes later.
+    for after in ["Again", "ListThings"] {
+        assert_eq!(
+            second(after, "Doc"),
+            [format!(
+                "GetThing: input ThingId, after {after}: no earlier [[detail]] for this type has \
+                 that name"
+            )]
+        );
+    }
+}

@@ -100,6 +100,26 @@ approved = true
 returns = "Test use only"
 
 [[call]]
+name = "application-autoscaling:DescribeScalableTargets"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "application-autoscaling:DescribeScalingPolicies"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "application-autoscaling:DescribeScheduledActions"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "application-autoscaling:ListTagsForResource"
+approved = true
+returns = "Test use only"
+
+[[call]]
 name = "autoscaling:DescribeLaunchConfigurations"
 approved = true
 returns = "Test use only"
@@ -152,6 +172,91 @@ approved = true
 returns = "Test use only"
 
 [[call]]
+name = "cloudwatch:DescribeAlarms"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cloudwatch:ListMetricStreams"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cloudwatch:GetMetricStream"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cloudwatch:ListTagsForResource"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-identity:DescribeIdentityPool"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-identity:GetIdentityPoolRoles"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-identity:ListIdentityPools"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-idp:DescribeUserPoolClient"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-idp:DescribeIdentityProvider"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-idp:DescribeUserPool"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-idp:GetUserPoolMfaConfig"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-idp:GetLogDeliveryConfiguration"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-idp:DescribeUserPoolDomain"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-idp:ListUserPools"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-idp:ListUserPoolClients"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-idp:ListIdentityProviders"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "cognito-idp:ListResourceServers"
+approved = true
+returns = "Test use only"
+
+[[call]]
 name = "dynamodb:GetResourcePolicy"
 approved = true
 returns = "Test use only"
@@ -178,6 +283,11 @@ returns = "Test use only"
 
 [[call]]
 name = "dynamodb:ListTables"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "dynamodb:DescribeKinesisStreamingDestination"
 approved = true
 returns = "Test use only"
 
@@ -308,6 +418,54 @@ returns = "Test use only"
 
 [[call]]
 name = "ecs:ListClusters"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "efs:DescribeFileSystems"
+http = "GET /2015-02-01/file-systems"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "efs:DescribeMountTargets"
+http = "GET /2015-02-01/mount-targets"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "efs:DescribeMountTargetSecurityGroups"
+http = "GET /2015-02-01/mount-targets/{MountTargetId}/security-groups"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "efs:DescribeAccessPoints"
+http = "GET /2015-02-01/access-points"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "efs:DescribeFileSystemPolicy"
+http = "GET /2015-02-01/file-systems/{FileSystemId}/policy"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "efs:DescribeBackupPolicy"
+http = "GET /2015-02-01/file-systems/{FileSystemId}/backup-policy"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "efs:DescribeLifecycleConfiguration"
+http = "GET /2015-02-01/file-systems/{FileSystemId}/lifecycle-configuration"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "efs:DescribeReplicationConfigurations"
+http = "GET /2015-02-01/file-systems/replication-configurations"
 approved = true
 returns = "Test use only"
 
@@ -480,6 +638,21 @@ approved = true
 returns = "Test use only"
 
 [[call]]
+name = "firehose:DescribeDeliveryStream"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "firehose:ListDeliveryStreams"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "firehose:ListTagsForDeliveryStream"
+approved = true
+returns = "Test use only"
+
+[[call]]
 name = "iam:GetAccountAuthorizationDetails"
 approved = true
 returns = "Test use only"
@@ -501,6 +674,31 @@ returns = "Test use only"
 
 [[call]]
 name = "iam:ListInstanceProfiles"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "kinesis:ListStreams"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "kinesis:DescribeStreamSummary"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "kinesis:ListStreamConsumers"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "kinesis:GetResourcePolicy"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "kinesis:ListTagsForResource"
 approved = true
 returns = "Test use only"
 
@@ -729,6 +927,30 @@ approved = true
 returns = "Test use only"
 
 [[call]]
+name = "scheduler:GetSchedule"
+http = "GET /schedules/{Name}"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "scheduler:ListSchedules"
+http = "GET /schedules"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "scheduler:ListScheduleGroups"
+http = "GET /schedule-groups"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "scheduler:ListTagsForResource"
+http = "GET /tags/{ResourceArn}"
+approved = true
+returns = "Test use only"
+
+[[call]]
 name = "secretsmanager:GetResourcePolicy"
 approved = true
 returns = "Test use only"
@@ -810,5 +1032,65 @@ returns = "Test use only"
 
 [[call]]
 name = "tag:GetResources"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "wafv2:GetWebACL"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "wafv2:GetRuleGroup"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "wafv2:GetRegexPatternSet"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "wafv2:GetIPSet"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "wafv2:GetPermissionPolicy"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "wafv2:ListWebACLs"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "wafv2:ListRuleGroups"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "wafv2:ListIPSets"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "wafv2:ListRegexPatternSets"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "wafv2:ListLoggingConfigurations"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "wafv2:ListResourcesForWebACL"
+approved = true
+returns = "Test use only"
+
+[[call]]
+name = "wafv2:ListTagsForResource"
 approved = true
 returns = "Test use only"

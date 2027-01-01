@@ -118,7 +118,7 @@ impl Run<'_> {
                 worst = status;
             }
             for entry in entries.iter().filter(|e| e.found.resource.kind == *kind) {
-                let Some(bound) = self.bound(service, call, &list.bind, entry) else {
+                let Some(bound) = self.bound(service, call, &list.bind, entry, &entry.item) else {
                     worst = Status::Failed;
                     continue;
                 };
@@ -292,7 +292,7 @@ impl Run<'_> {
         let (Some(entry), Some(DetailCall { call, bind, .. })) = (entry, detail) else {
             return Ok(None);
         };
-        let Some(bound) = self.bound(&plan.service, call, bind, entry) else {
+        let Some(bound) = self.bound(&plan.service, call, bind, entry, &entry.item) else {
             return Ok(None);
         };
         let mut input = call.input.clone();
@@ -372,23 +372,31 @@ impl Run<'_> {
         }));
         // Then other settings only name it by its ARN.
         refs.extend(arn.clone().filter(|_| unique_id.is_some()));
+        let mut resource = RawResource {
+            account: self.reader.account.to_owned(),
+            region: region.to_owned(),
+            service: service.name.clone(),
+            kind: find.kind.clone(),
+            name: title.unwrap_or(name).to_owned(),
+            arn,
+            unique_id,
+            config: Map::new(),
+            tags_path: None,
+            links: Vec::new(),
+            summary: plan.summary.get(&find.kind).cloned().unwrap_or_default(),
+        };
+        if resource.arn.is_none() {
+            // Two can have the same title, or the same name in two parents.
+            resource.unique_id = match holder {
+                Some(holder) => Some(resource.own_id(&format!("{holder}/{name}"))),
+                None => title.map(|_| resource.own_id(name)),
+            };
+        }
         let found = Found {
             refs,
             parent: None,
             has_parts: find.has_parts,
-            resource: RawResource {
-                account: self.reader.account.to_owned(),
-                region: region.to_owned(),
-                service: service.name.clone(),
-                kind: find.kind.clone(),
-                name: title.unwrap_or(name).to_owned(),
-                arn,
-                unique_id,
-                config: Map::new(),
-                tags_path: None,
-                links: Vec::new(),
-                summary: plan.summary.get(&find.kind).cloned().unwrap_or_default(),
-            },
+            resource,
         };
         Some((found, name.to_owned()))
     }

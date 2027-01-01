@@ -99,11 +99,16 @@ type = "task-definition"
 from = "service"
 field = "DescribeServices.deployments.taskDefinition"
 
-# A rule can start one version, and then it is the only one that says so.
+# A rule or a schedule can start one version, and then it is the only one that says so.
 [[also]]
 type = "task-definition"
 from = "events/rule"
 field = "ListTargetsByRule.Targets.EcsParameters.TaskDefinitionArn"
+
+[[also]]
+type = "task-definition"
+from = "scheduler/schedule"
+field = "GetSchedule.Target.EcsParameters.TaskDefinitionArn"
 
 # With only the name of a family, ECS returns its newest version.
 [[detail]]
@@ -116,7 +121,7 @@ tags = "tags"
 
 [[limit]]
 call = "ListTaskDefinitionFamilies"
-reason = "Task definitions whose versions were all retired are only shown if a service or a rule still runs one. A state machine or a single task can still run one, with its own roles, images, log groups, secrets, parameters and buckets."
+reason = "Task definitions whose versions were all retired are only shown if a service, a rule or a schedule still runs one. A state machine or a single task can still run one, with its own roles, images, log groups, secrets, parameters and buckets."
 hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket"]
 
 [[skip]]
@@ -255,7 +260,7 @@ reason = "Adds nothing. The describe calls already return the tags of clusters, 
 
 [[skip]]
 call = "ListTaskDefinitions"
-reason = "Not collected yet. Versions of a task definition that are neither the newest nor used by a service or a rule are not shown. A state machine, a schedule or a single task can still run one, with its own roles, images, log groups, secrets, parameters and buckets."
+reason = "Not collected yet. Versions of a task definition that are neither the newest nor used by a service, a rule or a schedule are not shown. A state machine or a single task can still run one, with its own roles, images, log groups, secrets, parameters and buckets."
 hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket"]
 about = ["ecs/task-definition"]
 

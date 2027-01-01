@@ -86,6 +86,9 @@
   "arn:${Partition}:apigateway:${Region}::/vpclinks",
   "arn:${Partition}:apigateway:${Region}::/vpclinks/${VpcLinkId}"
  ],
+ "application-autoscaling": [
+  "arn:${Partition}:application-autoscaling:${Region}:${Account}:scalable-target/${ResourceId}"
+ ],
  "autoscaling": [
   "arn:${Partition}:autoscaling:${Region}:${Account}:autoScalingGroup:${GroupId}:autoScalingGroupName/${GroupFriendlyName}",
   "arn:${Partition}:autoscaling:${Region}:${Account}:launchConfiguration:${Id}:launchConfigurationName/${LaunchConfigurationName}"
@@ -120,6 +123,37 @@
   "arn:${Partition}:cloudfront::${Account}:streaming-distribution/${DistributionId}",
   "arn:${Partition}:cloudfront::${Account}:trust-store/${Id}",
   "arn:${Partition}:cloudfront::${Account}:vpcorigin/${Id}"
+ ],
+ "cloudwatch": [
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:access-grant/${GrantId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:access-profile/${ProfileId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:alarm-mute-rule:${AlarmMuteRuleName}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:alarm:${AlarmName}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:alert/${AlertId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:dataset/${DatasetId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:domain/${DomainId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:experiment/${ExperimentId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:insight-rule/${InsightRuleName}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:integration/${IntegrationId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:lookup/${LookupName}/${LookupId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:metric-query-definition/${MetricDataQueryDefinitionId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:metric-stream/${MetricStreamName}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:omni-agent-asset/${AssetId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:omni-dashboard/${DashboardId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:omni-slo/${SloId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:organization-access-grant/${GrantId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:organization-domain/${DomainId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:service/${ServiceName}-${UniqueAttributesHex}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:slo/${SloName}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:space/${SpaceId}",
+  "arn:${Partition}:cloudwatch:${Region}:${Account}:view/${ViewName}/${ViewId}",
+  "arn:${Partition}:cloudwatch::${Account}:dashboard/${DashboardName}"
+ ],
+ "cognito-identity": [
+  "arn:${Partition}:cognito-identity:${Region}:${Account}:identitypool/${IdentityPoolId}"
+ ],
+ "cognito-idp": [
+  "arn:${Partition}:cognito-idp:${Region}:${Account}:userpool/${UserPoolId}"
  ],
  "dynamodb": [
   "arn:${Partition}:dynamodb:${Region}:${Account}:bulk-operation/${BulkOperationId}",
@@ -295,6 +329,10 @@
   "arn:${Partition}:elasticache:${Region}:${Account}:usergroup:${UserGroupId}",
   "arn:${Partition}:elasticache::${Account}:globalreplicationgroup:${GlobalReplicationGroupId}"
  ],
+ "elasticfilesystem": [
+  "arn:${Partition}:elasticfilesystem:${Region}:${Account}:access-point/${AccessPointId}",
+  "arn:${Partition}:elasticfilesystem:${Region}:${Account}:file-system/${FileSystemId}"
+ ],
  "elasticloadbalancing": [
   "arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener-rule/app/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}/${ListenerRuleId}",
   "arn:${Partition}:elasticloadbalancing:${Region}:${Account}:listener-rule/net/${LoadBalancerName}/${LoadBalancerId}/${ListenerId}/${ListenerRuleId}",
@@ -329,6 +367,9 @@
   "arn:${Partition}:kms:${Region}:${Account}:alias/${Alias}",
   "arn:${Partition}:kms:${Region}:${Account}:key/${KeyId}"
  ],
+ "firehose": [
+  "arn:${Partition}:firehose:${Region}:${Account}:deliverystream/${DeliveryStreamName}"
+ ],
  "iam": [
   "arn:${Partition}:iam::${AccountOrOrganizationId}:workload-identity-provider/${WorkloadIdentityProviderName}",
   "arn:${Partition}:iam::${AccountOrOrganizationId}:workload-identity-template/${WorkloadIdentityTemplateName}",
@@ -347,6 +388,13 @@
   "arn:${Partition}:iam::${Account}:sms-mfa/${MfaTokenIdWithPath}",
   "arn:${Partition}:iam::${Account}:user/${UserNameWithPath}",
   "arn:${Partition}:iam::aws:role-template/${AWSServicePrincipal}/${RoleTemplateName}:${RoleTemplateMajorVersion}"
+ ],
+ "kinesis": [
+  "arn:${Partition}:kinesis:${Region}:${Account}:${StreamType}/${StreamName}/consumer/${ConsumerName}:${ConsumerCreationTimpstamp}",
+  "arn:${Partition}:kinesis:${Region}:${Account}:channel/${ChannelId}",
+  "arn:${Partition}:kinesis:${Region}:${Account}:queue/${QueueId}",
+  "arn:${Partition}:kinesis:${Region}:${Account}:stream/${StreamName}",
+  "arn:${Partition}:kms:${Region}:${Account}:key/${KeyId}"
  ],
  "kms": [
   "arn:${Partition}:kms:${Region}:${Account}:alias/${Alias}",
@@ -440,19 +488,12 @@
   "arn:${Partition}:s3:::${BucketName}/${ObjectName}",
   "arn:${Partition}:s3:us-west-2:${Account}:async-request/mrap/${Operation}/${Token}"
  ],
+ "scheduler": [
+  "arn:${Partition}:scheduler:${Region}:${Account}:schedule-group/${GroupName}",
+  "arn:${Partition}:scheduler:${Region}:${Account}:schedule/${GroupName}/${ScheduleName}"
+ ],
  "secretsmanager": [
   "arn:${Partition}:secretsmanager:${Region}:${Account}:secret:${SecretId}"
- ],
- "states": [
-  "arn:${Partition}:states:${Region}:${Account}:activity:${ActivityName}",
-  "arn:${Partition}:states:${Region}:${Account}:execution:${StateMachineName}/${MapRunLabel}:${ExecutionId}",
-  "arn:${Partition}:states:${Region}:${Account}:execution:${StateMachineName}:${ExecutionId}",
-  "arn:${Partition}:states:${Region}:${Account}:express:${StateMachineName}/${MapRunLabel}:${ExecutionId}:${ExpressId}",
-  "arn:${Partition}:states:${Region}:${Account}:express:${StateMachineName}:${ExecutionId}:${ExpressId}",
-  "arn:${Partition}:states:${Region}:${Account}:mapRun:${StateMachineName}/${MapRunLabel}:${MapRunId}",
-  "arn:${Partition}:states:${Region}:${Account}:stateMachine:${StateMachineName}",
-  "arn:${Partition}:states:${Region}:${Account}:stateMachine:${StateMachineName}:${StateMachineAliasName}",
-  "arn:${Partition}:states:${Region}:${Account}:stateMachine:${StateMachineName}:${StateMachineVersionId}"
  ],
  "sns": [
   "arn:${Partition}:sns:${Region}:${Account}:${TopicName}"
@@ -483,5 +524,33 @@
   "arn:${Partition}:ssm:${Region}:${Account}:session/${SessionId}",
   "arn:${Partition}:ssm:${Region}:${Account}:windowtarget/${WindowTargetId}",
   "arn:${Partition}:ssm:${Region}:${Account}:windowtask/${WindowTaskId}"
+ ],
+ "states": [
+  "arn:${Partition}:states:${Region}:${Account}:activity:${ActivityName}",
+  "arn:${Partition}:states:${Region}:${Account}:execution:${StateMachineName}/${MapRunLabel}:${ExecutionId}",
+  "arn:${Partition}:states:${Region}:${Account}:execution:${StateMachineName}:${ExecutionId}",
+  "arn:${Partition}:states:${Region}:${Account}:express:${StateMachineName}/${MapRunLabel}:${ExecutionId}:${ExpressId}",
+  "arn:${Partition}:states:${Region}:${Account}:express:${StateMachineName}:${ExecutionId}:${ExpressId}",
+  "arn:${Partition}:states:${Region}:${Account}:mapRun:${StateMachineName}/${MapRunLabel}:${MapRunId}",
+  "arn:${Partition}:states:${Region}:${Account}:stateMachine:${StateMachineName}",
+  "arn:${Partition}:states:${Region}:${Account}:stateMachine:${StateMachineName}:${StateMachineAliasName}",
+  "arn:${Partition}:states:${Region}:${Account}:stateMachine:${StateMachineName}:${StateMachineVersionId}"
+ ],
+ "wafv2": [
+  "arn:${Partition}:amplify:${Region}:${Account}:apps/${AppId}",
+  "arn:${Partition}:amplifygen3:${Region}:${Account}:app/${AppName}",
+  "arn:${Partition}:apigateway:${Region}::/restapis/${ApiId}/stages/${StageName}",
+  "arn:${Partition}:apprunner:${Region}:${Account}:service/${ServiceName}/${ServiceId}",
+  "arn:${Partition}:appsync:${Region}:${Account}:apis/${GraphQLAPIId}",
+  "arn:${Partition}:bedrock-agentcore:${Region}:${Account}:gateway/${GatewayId}",
+  "arn:${Partition}:cognito-idp:${Region}:${Account}:userpool/${UserPoolId}",
+  "arn:${Partition}:ec2:${Region}:${Account}:verified-access-instance/${VerifiedAccessInstanceId}",
+  "arn:${Partition}:elasticloadbalancing:${Region}:${Account}:loadbalancer/app/${LoadBalancerName}/${LoadBalancerId}",
+  "arn:${Partition}:elasticloadbalancing:${Region}:${Account}:proxy/${ProxyName}:${ProxyId}",
+  "arn:${Partition}:wafv2:${Region}:${Account}:${Scope}/ipset/${Name}/${Id}",
+  "arn:${Partition}:wafv2:${Region}:${Account}:${Scope}/managedruleset/${Name}/${Id}",
+  "arn:${Partition}:wafv2:${Region}:${Account}:${Scope}/regexpatternset/${Name}/${Id}",
+  "arn:${Partition}:wafv2:${Region}:${Account}:${Scope}/rulegroup/${Name}/${Id}",
+  "arn:${Partition}:wafv2:${Region}:${Account}:${Scope}/webacl/${Name}/${Id}"
  ]
 }

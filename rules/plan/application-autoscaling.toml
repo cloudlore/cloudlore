@@ -1,0 +1,582 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "application-autoscaling"
+signing_name = "application-autoscaling"
+host = "application-autoscaling.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "AnyScaleFrontendService"
+
+# AWS answers for one kind of service at a time, so each call is made once for each of them.
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "ecs", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "dynamodb", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "lambda", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "rds", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "elasticache", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "neptune", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "ec2", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "appstream", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "sagemaker", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "comprehend", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "cassandra", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "kafka", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "elasticmapreduce", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "workspaces", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "custom-resource", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "ecs", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+# The alarms that AWS makes for a policy have its ARN and who made it after that.
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "dynamodb", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "lambda", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "rds", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "elasticache", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "neptune", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "ec2", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "appstream", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "sagemaker", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "comprehend", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "cassandra", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "kafka", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "elasticmapreduce", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "workspaces", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "custom-resource", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scaling-policy"
+items = "ScalingPolicies"
+name = "PolicyName"
+arn = "PolicyARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scalingPolicy:{id}:resource/{path}"
+has_parts = true
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "ecs", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "dynamodb", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "lambda", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "rds", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "elasticache", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "neptune", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "ec2", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "appstream", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "sagemaker", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "comprehend", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "cassandra", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "kafka", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "elasticmapreduce", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "workspaces", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[list]]
+call = "DescribeScheduledActions"
+input = { ServiceNamespace = "custom-resource", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scheduled-action"
+items = "ScheduledActions"
+name = "ScheduledActionName"
+arn = "ScheduledActionARN"
+arn_like = "arn:aws:autoscaling:{region}:{account}:scheduledAction:{id}:resource/{path}"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "scalable-target"
+bind = { ResourceARN = "ScalableTargetARN" }
+tags = "Tags"
+bulk_tags = "application-autoscaling"
+
+[[skip]]
+call = "DescribeScalingActivities"
+reason = "Shows past events, not configuration."
+
+[[skip]]
+call = "GetPredictiveScalingForecast"
+reason = "Returns the result of a job or a calculation, not configuration."

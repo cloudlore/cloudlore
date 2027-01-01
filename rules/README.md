@@ -6,7 +6,7 @@ TOML files that tell cloudlore what to call, link and hide.
 
 ## Folders
 
-One file per service in each folder. They are built into the binary, so they cannot go missing on a user's machine.
+One file per service in each folder. WAF has a second plan, `wafv2-cloudfront.toml`, because AWS keeps what is for CloudFront apart. They are built into the binary, so they cannot go missing on a user's machine.
 
 | Folder | Holds |
 |---|---|
@@ -24,10 +24,13 @@ Link rules can do a little more than name a field:
 - `detail` copies the fields next to it, such as the actions of a policy statement.
 - `note` says what the link is for, such as the role that ECS uses to start containers.
 - `strip` removes a fixed start before the lookup. `when` applies a rule only if another field has a given value. `if_found` drops the link if the target was not collected.
+- `**` in a field stands for any fields in between, also none, such as in `GetWebACL.WebACL.**.SearchString`. WAF puts rules into rules, and Firehose has the same setting in every kind of destination. `**[key=value]` only goes on at the places where that field has that value. It works in `rules/sensitive/` too, without the filter.
 - `split` reads one text with several IDs, separated by commas. Other rules never split, because a role name can have a comma.
 - `parent_link`, in a plan, links something to the resource it was listed for, such as a stage to its API.
 
 An address matches in any case, with a dot at the end or with `dualstack.` in front. Addresses of S3 and SQS can also have the name in the path, as in `s3.amazonaws.com/NAME`. A name, ID or address that two resources share leads to neither.
+
+In a plan, `after` takes an input from the answer of an earlier detail call for the same resource, and `has_more` names a field that says that AWS has more than it gave.
 
 Link rules are expected for every service. They are counted separately from manual fixes, because only the fixes show where AWS's API models were not enough.
 

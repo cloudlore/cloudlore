@@ -203,6 +203,12 @@ fn check_sources(model: &Model, plan: &Plan, entry: &Entry, found: &mut Vec<Stri
             problem(format!("the input {input} has no resource to come from"));
             continue;
         };
+        if let Some(first) = &entry.after {
+            if let Err(why) = check_after(model, plan, entry, first, path) {
+                problem(format!("input {input}, after {first}: {why}"));
+            }
+            continue;
+        }
         // The resource's own ARN, which every type with an `arn` has.
         if path == "{name}" || path == "{arn}" && plan.has_arn(kind) {
             continue;
@@ -222,6 +228,25 @@ fn check_sources(model: &Model, plan: &Plan, entry: &Entry, found: &mut Vec<Stri
             problem(format!("same: no list call for this type binds {input}"));
         }
     }
+}
+
+/// Checks a path that starts at the answer of an earlier detail call for the same type.
+fn check_after(
+    model: &Model,
+    plan: &Plan,
+    entry: &Entry,
+    first: &str,
+    path: &str,
+) -> Result<(), String> {
+    let kind = |entry: &Entry| entry.finds().first().map(|fields| fields.kind.clone());
+    let earlier = plan.detail.iter();
+    let earlier = earlier.take_while(|other| !std::ptr::eq(*other, entry));
+    let mut earlier = earlier.filter(|other| kind(other) == kind(entry));
+    let source = earlier
+        .find(|other| other.stored_as() == first)
+        .ok_or("no earlier [[detail]] for this type has that name")?;
+    // An unknown call is reported elsewhere.
+    answer_of(model, plan, source).map_or(Ok(()), |answer| check_path(&answer, path, Want::Text))
 }
 
 /// An ARN template can only name what is known when the resource is found.
@@ -282,7 +307,7 @@ fn check_rule(
         kind.map(|kind| format!(" for type `{kind}`"))
             .unwrap_or_default()
     );
-    for entry in plan.entries().filter(|entry| entry.call == name) {
+    for entry in plan.entries().filter(|entry| entry.stored_as() == name) {
         for fields in entry.finds() {
             if kind.is_some_and(|kind| kind != fields.kind) {
                 continue;

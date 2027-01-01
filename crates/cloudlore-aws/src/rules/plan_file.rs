@@ -70,6 +70,9 @@ pub(crate) struct Call {
     #[serde(default)]
     pub(crate) input: Map<String, Value>,
     pub(crate) paging: Option<Paging>,
+    /// The path of a field that says whether AWS left something out, for a call that has no way to ask
+    /// for the rest. Then the answer is a gap.
+    pub(crate) has_more: Option<String>,
     /// The whole answer is a JSON document, whatever the service's format. This is its name.
     pub(crate) json_body: Option<String>,
     /// Fields that hold JSON inside a string.
@@ -150,7 +153,8 @@ pub(crate) struct Find {
     /// and every other name cannot. Tells which ARNs of `tag:GetResources` are of this type.
     pub(crate) arn_like: Option<String>,
     /// The input with the ARN of the parent, if two parents can each have one with the same ARN. An
-    /// ARN that lacks the name of the parent then gets an ID with it.
+    /// ARN that lacks the name of the parent then gets an ID with it. Without an ARN, it is the input
+    /// with the name of the parent, which is then always in the ID.
     pub(crate) parent_in_arn: Option<String>,
     /// What the list call leaves out by design. So a missing resource of this type is no mistake.
     pub(crate) leaves_out: Option<String>,
@@ -272,6 +276,9 @@ pub(crate) struct DetailCall {
     /// Inputs that come from the list call's item: input name, then path. `{arn}` is the ARN and
     /// `{name}` the name that the list call gave it.
     pub(crate) bind: BTreeMap<String, String>,
+    /// The name of an earlier detail call for the same type. The paths in `bind` then start at its
+    /// answer, and a resource where one of them leads nowhere has nothing to ask for.
+    pub(crate) after: Option<String>,
     /// Inputs that must be the same as in the list call that found the resource.
     #[serde(default)]
     pub(crate) same: Vec<String>,

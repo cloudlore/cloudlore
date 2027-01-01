@@ -103,9 +103,17 @@ FROM not_used n JOIN resources r ON r.id = n.id;
 /// Which resources `r` nothing uses. An answer always asks this, also in a copy of an earlier
 /// version, which can have stored something else.
 const NOT_USED: &str = "
--- Settings of the whole account, and parts of a listener. They are not there to be used.
+-- Settings of the whole account, and of a listener, a user pool or something that AWS scales. They are
+-- not there to be used, and neither is a stream of metrics.
 r.service || '/' || r.type NOT IN ('apigateway/account', 's3control/public-access-block',
-    'logs/resource-policy', 'elbv2/listener-rule')
+    'logs/resource-policy', 'elbv2/listener-rule', 'application-autoscaling/scaling-policy',
+    'application-autoscaling/scheduled-action', 'cloudwatch/metric-stream',
+    'cognito-idp/identity-provider')
+-- Nothing uses an alarm. One that watches only what is gone is still worth a line.
+AND NOT (r.service = 'cloudwatch' AND r.type GLOB '*alarm' AND NOT EXISTS (
+    SELECT 1 FROM links l WHERE l.from_id = r.id AND l.kind = 'watches'))
+-- AWS makes this one in every region, and nobody can delete it.
+AND NOT (r.service = 'scheduler' AND r.type = 'schedule-group' AND r.name = 'default')
 -- Keys that AWS manages. Nobody can delete them.
 AND NOT (r.service = 'kms' AND r.name GLOB 'aws/*')
 -- Roles that AWS made for itself.
@@ -133,15 +141,20 @@ AND NOT (r.service || '/' || r.type IN (WHOLES) AND EXISTS (
     SELECT 1 FROM part p JOIN links l ON l.to_id = p.id JOIN resources f ON f.id = l.from_id
     WHERE p.id != r.id AND IS_USE AND l.from_id NOT IN (SELECT id FROM part)
 )) AND NOT EXISTS (
-    SELECT 1 FROM links l WHERE l.from_id = r.id AND l.kind IN ('attached_to', 'used_by')
+    SELECT 1 FROM links l WHERE l.from_id = r.id AND l.kind IN FROM_USED
     -- What is not in this copy may be deleted. A wildcard may fit something that is here.
     AND (l.to_id IS NOT NULL OR l.is_pattern)
 )";
 
+/// Links that start at what is used, or at what makes no sense without the other end. An alarm
+/// does not use the queue that it watches.
+pub(crate) const FROM_USED: &str = "('attached_to', 'used_by', 'scales', 'watches')";
+
 /// Which links `l` from `f` are a use. A wildcard that covers something is not, and neither is a
-/// stack that made it, or a key that names what it encrypts in the grant for that.
+/// stack that made it, a setting that scales it, an alarm about it, or a key that names what it
+/// encrypts in the grant for that.
 const IS_USE: &str = "NOT l.is_pattern AND l.kind NOT IN ('grants_access_to_all_except',
-    'denies_access_to', 'denies_access_to_all_except')
+    'denies_access_to', 'denies_access_to_all_except', 'scales', 'watches')
     AND NOT (l.kind = 'contains' AND f.type = 'stack')
     AND NOT (l.kind = 'mentions' AND f.service = 'kms' AND f.type = 'key' AND EXISTS (
         SELECT 1 FROM links b
@@ -177,6 +190,21 @@ const OWN_PARTS: &[(&str, &str, &str)] = &[
     ("eks/cluster", "runs_on", "eks/addon"),
     ("eks/cluster", "runs_on", "eks/pod-identity"),
     ("eks/cluster", "grants_access_to", "eks/access-entry"),
+    // Where a file system can be reached, and a folder of it.
+    ("efs/file-system", "attached_to", "efs/mount-target"),
+    ("efs/file-system", "member_of", "efs/access-point"),
+    ("efs/mount-target", "attached_to", "ec2/network-interface"),
+    // They exist only inside a user pool.
+    (
+        "cognito-idp/user-pool",
+        "member_of",
+        "cognito-idp/user-pool-client",
+    ),
+    (
+        "cognito-idp/user-pool",
+        "member_of",
+        "cognito-idp/identity-provider",
+    ),
 ];
 
 pub(crate) fn is_own_part(whole: &str, link: &str, part: &str) -> bool {
@@ -193,25 +221,32 @@ pub(crate) fn not_used() -> String {
     let wholes = OWN_PARTS.iter().map(|(whole, ..)| (*whole).to_owned());
     NOT_USED
         .replace("IS_USE", IS_USE)
+        .replace("FROM_USED", FROM_USED)
         .replace("OWN_PARTS", &list(parts.collect()))
         .replace("WHOLES", &list(wholes.collect()))
 }
 
 /// Programs and people connect to these by an address that they often get from outside AWS, or from
 /// a secret. So no link says nothing about use.
-pub(crate) const BY_ADDRESS: [&str; 15] = [
+pub(crate) const BY_ADDRESS: [&str; 21] = [
     "apigateway/rest-api",
     "apigateway/stage",
     "apigatewayv2/api",
     "apigatewayv2/domain-name",
     "apigatewayv2/stage",
     "cloudfront/distribution",
+    "cognito-identity/identity-pool",
+    "cognito-idp/user-pool",
+    "cognito-idp/user-pool-client",
     "ec2/vpc-endpoint",
+    "efs/access-point",
+    "efs/file-system",
     "eks/cluster",
     "elasticache/cluster",
     "elasticache/replication-group",
     "elasticache/serverless-cache",
     "elbv2/load-balancer",
+    "kinesis/consumer",
     "rds/db-cluster",
     "rds/db-instance",
     "route53/hosted-zone",
@@ -226,14 +261,34 @@ pub(crate) const MAY_LOG_IN: &str = "someone may log in as this user";
 
 pub(crate) const STARTS: &str = "events or its schedule start it";
 
-/// Whether this is a rule of `EventBridge` that events or a schedule start. No link leads to one.
-pub(crate) fn is_rule_on(kind: &str, config: &Map<String, Value>) -> bool {
-    let rule = config.get("ListRules").filter(|_| kind == "events/rule");
-    rule.is_some_and(|rule| {
-        let is_off = rule.get("State").is_some_and(|state| state == "DISABLED");
-        let starts = ["EventPattern", "ScheduleExpression"];
-        !is_off && starts.iter().any(|name| rule.get(name).is_some())
-    })
+/// The types that `is_self_started` knows.
+pub(crate) const SELF_STARTED: &str =
+    "('events/rule', 'scheduler/schedule', 'firehose/delivery-stream')";
+
+/// Whether this runs without anything that leads to it: a rule or a schedule of `EventBridge` that is
+/// on, or a Firehose stream that fetches its data from another stream.
+pub(crate) fn is_self_started(kind: &str, config: &Map<String, Value>) -> bool {
+    let text = |path: &[&str]| {
+        let mut steps = path.iter();
+        let first = config.get(*steps.next()?)?;
+        steps.try_fold(first, |at, step| at.get(step))?.as_str()
+    };
+    match kind {
+        "events/rule" => config.get("ListRules").is_some_and(|rule| {
+            let starts = ["EventPattern", "ScheduleExpression"];
+            text(&["ListRules", "State"]) != Some("DISABLED")
+                && starts.iter().any(|name| rule.get(name).is_some())
+        }),
+        "scheduler/schedule" => {
+            text(&["ListSchedules", "State"]).is_some_and(|state| state != "DISABLED")
+        }
+        "firehose/delivery-stream" => {
+            let call = "DescribeDeliveryStream";
+            text(&[call, "DeliveryStreamDescription", "DeliveryStreamType"])
+                .is_some_and(|from| from != "DirectPut")
+        }
+        _ => false,
+    }
 }
 
 /// Entries in `meta`: the services that `--only` left out, and what stands out next to the copy

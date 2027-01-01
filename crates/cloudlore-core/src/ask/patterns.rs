@@ -45,7 +45,8 @@ pub(super) fn forms(pattern: &str) -> Vec<String> {
     };
     let is = |name: &str| glob(service.as_bytes(), name.as_bytes());
     // With a slash, these name other resources of the same type.
-    let has_paths = ["iam", "logs", "secretsmanager", "ssm"].into_iter().any(is);
+    let with_paths = ["cloudwatch", "iam", "logs", "secretsmanager", "ssm"];
+    let has_paths = with_paths.into_iter().any(is);
     let mut inside = rest;
     while let Some(start) = inside
         .strip_suffix(":*")

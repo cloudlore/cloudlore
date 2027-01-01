@@ -46,10 +46,15 @@ COMMANDS = {
     "apigateway": "get-rest-apis get-stages get-resources get-authorizers get-vpc-links get-account",
     "apigatewayv2": "get-apis get-stages get-integrations get-routes get-authorizers"
     " get-domain-names get-api-mappings get-vpc-links",
+    "application-autoscaling": "describe-scalable-targets describe-scaling-policies describe-scheduled-actions",
     "autoscaling": "describe-auto-scaling-groups describe-launch-configurations describe-policies"
     " describe-scheduled-actions describe-notification-configurations describe-lifecycle-hooks",
     "cloudformation": "describe-stacks list-stack-resources",
     "cloudfront": "list-distributions",
+    "cloudwatch": "describe-alarms list-metric-streams get-metric-stream",
+    "cognito-identity": "list-identity-pools get-identity-pool-roles",
+    "cognito-idp": "list-user-pools list-user-pool-clients list-identity-providers list-resource-servers"
+    " describe-user-pool describe-user-pool-domain get-user-pool-mfa-config get-log-delivery-configuration",
     "dynamodb": "list-tables describe-table describe-continuous-backups describe-time-to-live"
     " get-resource-policy",
     "ec2": "describe-instances describe-vpcs describe-subnets describe-route-tables"
@@ -60,6 +65,9 @@ COMMANDS = {
     " get-lifecycle-policy",
     "ecs": "list-clusters list-services list-task-definition-families describe-clusters"
     " describe-services describe-task-definition",
+    "efs": "describe-file-systems describe-mount-targets describe-access-points"
+    " describe-mount-target-security-groups describe-file-system-policy describe-backup-policy"
+    " describe-lifecycle-configuration describe-replication-configurations",
     "eks": "list-clusters list-nodegroups list-addons list-fargate-profiles list-access-entries"
     " list-pod-identity-associations list-associated-access-policies describe-cluster"
     " describe-nodegroup describe-addon describe-fargate-profile describe-access-entry"
@@ -70,7 +78,9 @@ COMMANDS = {
     " describe-target-health",
     "events": "list-event-buses list-rules list-connections list-api-destinations"
     " describe-event-bus list-targets-by-rule",
+    "firehose": "list-delivery-streams",
     "iam": "get-account-authorization-details list-instance-profiles list-roles",
+    "kinesis": "list-streams list-stream-consumers describe-stream-summary get-resource-policy",
     "kms": "list-keys list-aliases describe-key get-key-policy get-key-rotation-status list-grants",
     "lambda": "list-functions list-event-source-mappings get-policy list-function-url-configs"
     " list-function-event-invoke-configs",
@@ -84,11 +94,15 @@ COMMANDS = {
     " get-bucket-notification-configuration get-bucket-replication get-bucket-website"
     " get-bucket-lifecycle-configuration",
     "s3control": "get-public-access-block",
+    "scheduler": "list-schedule-groups list-schedules get-schedule",
     "secretsmanager": "list-secrets get-resource-policy",
     "sns": "list-topics get-topic-attributes list-subscriptions-by-topic",
     "sqs": "list-queues get-queue-attributes",
     "ssm": "describe-parameters",
     "stepfunctions": "list-state-machines describe-state-machine list-activities",
+    "wafv2": "list-web-acls list-rule-groups list-ip-sets list-regex-pattern-sets get-web-acl get-rule-group"
+    " get-ip-set get-regex-pattern-set get-permission-policy list-resources-for-web-acl"
+    " list-logging-configurations",
 }
 COMMANDS = {service: frozenset(names.split()) for service, names in COMMANDS.items()}
 
@@ -98,7 +112,8 @@ NEVER = re.compile(
     r"secret-value|parameters?\Z|parameters?-by|parameter-history|get-object|get-function\Z|log-events"
     r"|query-results|log-record|password|token|credential|get-item|get-records|console-output"
     r"|user-data|instance-attribute|receive|decrypt|data-key|export|api-keys?\Z|template\Z"
-    r"|execution-history|download|public-key"
+    r"|execution-history|download|public-key|shard-iterator|sampled-requests|metric-data|metric-statistics"
+    r"|metric-widget|user-pool-client\Z|identity-provider\Z|list-users|get-user\Z|get-id\Z|list-identities"
 )
 NEVER_EXCEPT = {("ssm", "describe-parameters")}
 # Options that would change where the call goes, what it prints or what it reads from this computer.
@@ -111,7 +126,8 @@ NOT_SET = {
     "NoSuchBucketPolicy", "NoSuchPublicAccessBlockConfiguration", "OwnershipControlsNotFoundError",
     "ServerSideEncryptionConfigurationNotFoundError", "ReplicationConfigurationNotFoundError",
     "NoSuchWebsiteConfiguration", "NoSuchLifecycleConfiguration", "PolicyNotFoundException",
-    "RepositoryPolicyNotFoundException", "LifecyclePolicyNotFoundException",
+    "RepositoryPolicyNotFoundException", "LifecyclePolicyNotFoundException", "PolicyNotFound",
+    "ReplicationNotFound", "WAFNonexistentItemException",
 }
 DENIED = re.compile(r"AccessDenied|Unauthorized|AuthorizationError|Forbidden|NotAuthorized|OptInRequired|\A403\Z")
 LOGIN = re.compile(r"ExpiredToken|InvalidClientTokenId|UnrecognizedClient|SignatureDoesNotMatch|InvalidToken")
@@ -204,9 +220,10 @@ class Aws:
                 raise
             answer, optional = self.run(service, command, args, extra), ()
         # The CLI follows the pages of most calls. For the few others, do it here.
+        marker = "--next-marker" if service == "wafv2" else "--marker"
         for _ in range(1000):
             for field, option in (("NextToken", "--next-token"), ("nextToken", "--next-token"),
-                                  ("position", "--position"), ("NextMarker", "--marker")):
+                                  ("position", "--position"), ("NextMarker", marker)):
                 token = answer.get(field)
                 if token:
                     break
@@ -214,6 +231,8 @@ class Aws:
                 return answer
             page = self.run(service, command, [*args, *optional, f"{option}={token}"], extra)
             del answer[field]
+            if service == "wafv2" and not any(isinstance(x, list) and x for x in page.values()):
+                return answer  # WAF can say that there is more when there is not.
             for name, value in page.items():
                 if isinstance(value, list) and isinstance(answer.get(name), list):
                     answer[name] += value
@@ -299,7 +318,9 @@ LIVE = {
     "runningtaskcount", "pendingtaskcount", "requestedtaskcount", "healthytaskcount",
     "targethealth", "lastprocessingresult", "lastevaluatedat", "lastauthorizedtime",
     "percentprogress", "warmthroughput", "stabilitystatus", "failedtasks", "imagescanfindings",
-    "lastlaunchtime", "bytesusedforcache",
+    "lastlaunchtime", "bytesusedforcache", "statevalue", "statereason", "statereasondata",
+    "stateupdatedtimestamp", "statetransitionedtimestamp", "sizeinbytes", "lastreplicatedtimestamp",
+    "openshardcount", "estimatednumberofusers",
 }
 # The copy leaves these out on purpose or by design, always, so they say nothing about one resource.
 KNOWN_GAPS = {
@@ -357,7 +378,8 @@ def parsed(value):
 
 def empty(value):
     """AWS and the CLI write "nothing" in many ways. All of them count as missing."""
-    if value is None or value == "":
+    # Kinesis writes a policy that is not there as `{}`.
+    if value in (None, "", "{}"):
         return True
     if isinstance(value, dict):
         return all(empty(x) for x in value.values())
@@ -773,6 +795,10 @@ class Service:
         account = self.account if account is None else account
         return f"arn:{self.partition}:{service}:{region}:{account}:{rest}"
 
+    def own_id(self, kind, rest):
+        """What the copy calls something that AWS gives no ARN."""
+        return f"{self.partition}/{self.account}/{self.region}/{self.name}/{kind}/{rest}"
+
     def call(self, command, *args, **options):
         return self.aws.call(self.command_name, command, *args, **options)
 
@@ -967,6 +993,25 @@ def apigatewayv2(s):
     s.covers("protected_by", SECURITY_GROUP, "apigatewayv2/vpc-link")
 
 
+def application_autoscaling(s):
+    spaces = ("ecs", "dynamodb", "lambda", "rds", "elasticache", "neptune", "ec2", "appstream", "sagemaker", "comprehend",
+              "cassandra", "kafka", "elasticmapreduce", "workspaces", "custom-resource")
+    for kind, command, field, arn, name in (
+        ("scalable-target", "describe-scalable-targets", "ScalableTargets", "ScalableTargetARN", "ResourceId"),
+        ("scaling-policy", "describe-scaling-policies", "ScalingPolicies", "PolicyARN", "PolicyName"),
+        ("scheduled-action", "describe-scheduled-actions", "ScheduledActions", "ScheduledActionARN", "ScheduledActionName"),
+    ):
+        def ask(space):
+            answer = s.ask(command, f"--service-namespace={space}")
+            return None if answer is None else answer.get(field) or []
+
+        for some in s.parents(kind, command, spaces, ask):
+            for x in some:
+                s.add(kind, x[arn], x[name], command, x)
+                if kind == "scalable-target":
+                    s.link("application-autoscaling/scalable-target", x[arn], "assumes_role", ROLE, x.get("RoleARN"))
+
+
 def autoscaling(s):
     managed = ("--include-managed-resources",)
     groups = s.items("group", "describe-auto-scaling-groups", "AutoScalingGroups", optional=managed) or []
@@ -1007,6 +1052,67 @@ def cloudformation(s):
 def cloudfront(s):
     for d in s.items("distribution", "list-distributions", "DistributionList.Items") or []:
         s.add("distribution", d["ARN"], d["Id"], "list-distributions", d)
+
+
+def cloudwatch(s):
+    answer = s.ask("describe-alarms", "--alarm-types", "MetricAlarm", "CompositeAlarm", "LogAlarm")
+    if answer is not None:
+        for kind, field in (("alarm", "MetricAlarms"), ("composite-alarm", "CompositeAlarms"), ("log-alarm", "LogAlarms")):
+            s.complete.add(kind)
+            for x in answer.get(field) or []:
+                s.add(kind, x["AlarmArn"], x["AlarmName"], "describe-alarms", x)
+                for topic in x.get("AlarmActions") or []:
+                    if ":sns:" in topic:
+                        s.link(f"cloudwatch/{kind}", x["AlarmArn"], "invokes", "sns/topic", topic)
+    for x in s.items("metric-stream", "list-metric-streams", "Entries") or []:
+        s.add("metric-stream", x["Arn"], x["Name"], "list-metric-streams", x)
+        answer = s.ask("get-metric-stream", f"--name={x['Name']}")
+        s.settings("metric-stream", x["Arn"], None, "get-metric-stream", answer)
+        s.link("cloudwatch/metric-stream", x["Arn"], "assumes_role", ROLE, (answer or {}).get("RoleArn"))
+        s.link("cloudwatch/metric-stream", x["Arn"], "sends_to", "firehose/delivery-stream", (answer or {}).get("FirehoseArn"))
+    s.covers("assumes_role", ROLE, "cloudwatch/metric-stream")
+
+
+def cognito_identity(s):
+    for x in s.items("identity-pool", "list-identity-pools", "IdentityPools", "--max-results=60") or []:
+        me = s.arn("cognito-identity", f"identitypool/{x['IdentityPoolId']}")
+        s.add("identity-pool", me, x["IdentityPoolName"], "list-identity-pools", x)
+        roles = s.ask("get-identity-pool-roles", f"--identity-pool-id={x['IdentityPoolId']}")
+        s.settings("identity-pool", me, None, "get-identity-pool-roles", roles)
+        for role in ((roles or {}).get("Roles") or {}).values():
+            s.link("cognito-identity/identity-pool", me, "assumes_role", ROLE, role)
+
+
+def cognito_idp(s):
+    """The settings of apps and of other services to sign in with hold secrets, so only their lists are here."""
+    pools = s.items("user-pool", "list-user-pools", "UserPools", "--max-results=60") or []
+
+    def details(x):
+        me, option = s.arn("cognito-idp", f"userpool/{x['Id']}"), f"--user-pool-id={x['Id']}"
+        s.add("user-pool", me, x["Name"], "list-user-pools", x)
+        for command in ("describe-user-pool", "get-user-pool-mfa-config", "get-log-delivery-configuration", "list-resource-servers"):
+            answer = s.ask(command, option, *(["--max-results=50"] if command == "list-resource-servers" else []))
+            s.settings("user-pool", me, None, command, answer)
+            if command == "describe-user-pool":
+                domain = ((answer or {}).get("UserPool") or {}).get("CustomDomain")
+        if domain:
+            found = s.ask("describe-user-pool-domain", f"--domain={domain}")
+            s.settings("user-pool", me, None, "describe-user-pool-domain", found)
+
+    def list_of(command, field):
+        def ask(x):
+            answer = s.ask(command, f"--user-pool-id={x['Id']}", "--max-results=60")
+            return None if answer is None else [(x["Id"], one) for one in answer.get(field) or []]
+        return ask
+
+    s.many(details, pools)
+    for some in s.parents("user-pool-client", "list-user-pool-clients", pools, list_of("list-user-pool-clients", "UserPoolClients")):
+        for _, x in some:
+            s.add("user-pool-client", s.own_id("user-pool-client", x["ClientId"]), x["ClientName"], "list-user-pool-clients", x)
+    for some in s.parents("identity-provider", "list-identity-providers", pools, list_of("list-identity-providers", "Providers")):
+        for pool, x in some:
+            me = s.own_id("identity-provider", f"{pool}/{x['ProviderName']}")
+            s.add("identity-provider", me, x["ProviderName"], "list-identity-providers", x)
 
 
 def dynamodb(s):
@@ -1170,6 +1276,35 @@ def ecs(s):
     s.covers("assumes_role", ROLE, TASK)
 
 
+def efs(s):
+    systems = s.items("file-system", "describe-file-systems", "FileSystems") or []
+    commands = ("describe-file-system-policy", "describe-backup-policy", "describe-lifecycle-configuration",
+                "describe-replication-configurations")
+
+    def details(x):
+        me, option = x["FileSystemArn"], f"--file-system-id={x['FileSystemId']}"
+        s.add("file-system", me, x.get("Name") or x["FileSystemId"], "describe-file-systems", x)
+        s.link("efs/file-system", me, "encrypted_by", KEY, x.get("KmsKeyId"))
+        for command in commands:
+            s.settings("file-system", me, None, command, s.ask(command, option))
+        answer = s.ask("describe-mount-targets", option)
+        return None if answer is None else answer.get("MountTargets") or []
+
+    def groups_of(x):
+        me = s.own_id("mount-target", x["MountTargetId"])
+        s.add("mount-target", me, x["MountTargetId"], "describe-mount-targets", x)
+        answer = s.ask("describe-mount-target-security-groups", f"--mount-target-id={x['MountTargetId']}")
+        s.settings("mount-target", me, None, "describe-mount-target-security-groups", answer)
+        for g in (answer or {}).get("SecurityGroups") or []:
+            s.link("efs/mount-target", me, "protected_by", SECURITY_GROUP, g)
+
+    s.many(groups_of, [x for some in s.parents("mount-target", "describe-mount-targets", systems, details) for x in some])
+    for x in s.items("access-point", "describe-access-points", "AccessPoints") or []:
+        s.add("access-point", x["AccessPointArn"], x.get("Name") or x["AccessPointId"], "describe-access-points", x)
+    s.covers("encrypted_by", KEY, "efs/file-system")
+    s.covers("protected_by", SECURITY_GROUP, "efs/mount-target")
+
+
 def eks(s):
     clusters = s.items("cluster", "list-clusters", "clusters") or []
 
@@ -1313,6 +1448,22 @@ def events(s):
     s.covers("sends_failures_to", QUEUE, "events/event-bus", "events/rule")
 
 
+def firehose(s):
+    """Only which ones there are. Their settings hold secrets of other services."""
+    names, more = [], []
+    while True:
+        answer = s.ask("list-delivery-streams", *more)
+        if answer is None:
+            return
+        names += answer.get("DeliveryStreamNames") or []
+        if not answer.get("HasMoreDeliveryStreams") or not names:
+            break
+        more = [f"--exclusive-start-delivery-stream-name={names[-1]}"]
+    s.complete.add("delivery-stream")
+    for name in names:
+        s.add("delivery-stream", s.arn("firehose", f"deliverystream/{name}"), name)
+
+
 def iam(s):
     command = "get-account-authorization-details"
     answer = s.ask(command)
@@ -1333,6 +1484,27 @@ def iam(s):
         for r in p.get("Roles") or []:
             s.link(PROFILE, p["Arn"], "assumes_role", ROLE, r["Arn"])
     s.covers("assumes_role", ROLE, PROFILE)
+
+
+def kinesis(s):
+    streams = s.items("stream", "list-streams", "StreamSummaries") or []
+
+    def details(x):
+        me = x["StreamARN"]
+        s.add("stream", me, x["StreamName"], "list-streams", x)
+        answer = s.ask("describe-stream-summary", f"--stream-arn={me}")
+        s.settings("stream", me, None, "describe-stream-summary", answer)
+        s.link("kinesis/stream", me, "encrypted_by", KEY, ((answer or {}).get("StreamDescriptionSummary") or {}).get("KeyId"))
+        s.settings("stream", me, None, "get-resource-policy", s.ask("get-resource-policy", f"--resource-arn={me}"))
+        answer = s.ask("list-stream-consumers", f"--stream-arn={me}")
+        return None if answer is None else answer.get("Consumers") or []
+
+    for some in s.parents("consumer", "list-stream-consumers", streams, details):
+        for x in some:
+            me = x["ConsumerARN"]
+            s.add("consumer", me, x["ConsumerName"], "list-stream-consumers", x)
+            s.settings("consumer", me, None, "get-resource-policy", s.ask("get-resource-policy", f"--resource-arn={me}"))
+    s.covers("encrypted_by", KEY, "kinesis/stream")
 
 
 def kms(s):
@@ -1486,6 +1658,26 @@ def s3control(s):
         s.add("public-access-block", None, "account", "get-public-access-block", answer.get("PublicAccessBlockConfiguration") or {})
 
 
+def scheduler(s):
+    for x in s.items("schedule-group", "list-schedule-groups", "ScheduleGroups") or []:
+        s.add("schedule-group", x["Arn"], x["Name"], "list-schedule-groups", x)
+
+    def details(x):
+        me = x["Arn"]
+        s.add("schedule", me, x["Name"], "list-schedules", x)
+        answer = s.ask("get-schedule", f"--name={x['Name']}", f"--group-name={x['GroupName']}")
+        s.settings("schedule", me, None, "get-schedule", answer)
+        target = (answer or {}).get("Target") or {}
+        s.link("scheduler/schedule", me, "encrypted_by", KEY, (answer or {}).get("KmsKeyArn"))
+        s.link("scheduler/schedule", me, "assumes_role", ROLE, target.get("RoleArn"))
+        s.link("scheduler/schedule", me, "sends_failures_to", QUEUE, (target.get("DeadLetterConfig") or {}).get("Arn"))
+
+    s.many(details, s.items("schedule", "list-schedules", "Schedules") or [])
+    s.covers("encrypted_by", KEY, "scheduler/schedule")
+    s.covers("assumes_role", ROLE, "scheduler/schedule")
+    s.covers("sends_failures_to", QUEUE, "scheduler/schedule")
+
+
 def secretsmanager(s):
     def details(x):
         s.add("secret", x["ARN"], x["Name"], "list-secrets", x)
@@ -1547,12 +1739,55 @@ def ssm(s):
     s.covers("encrypted_by", KEY, "ssm/parameter")
 
 
+def wafv2(s):
+    """The tags and the places that a web ACL for CloudFront is for are in the answers of others."""
+    def scope(name, **where):
+        option = f"--scope={name}"
+        logging = s.ask("list-logging-configurations", option, **where)
+        for kind, command, field, get in (
+            ("web-acl", "list-web-acls", "WebACLs", "get-web-acl"),
+            ("rule-group", "list-rule-groups", "RuleGroups", "get-rule-group"),
+            ("ip-set", "list-ip-sets", "IPSets", "get-ip-set"),
+            ("regex-pattern-set", "list-regex-pattern-sets", "RegexPatternSets", "get-regex-pattern-set"),
+        ):
+            answer = s.ask(command, option, **where)
+            if answer is None:
+                broken.add(kind)
+            for x in (answer or {}).get(field) or []:
+                me = x["ARN"]
+                s.add(kind, me, x["Name"], command, x)
+                s.settings(kind, me, None, get, s.ask(get, option, f"--name={x['Name']}", f"--id={x['Id']}", **where))
+                if kind == "rule-group":
+                    s.settings(kind, me, None, "get-permission-policy", s.ask("get-permission-policy", f"--resource-arn={me}", **where))
+                if kind == "web-acl":
+                    for log in (logging or {}).get("LoggingConfigurations") or []:
+                        for to in log["LogDestinationConfigs"] if log["ResourceArn"] == me else ():
+                            s.link("wafv2/web-acl", me, "logs_to", "", to)
+                if kind == "web-acl" and name == "REGIONAL":
+                    for what, source in (("APPLICATION_LOAD_BALANCER", "elbv2/load-balancer"), ("API_GATEWAY", "apigateway/stage"),
+                                         ("COGNITO_USER_POOL", "cognito-idp/user-pool")):
+                        found = s.ask("list-resources-for-web-acl", f"--web-acl-arn={me}", f"--resource-type={what}")
+                        for arn in (found or {}).get("ResourceArns") or []:
+                            s.link(source, arn, "filtered_by", "wafv2/web-acl", me)
+
+    broken = set()
+    scope("REGIONAL")
+    # Those for CloudFront are in one region. The copy says "global" for theirs, so one that is only in the
+    # copy does not show up.
+    if s.region == home_of(sorted(s.copy.meta["region"].split(","))):
+        scope("CLOUDFRONT", region="us-east-1")
+    s.complete.update({"web-acl", "rule-group", "ip-set", "regex-pattern-set"} - broken)
+
+
 SERVICES = {
-    "acm": acm, "apigateway": apigateway, "apigatewayv2": apigatewayv2, "autoscaling": autoscaling,
-    "cloudformation": cloudformation, "cloudfront": cloudfront, "dynamodb": dynamodb, "ec2": ec2, "ecr": ecr,
-    "ecs": ecs, "eks": eks, "elasticache": elasticache, "elbv2": elbv2, "events": events, "iam": iam, "kms": kms,
-    "lambda": lambda_, "logs": logs, "rds": rds, "route53": route53, "s3": s3, "s3control": s3control,
-    "secretsmanager": secretsmanager, "sfn": sfn, "sns": sns, "sqs": sqs, "ssm": ssm,
+    "acm": acm, "apigateway": apigateway, "apigatewayv2": apigatewayv2,
+    "application-autoscaling": application_autoscaling, "autoscaling": autoscaling,
+    "cloudformation": cloudformation, "cloudfront": cloudfront, "cloudwatch": cloudwatch,
+    "cognito-identity": cognito_identity, "cognito-idp": cognito_idp, "dynamodb": dynamodb, "ec2": ec2, "ecr": ecr,
+    "ecs": ecs, "efs": efs, "eks": eks, "elasticache": elasticache, "elbv2": elbv2, "events": events,
+    "firehose": firehose, "iam": iam, "kinesis": kinesis, "kms": kms, "lambda": lambda_, "logs": logs, "rds": rds,
+    "route53": route53, "s3": s3, "s3control": s3control, "scheduler": scheduler, "secretsmanager": secretsmanager,
+    "sfn": sfn, "sns": sns, "sqs": sqs, "ssm": ssm, "wafv2": wafv2,
 }
 
 
@@ -1864,7 +2099,7 @@ def report(checker, found, gone, mask):
     others = collections.Counter()
     for arn in checker.tags:
         part = arn.split(":", 5)
-        service = {"elasticloadbalancing": "elbv2", "states": "sfn"}.get(part[2], part[2])
+        service = {"elasticloadbalancing": "elbv2", "elasticfilesystem": "efs", "states": "sfn"}.get(part[2], part[2])
         if len(part) == 6 and service not in SERVICES:
             others[service] += 1
     if others:
@@ -1969,6 +2204,7 @@ def self_test():
     same("text and numbers", {"Port": 5432, "On": True, "Rate": 10000}, {"Port": "5432", "On": "true", "Rate": 10000.0})
     same("empty is missing", {"Tags": [], "Name": ""}, {"tagSet": ""})
     same("missing is empty", {}, {"Certificates": "", "Matcher": {"X": []}})
+    same("no policy", {"Policy": "{}"}, {"Policy": {}})
     same("dates", {"A": "2026-12-28T11:35:18.870000+00:00"}, {"A": 1798457718.87})
     same("dates in another zone", {"A": "2026-12-28T12:35:18+01:00"}, {"A": "2026-12-28T11:35:18.4Z"})
     same("dates in milliseconds", {"A": "2026-12-28T11:35:18+00:00"}, {"A": 1798457718870})
@@ -2040,7 +2276,10 @@ def self_test():
 
     for service, command in (("secretsmanager", "get-secret-value"), ("ssm", "get-parameter"), ("ssm", "get-parameters"),
                              ("s3api", "get-object"), ("lambda", "get-function"), ("logs", "get-log-events"),
-                             ("kms", "decrypt"), ("ec2", "terminate-instances"), ("iam", "create-user"), ("nope", "list-x")):
+                             ("kinesis", "get-records"), ("kinesis", "get-shard-iterator"), ("cognito-idp", "list-users"),
+                             ("cognito-idp", "describe-user-pool-client"), ("cognito-idp", "describe-identity-provider"),
+                             ("cognito-identity", "list-identities"), ("wafv2", "get-sampled-requests"),
+                             ("cloudwatch", "get-metric-data"), ("kms", "decrypt"), ("ec2", "terminate-instances"), ("iam", "create-user"), ("nope", "list-x")):
         check(f"refuses {service} {command}", refused(service, command))
         # Also if somebody adds it to the list by mistake.
         check(f"never a harmless read: {service} {command}",

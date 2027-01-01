@@ -1,0 +1,27 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-29.
+
+[[call]]
+name = "kinesis:ListStreams"
+approved = true
+returns = "The names of all streams."
+
+[[call]]
+name = "kinesis:DescribeStreamSummary"
+approved = true
+returns = "The settings of a stream: how long it keeps records, its key and how many shards and consumers it has. No records."
+
+[[call]]
+name = "kinesis:ListStreamConsumers"
+approved = true
+returns = "The names of the programs that registered to read a stream with a throughput of their own."
+
+[[call]]
+name = "kinesis:GetResourcePolicy"
+approved = true
+returns = "Who may use a stream or a consumer. The policy is free text written by the user, scanned before saving."
+
+[[call]]
+name = "kinesis:ListTagsForResource"
+approved = true
+returns = "The tags of a stream or a consumer. Free text, scanned before saving."

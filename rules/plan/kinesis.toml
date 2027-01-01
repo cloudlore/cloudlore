@@ -1,0 +1,141 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "kinesis"
+signing_name = "kinesis"
+host = "kinesis.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "Kinesis_20131202"
+
+# From "Quotas and limits" in the developer guide. ListStreamConsumers has 5 for each stream, and is made
+# once for each.
+[[rate]]
+calls = ["ListStreams"]
+per_second = 5
+
+[[rate]]
+calls = ["DescribeStreamSummary"]
+per_second = 20
+
+[[rate]]
+calls = ["GetResourcePolicy"]
+per_second = 5
+
+[[list]]
+call = "ListStreams"
+input = { Limit = 10000 }
+paging = { input = "NextToken", output = "NextToken", more = "HasMoreStreams" }
+other_fields = ["StreamNames"]
+
+[[list.find]]
+type = "stream"
+items = "StreamSummaries"
+name = "StreamName"
+arn = "StreamARN"
+arn_like = "arn:aws:kinesis:{region}:{account}:stream/{name}"
+# The ARN of a consumer is the one of its stream and more.
+has_parts = true
+
+[[list]]
+call = "ListStreamConsumers"
+for_each = "stream"
+parent_link = "member_of"
+bind = { StreamARN = "StreamARN" }
+input = { MaxResults = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "consumer"
+items = "Consumers"
+name = "ConsumerName"
+arn = "ConsumerARN"
+arn_like = "arn:aws:kinesis:{region}:{account}:stream/{stream}/consumer/{name}:{time}"
+
+[[detail]]
+call = "DescribeStreamSummary"
+type = "stream"
+bind = { StreamARN = "StreamARN" }
+
+# If there is no policy, the answer is an empty one.
+[[detail]]
+call = "GetResourcePolicy"
+type = "stream"
+bind = { ResourceARN = "StreamARN" }
+json = ["Policy"]
+
+[[detail]]
+call = "GetResourcePolicy"
+type = "consumer"
+bind = { ResourceARN = "ConsumerARN" }
+json = ["Policy"]
+
+[[detail]]
+call = "ListTagsForResource"
+type = "stream"
+bind = { ResourceARN = "StreamARN" }
+tags = "Tags"
+bulk_tags = "kinesis"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "consumer"
+bind = { ResourceARN = "ConsumerARN" }
+tags = "Tags"
+bulk_tags = "kinesis"
+
+[[skip]]
+call = "DescribeAccountSettings"
+reason = "Not collected yet. Whether the account committed to pay for a minimum of throughput is not shown."
+
+[[skip]]
+call = "DescribeChannel"
+reason = "Not collected yet. Channels, which deliver the records of a stream by themselves, are not shown. They can use a role, a key, a bucket and a log group."
+hides_use = ["iam/role", "kms/key", "s3/bucket", "logs/log-group"]
+about = ["kinesis/channel"]
+
+[[skip]]
+call = "DescribeLimits"
+reason = "Returns the limits of the account, not configuration."
+
+[[skip]]
+call = "DescribeQueue"
+reason = "Not collected yet. Queues inside a stream are not shown. They can use a role, a key and a log group, and a bucket for what they could not deliver."
+hides_use = ["iam/role", "kms/key", "s3/bucket", "logs/log-group"]
+about = ["kinesis/queue"]
+
+[[skip]]
+call = "DescribeStream"
+reason = "Adds only the shards, which AWS splits and merges by itself. DescribeStreamSummary returns the rest."
+
+[[skip]]
+call = "DescribeStreamConsumer"
+reason = "Adds nothing. ListStreamConsumers already returns it."
+
+[[skip]]
+call = "GetRecords"
+reason = "Blocked. Returns the records of a stream, which are data and not configuration."
+
+[[skip]]
+call = "GetShardIterator"
+reason = "Blocked. Returns what is needed to read records."
+
+[[skip]]
+call = "ListChannels"
+reason = "Not collected yet. Channels, which deliver the records of a stream by themselves, are not shown. They can use a role, a key, a bucket and a log group."
+hides_use = ["iam/role", "kms/key", "s3/bucket", "logs/log-group"]
+about = ["kinesis/channel"]
+
+[[skip]]
+call = "ListQueues"
+reason = "Not collected yet. Queues inside a stream are not shown. They can use a role, a key and a log group, and a bucket for what they could not deliver."
+hides_use = ["iam/role", "kms/key", "s3/bucket", "logs/log-group"]
+about = ["kinesis/queue"]
+
+[[skip]]
+call = "ListShards"
+reason = "Returns the shards, which AWS splits and merges by itself. DescribeStreamSummary says how many there are."
+
+[[skip]]
+call = "ListTagsForStream"
+reason = "Adds nothing. ListTagsForResource already returns them."

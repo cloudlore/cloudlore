@@ -1,0 +1,31 @@
+[[summary]]
+type = "user-pool"
+fields = [
+    "DescribeUserPool.UserPool.Id",
+    "DescribeUserPool.UserPool.EstimatedNumberOfUsers",
+    "DescribeUserPool.UserPool.MfaConfiguration",
+    "DescribeUserPool.UserPool.Domain",
+    "DescribeUserPool.UserPool.CustomDomain",
+    "DescribeUserPool.UserPool.UserPoolTier",
+    "DescribeUserPool.UserPool.DeletionProtection",
+    "DescribeUserPool.UserPool.AdminCreateUserConfig.AllowAdminCreateUserOnly",
+]
+
+[[summary]]
+type = "user-pool-client"
+fields = [
+    "DescribeUserPoolClient.UserPoolClient.ClientId",
+    "DescribeUserPoolClient.UserPoolClient.AllowedOAuthFlows",
+    "DescribeUserPoolClient.UserPoolClient.AllowedOAuthScopes",
+    "DescribeUserPoolClient.UserPoolClient.CallbackURLs",
+    "DescribeUserPoolClient.UserPoolClient.SupportedIdentityProviders",
+]
+
+[[summary]]
+type = "identity-provider"
+fields = [
+    "ListIdentityProviders.ProviderType",
+    "DescribeIdentityProvider.IdentityProvider.ProviderDetails.client_id",
+    "DescribeIdentityProvider.IdentityProvider.ProviderDetails.authorize_scopes",
+    "DescribeIdentityProvider.IdentityProvider.ProviderDetails.oidc_issuer",
+]

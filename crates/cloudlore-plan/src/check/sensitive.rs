@@ -2,7 +2,7 @@
 
 use super::answer_of;
 use super::files::Rules;
-use crate::answer::same_path;
+use crate::answer::{ANY_DEPTH, same_path};
 use crate::model::Model;
 
 pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
@@ -42,7 +42,7 @@ pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
                     continue;
                 }
                 // Nothing is left if the items themselves are inside a sensitive field.
-                let path = path_of(&entry.call, &path[shared..]);
+                let path = path_of(entry.stored_as(), &path[shared..]);
                 let steps: Vec<&str> = path.split('.').collect();
                 let hides = || {
                     let hides = rules.sensitive.hide.iter();
@@ -86,9 +86,37 @@ fn name(step: &str) -> &str {
 /// Whether `start` is the path itself or a field around it. Only a `*` in `start` counts, because
 /// a rule for one key of a map does not cover the others.
 fn starts_with(path: &[&str], start: &[&str]) -> bool {
-    start.len() <= path.len()
-        && start
-            .iter()
-            .zip(path)
-            .all(|(rule, step)| rule == step || *rule == "*")
+    match (start.split_first(), path.split_first()) {
+        (None, _) => true,
+        (Some((&ANY_DEPTH, rest)), _) => {
+            (0..=path.len()).any(|from| starts_with(&path[from..], rest))
+        }
+        (Some((rule, start)), Some((step, path))) => {
+            (rule == step || *rule == "*") && starts_with(path, start)
+        }
+        (Some(_), None) => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::starts_with;
+
+    #[test]
+    fn a_rule_covers_what_is_inside_the_field() {
+        let covers = |rule: &str, path: &str| {
+            let split = |path: &'static str| path.split('.').collect::<Vec<_>>();
+            let (rule, path) = (rule.to_owned().leak(), path.to_owned().leak());
+            starts_with(&split(path), &split(rule))
+        };
+        assert!(covers("A.B", "A.B.C"));
+        assert!(!covers("A.B.C", "A.B"));
+        assert!(covers("A.*", "A.B"));
+        assert!(!covers("A.B", "A.*"));
+        for path in ["A.X", "A.B.X", "A.B.C.X.D"] {
+            assert!(covers("A.**.X", path), "{path}");
+        }
+        assert!(!covers("A.**.X", "A.B.C"));
+        assert!(!covers("A.**.X", "B.X"));
+    }
 }

@@ -1,0 +1,4 @@
+[[link]]
+type = "stream"
+field = "DescribeStreamSummary.StreamDescriptionSummary.KeyId"
+kind = "encrypted_by"

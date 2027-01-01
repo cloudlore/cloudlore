@@ -1,0 +1,62 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-29.
+
+[[call]]
+name = "wafv2:GetWebACL"
+approved = true
+returns = "RISKIEST CALL. All rules of a web ACL, which decides which web requests get through. Rules can look for a secret text in a header, and can add one to a request. cloudlore hides both before saving. No requests."
+
+[[call]]
+name = "wafv2:GetRuleGroup"
+approved = true
+returns = "All rules of a group. The same can be in them as in a web ACL, and is hidden too."
+
+[[call]]
+name = "wafv2:GetRegexPatternSet"
+approved = true
+returns = "The patterns that rules look for in requests. cloudlore hides them before saving, because one can hold a secret."
+
+[[call]]
+name = "wafv2:GetIPSet"
+approved = true
+returns = "The IP addresses of a set."
+
+[[call]]
+name = "wafv2:GetPermissionPolicy"
+approved = true
+returns = "Which accounts may use a rule group. The policy is free text written by the user, scanned before saving."
+
+[[call]]
+name = "wafv2:ListWebACLs"
+approved = true
+returns = "The names of all web ACLs."
+
+[[call]]
+name = "wafv2:ListRuleGroups"
+approved = true
+returns = "The names of all rule groups."
+
+[[call]]
+name = "wafv2:ListIPSets"
+approved = true
+returns = "The names of all sets of IP addresses."
+
+[[call]]
+name = "wafv2:ListRegexPatternSets"
+approved = true
+returns = "The names of all sets of patterns."
+
+[[call]]
+name = "wafv2:ListLoggingConfigurations"
+approved = true
+returns = "Where web ACLs send their logs, and what they leave out of them. No logs."
+
+[[call]]
+name = "wafv2:ListResourcesForWebACL"
+approved = true
+returns = "The ARNs of the load balancers, APIs and user pools that a web ACL protects."
+
+[[call]]
+name = "wafv2:ListTagsForResource"
+approved = true
+returns = "The tags of one of these. Free text, scanned before saving."

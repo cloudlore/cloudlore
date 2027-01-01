@@ -18,6 +18,8 @@ const MAX_MATCHES: usize = 50;
 const NAMED_IN_SETTINGS: &[(&str, &str)] = &[
     ("dynamodb", "table"),
     ("ecs", "task-definition"),
+    ("firehose", "delivery-stream"),
+    ("kinesis", "stream"),
     ("lambda", "function"),
     ("logs", "log-group"),
     ("s3", "bucket"),

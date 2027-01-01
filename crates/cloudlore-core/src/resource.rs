@@ -55,11 +55,14 @@ impl RawResource {
     /// The ARN when AWS gave us one of its own, otherwise a stable ID of ours.
     pub fn id(&self) -> String {
         let known = self.unique_id.as_ref().or(self.arn.as_ref());
-        known.cloned().unwrap_or_else(|| {
-            format!(
-                "aws/{}/{}/{}/{}/{}",
-                self.account, self.region, self.service, self.kind, self.name
-            )
-        })
+        known.cloned().unwrap_or_else(|| self.own_id(&self.name))
+    }
+
+    /// An ID for something without an ARN. `name` has to tell it apart from others of its type.
+    pub fn own_id(&self, name: &str) -> String {
+        format!(
+            "aws/{}/{}/{}/{}/{name}",
+            self.account, self.region, self.service, self.kind
+        )
     }
 }

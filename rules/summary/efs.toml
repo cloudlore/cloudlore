@@ -1,0 +1,31 @@
+[[summary]]
+type = "file-system"
+fields = [
+    "DescribeFileSystems.Encrypted",
+    "DescribeFileSystems.PerformanceMode",
+    "DescribeFileSystems.ThroughputMode",
+    "DescribeFileSystems.ProvisionedThroughputInMibps",
+    "DescribeFileSystems.AvailabilityZoneName",
+    "DescribeBackupPolicy.BackupPolicy.Status",
+    "DescribeLifecycleConfiguration.LifecyclePolicies.TransitionToIA",
+    "DescribeLifecycleConfiguration.LifecyclePolicies.TransitionToArchive",
+    "DescribeFileSystemPolicy.Policy.Statement[Effect=Allow].Principal",
+    "DescribeFileSystemPolicy.Policy.Statement[Effect=Allow].Condition",
+    "DescribeReplicationConfigurations.Replications.Destinations.Region",
+]
+
+[[summary]]
+type = "mount-target"
+fields = [
+    "DescribeMountTargets.LifeCycleState",
+    "DescribeMountTargets.IpAddress",
+    "DescribeMountTargets.AvailabilityZoneName",
+]
+
+[[summary]]
+type = "access-point"
+fields = [
+    "DescribeAccessPoints.RootDirectory.Path",
+    "DescribeAccessPoints.PosixUser.Uid",
+    "DescribeAccessPoints.PosixUser.Gid",
+]

@@ -257,6 +257,80 @@ input = "AttributeNames"
 sends = [["All"]]
 reason = "Without it, the answer is empty."
 
+[[input]]
+call = "scheduler:ListSchedules"
+input = "ScheduleGroup"
+reason = "A filter. Without it, the schedules of all groups are returned."
+
+[[input]]
+call = "cloudwatch:DescribeAlarms"
+input = "AlarmTypes"
+sends = [["MetricAlarm", "CompositeAlarm", "LogAlarm"]]
+also_without = true
+reason = "Without it, only alarms that watch a metric are returned. AWS refuses it together with ChildrenOfAlarmName, and then returns every type."
+
+[[input]]
+call = "cloudwatch:DescribeAlarms"
+input = "ChildrenOfAlarmName"
+binds = "AlarmName"
+also_without = true
+reason = "A filter. The call without it returns all alarms. With it, a second call says which alarms a composite one is made of."
+
+[[input]]
+call = "efs:DescribeAccessPoints"
+input = "FileSystemId"
+reason = "A filter. Without it, the access points of all file systems are returned."
+
+[[input]]
+call = "efs:DescribeMountTargets"
+input = "AccessPointId"
+reason = "Another way to name the file system."
+
+[[input]]
+call = "kinesis:DescribeStreamSummary"
+input = "StreamName"
+reason = "Another way to name the stream. The plan sends its ARN."
+
+[[input]]
+call = "cognito-idp:ListUserPoolClients"
+input = "ClientType"
+reason = "A filter. Without it, apps of both types are returned."
+
+[[input]]
+call = "wafv2:GetWebACL"
+input = "Scope"
+sends = ["REGIONAL", "CLOUDFRONT"]
+reason = "WAF keeps the web ACLs for CloudFront apart. Each scope has a plan of its own."
+
+[[input]]
+call = "wafv2:GetRuleGroup"
+input = "Scope"
+sends = ["REGIONAL", "CLOUDFRONT"]
+reason = "WAF keeps the rule groups for CloudFront apart. Each scope has a plan of its own."
+
+[[input]]
+call = "wafv2:ListLoggingConfigurations"
+input = "LogScope"
+leaves_out = "Security Lake"
+reason = "Leaves out logs that Security Lake or a rule of CloudWatch turned on. Without it, those of the account are returned."
+
+[[input]]
+call = "wafv2:ListResourcesForWebACL"
+input = "ResourceType"
+sends = [
+    "APPLICATION_LOAD_BALANCER",
+    "API_GATEWAY",
+    "COGNITO_USER_POOL",
+    "APPSYNC",
+    "APP_RUNNER_SERVICE",
+    "VERIFIED_ACCESS_INSTANCE",
+    "ELB_PROXY",
+    "AGENTCORE_GATEWAY",
+    "AMPLIFY",
+    "AMPLIFY_GEN_3",
+]
+reason = "AWS answers for one type at a time. CloudFront is not one of them, because distributions name their web ACL."
+
 [[not_set]]
 call = "dynamodb:GetResourcePolicy"
 code = "PolicyNotFoundException"
@@ -271,6 +345,21 @@ reason = "By its name, an error for this setting only."
 call = "ecr:GetLifecyclePolicy"
 code = "LifecyclePolicyNotFoundException"
 reason = "By its name, an error for this setting only."
+
+[[not_set]]
+call = "efs:DescribeFileSystemPolicy"
+code = "PolicyNotFound"
+reason = "The file system has the default policy. AWS describes the error this way."
+
+[[not_set]]
+call = "efs:DescribeBackupPolicy"
+code = "PolicyNotFound"
+reason = "The file system has no backup policy. AWS describes the error this way."
+
+[[not_set]]
+call = "efs:DescribeReplicationConfigurations"
+code = "ReplicationNotFound"
+reason = "The file system is not copied to another one. AWS describes the error this way."
 
 [[not_set]]
 call = "kms:GetKeyPolicy"
@@ -333,6 +422,11 @@ call = "s3control:GetPublicAccessBlock"
 code = "NoSuchPublicAccessBlockConfiguration"
 reason = "The account has no such setting."
 
+[[not_set]]
+call = "wafv2:GetPermissionPolicy"
+code = "WAFNonexistentItemException"
+reason = "The rule group is not shared with other accounts. WAF has no other error for that. A group that was just deleted gives the same one."
+
 [[no_tags]]
 type = "apigateway/account"
 reason = "Settings of the whole account, which cannot have tags."
@@ -342,7 +436,19 @@ type = "autoscaling/launch-configuration"
 reason = "AWS has no tags for it."
 
 [[no_tags]]
+type = "cognito-idp/identity-provider"
+reason = "AWS has no tags for it."
+
+[[no_tags]]
+type = "cognito-idp/user-pool-client"
+reason = "AWS has no tags for it."
+
+[[no_tags]]
 type = "ecr/pull-through-cache-rule"
+reason = "AWS has no tags for it."
+
+[[no_tags]]
+type = "efs/mount-target"
 reason = "AWS has no tags for it."
 
 [[no_tags]]
@@ -361,6 +467,30 @@ reason = "AWS has no tags for it."
 type = "logs/resource-policy"
 reason = "AWS has no tags for it."
 
+[[no_tags]]
+type = "application-autoscaling/scaling-policy"
+reason = "AWS has no tags for it."
+
+[[no_tags]]
+type = "application-autoscaling/scheduled-action"
+reason = "AWS has no tags for it."
+
+[[no_tags]]
+type = "scheduler/schedule"
+reason = "AWS has no tags for it. Its group can have some."
+
+[[arn]]
+type = "application-autoscaling/scaling-policy"
+reason = "The service reference has no ARN for it. The one in the answer starts like those of EC2 Auto Scaling."
+
+[[arn]]
+type = "application-autoscaling/scheduled-action"
+reason = "The service reference has no ARN for it. The one in the answer starts like those of EC2 Auto Scaling."
+
+[[arn]]
+type = "kinesis/consumer"
+reason = "The service reference has a name for the word `stream`, which is always the same."
+
 [[arn]]
 type = "events/connection"
 reason = "The service reference leaves out the ID at the end. The answer of ListConnections has it."
@@ -368,3 +498,19 @@ reason = "The service reference leaves out the ID at the end. The answer of List
 [[arn]]
 type = "events/api-destination"
 reason = "The service reference leaves out the ID at the end. The answer of ListApiDestinations has it."
+
+[[arn]]
+type = "wafv2/web-acl"
+reason = "The service reference has a name for the word `regional` or `global`. Each plan has the one that fits."
+
+[[arn]]
+type = "wafv2/rule-group"
+reason = "The service reference has a name for the word `regional` or `global`. Each plan has the one that fits."
+
+[[arn]]
+type = "wafv2/ip-set"
+reason = "The service reference has a name for the word `regional` or `global`. Each plan has the one that fits."
+
+[[arn]]
+type = "wafv2/regex-pattern-set"
+reason = "The service reference has a name for the word `regional` or `global`. Each plan has the one that fits."

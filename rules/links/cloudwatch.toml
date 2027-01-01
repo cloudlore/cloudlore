@@ -1,0 +1,320 @@
+# What an alarm watches. Each service has its own name for the part of a metric that says which resource it
+# is about. `**` is there because an alarm can also combine several metrics.
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/Lambda].Dimensions[Name=FunctionName].Value"
+kind = "watches"
+names = "lambda/function"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=LambdaInsights].Dimensions[Name=function_name].Value"
+kind = "watches"
+names = "lambda/function"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/SQS].Dimensions[Name=QueueName].Value"
+kind = "watches"
+names = "sqs/queue"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/SNS].Dimensions[Name=TopicName].Value"
+kind = "watches"
+names = "sns/topic"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/DynamoDB].Dimensions[Name=TableName].Value"
+kind = "watches"
+names = "dynamodb/table"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/RDS].Dimensions[Name=DBInstanceIdentifier].Value"
+kind = "watches"
+names = "rds/db-instance"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/RDS].Dimensions[Name=DBClusterIdentifier].Value"
+kind = "watches"
+names = "rds/db-cluster"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/ElastiCache].Dimensions[Name=CacheClusterId].Value"
+kind = "watches"
+names = "elasticache/cluster"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/ElastiCache].Dimensions[Name=ReplicationGroupId].Value"
+kind = "watches"
+names = "elasticache/replication-group"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/EC2].Dimensions[Name=InstanceId].Value"
+kind = "watches"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=CWAgent].Dimensions[Name=InstanceId].Value"
+kind = "watches"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/EC2].Dimensions[Name=AutoScalingGroupName].Value"
+kind = "watches"
+names = "autoscaling/group"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/AutoScaling].Dimensions[Name=AutoScalingGroupName].Value"
+kind = "watches"
+names = "autoscaling/group"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/EBS].Dimensions[Name=VolumeId].Value"
+kind = "watches"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/NATGateway].Dimensions[Name=NatGatewayId].Value"
+kind = "watches"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/ECS].Dimensions[Name=ServiceName].Value"
+kind = "watches"
+names = "ecs/service"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/ECS].Dimensions[Name=ClusterName].Value"
+kind = "watches"
+names = "ecs/cluster"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=ECS/ContainerInsights].Dimensions[Name=ServiceName].Value"
+kind = "watches"
+names = "ecs/service"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=ECS/ContainerInsights].Dimensions[Name=ClusterName].Value"
+kind = "watches"
+names = "ecs/cluster"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=ContainerInsights].Dimensions[Name=ClusterName].Value"
+kind = "watches"
+names = "eks/cluster"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/ApplicationELB].Dimensions[Name=LoadBalancer].Value"
+kind = "watches"
+arn = "arn:aws:elasticloadbalancing:{region}:{account}:loadbalancer/{}"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/ApplicationELB].Dimensions[Name=TargetGroup].Value"
+kind = "watches"
+arn = "arn:aws:elasticloadbalancing:{region}:{account}:{}"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/NetworkELB].Dimensions[Name=LoadBalancer].Value"
+kind = "watches"
+arn = "arn:aws:elasticloadbalancing:{region}:{account}:loadbalancer/{}"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/NetworkELB].Dimensions[Name=TargetGroup].Value"
+kind = "watches"
+arn = "arn:aws:elasticloadbalancing:{region}:{account}:{}"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/S3].Dimensions[Name=BucketName].Value"
+kind = "watches"
+names = "s3/bucket"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/ApiGateway].Dimensions[Name=ApiName].Value"
+kind = "watches"
+names = "apigateway/rest-api"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/ApiGateway].Dimensions[Name=ApiId].Value"
+kind = "watches"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/CloudFront].Dimensions[Name=DistributionId].Value"
+kind = "watches"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/States].Dimensions[Name=StateMachineArn].Value"
+kind = "watches"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/Events].Dimensions[Name=RuleName].Value"
+kind = "watches"
+names = "events/rule"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/Scheduler].Dimensions[Name=ScheduleGroup].Value"
+kind = "watches"
+names = "scheduler/schedule-group"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/Logs].Dimensions[Name=LogGroupName].Value"
+kind = "watches"
+names = "logs/log-group"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/CertificateManager].Dimensions[Name=CertificateArn].Value"
+kind = "watches"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/Kinesis].Dimensions[Name=StreamName].Value"
+kind = "watches"
+names = "kinesis/stream"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/Firehose].Dimensions[Name=DeliveryStreamName].Value"
+kind = "watches"
+names = "firehose/delivery-stream"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/EFS].Dimensions[Name=FileSystemId].Value"
+kind = "watches"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/Cognito].Dimensions[Name=UserPool].Value"
+kind = "watches"
+
+# Of a composite alarm, those that it is made of, and the one that keeps it silent.
+[[link]]
+type = "composite-alarm"
+field = "ChildAlarms.MetricAlarms.AlarmArn"
+kind = "watches"
+
+[[link]]
+type = "composite-alarm"
+field = "ChildAlarms.LogAlarms.AlarmArn"
+kind = "watches"
+
+[[link]]
+type = "composite-alarm"
+field = "ChildAlarms.CompositeAlarms.AlarmArn"
+kind = "watches"
+
+[[link]]
+type = "composite-alarm"
+field = "DescribeAlarms.ActionsSuppressor"
+kind = "watches"
+names = "alarm"
+note = "to keep its own actions silent"
+
+# The queries of a log alarm.
+[[link]]
+type = "log-alarm"
+field = "DescribeAlarms.ScheduledQueryConfiguration.LogGroupIdentifiers"
+kind = "watches"
+names = "logs/log-group"
+
+[[link]]
+type = "log-alarm"
+field = "DescribeAlarms.ScheduledQueryConfiguration.ScheduledQueryRoleARN"
+kind = "assumes_role"
+note = "to run the query"
+
+[[link]]
+type = "log-alarm"
+field = "DescribeAlarms.ActionLogLineRoleArn"
+kind = "assumes_role"
+note = "to add log lines to its messages"
+
+# Topics, functions and policies that scale something. Actions of AWS itself have an ARN that says what they do.
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.AlarmActions"
+kind = "invokes"
+note = "if it goes off"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.OKActions"
+kind = "invokes"
+note = "if it is fine again"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.InsufficientDataActions"
+kind = "invokes"
+note = "if there is not enough data"
+
+[[link]]
+type = "log-alarm"
+field = "DescribeAlarms.AlarmActions"
+kind = "invokes"
+note = "if it goes off"
+
+[[link]]
+type = "log-alarm"
+field = "DescribeAlarms.OKActions"
+kind = "invokes"
+note = "if it is fine again"
+
+[[link]]
+type = "log-alarm"
+field = "DescribeAlarms.InsufficientDataActions"
+kind = "invokes"
+note = "if there is not enough data"
+
+[[link]]
+type = "composite-alarm"
+field = "DescribeAlarms.AlarmActions"
+kind = "invokes"
+note = "if it goes off"
+
+[[link]]
+type = "composite-alarm"
+field = "DescribeAlarms.OKActions"
+kind = "invokes"
+note = "if it is fine again"
+
+[[link]]
+type = "composite-alarm"
+field = "DescribeAlarms.InsufficientDataActions"
+kind = "invokes"
+note = "if there is not enough data"
+
+[[link]]
+type = "metric-stream"
+field = "GetMetricStream.FirehoseArn"
+kind = "sends_to"
+
+[[link]]
+type = "metric-stream"
+field = "GetMetricStream.RoleArn"
+kind = "assumes_role"

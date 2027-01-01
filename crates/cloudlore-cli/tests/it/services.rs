@@ -1,9 +1,12 @@
 //! What is special about single services, against a stand-in for AWS.
 
 mod access;
+mod firewall;
 mod functions;
 mod keys;
 mod secrets;
+mod sign_in;
+mod streams;
 mod unseen;
 
 use std::path::Path;

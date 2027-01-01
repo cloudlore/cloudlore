@@ -21,7 +21,7 @@ Used by, through those:
 Its security groups let these connect (only who may, not who does):
 - tcp 5432 from ec2/security-group/web-sg: ec2/instance/bastion, ecs/service/cron, ecs/service/web
 ...
-Copied from AWS account 111122223333 at 2026-12-28T23:17:04Z (0 hours ago). Every planned call worked for 27 services in us-east-1 and global.
+Copied from AWS account 111122223333 at 2026-12-28T23:17:04Z (0 hours ago). Every planned call worked for 36 services in us-east-1 and global.
 ```
 
 ## Install
@@ -82,7 +82,7 @@ Only `sync` contacts AWS. `cloudlore sync --dry-run` prints every call it would 
 
 ## What it copies
 
-ACM, API Gateway, Auto Scaling, CloudFormation, CloudFront, CloudWatch Logs (groups, not their contents), DynamoDB (tables, not items), EC2 and VPC, ECR, ECS, EKS, ElastiCache, ELB, EventBridge, IAM, KMS, Lambda, RDS, Route 53, S3 (buckets, not objects), Secrets Manager (names only), SNS, SQS, Step Functions and Parameter Store (names only).
+ACM, API Gateway, Application Auto Scaling, Auto Scaling, CloudFormation, CloudFront, CloudWatch alarms and metric streams (not the metrics), CloudWatch Logs (groups, not their contents), Cognito (pools and apps, not the people in them), Data Firehose, DynamoDB (tables, not items), EC2 and VPC, ECR, ECS, EFS (not the files), EKS, ElastiCache, ELB, EventBridge with its Scheduler, IAM, Kinesis Data Streams (not the records), KMS, Lambda, RDS, Route 53, S3 (buckets, not objects), Secrets Manager (names only), SNS, SQS, Step Functions, Parameter Store (names only) and WAF.
 
 If you use a service that is not here, the copy says so when AWS lists something of it that has tags. So nobody takes "not read" for "not there". The limits that an AWS organization sets for its accounts are not read.
 
@@ -98,11 +98,11 @@ Calls that need permission you do not have become gaps in the copy. The sync goe
 
 ## What it costs and who notices
 
-cloudlore costs nothing, but AWS bills some of the calls. KMS, S3, Secrets Manager, SNS and SQS charge per request, a small part of a cent for each key, bucket, secret, topic and queue. Other services give their read calls for free. AWS's price list has the last word. The reads show up in CloudTrail. If you use GuardDuty, a login that suddenly reads settings of every service can give an alert, so tell whoever watches them.
+cloudlore costs nothing, but AWS bills some of the calls. KMS, S3, Secrets Manager, SNS and SQS charge per request, a small part of a cent for each key, bucket, secret, topic and queue. CloudWatch does the same after the first million requests of a month. Other services give their read calls for free. AWS's price list has the last word. The reads show up in CloudTrail. If you use GuardDuty, a login that suddenly reads settings of every service can give an alert, so tell whoever watches them.
 
 ## Speed
 
-An account with a few hundred resources takes less than a minute. For Lambda, CloudWatch Logs, SNS and Route 53, cloudlore uses at most half of the request limits that AWS publishes, because your own systems share them. For the others it slows down as soon as AWS asks for it. The limit of Logs makes accounts with many log groups slow: AWS allows 5 questions a second about their subscriptions, so 700 log groups take about 5 minutes.
+An account with a few hundred resources takes less than a minute. For Lambda, CloudWatch, CloudWatch Logs, SNS, Route 53, EventBridge Scheduler, Kinesis, Firehose, WAF and Cognito, cloudlore uses at most half of the request limits that AWS publishes, because your own systems share them. For the others it slows down as soon as AWS asks for it. The limit of Logs makes accounts with many log groups slow: AWS allows 5 questions a second about their subscriptions, so 700 log groups take about 5 minutes. WAF allows one question a second about what a web ACL protects, and there are eight kinds of things to ask about, so each web ACL of a region takes about 16 seconds.
 
 ## If something goes wrong
 

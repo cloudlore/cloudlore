@@ -1,0 +1,209 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+# Web ACLs and the rest for CloudFront. WAF keeps them apart from those of the regions, and only answers in
+# us-east-1. The other rules about them are in the files of wafv2, and so is what is skipped.
+name = "wafv2"
+signing_name = "wafv2"
+host = "wafv2.us-east-1.amazonaws.com"
+global = true
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "AWSWAF_20190729"
+
+# From "AWS WAF quotas" in the developer guide. Every call has a limit of its own.
+[[rate]]
+calls = ["GetIPSet"]
+per_second = 5
+
+[[rate]]
+calls = ["GetPermissionPolicy"]
+per_second = 5
+
+[[rate]]
+calls = ["GetRegexPatternSet"]
+per_second = 5
+
+[[rate]]
+calls = ["GetRuleGroup"]
+per_second = 5
+
+[[rate]]
+calls = ["GetWebACL"]
+per_second = 5
+
+[[rate]]
+calls = ["ListIPSets"]
+per_second = 5
+
+[[rate]]
+calls = ["ListLoggingConfigurations"]
+per_second = 5
+
+[[rate]]
+calls = ["ListRegexPatternSets"]
+per_second = 5
+
+[[rate]]
+calls = ["ListRuleGroups"]
+per_second = 5
+
+[[rate]]
+calls = ["ListTagsForResource"]
+per_second = 5
+
+[[rate]]
+calls = ["ListWebACLs"]
+per_second = 5
+
+[[rate]]
+calls = ["ListResourcesForWebACL"]
+per_second = 1
+
+[[list]]
+call = "ListWebACLs"
+input = { Scope = "CLOUDFRONT", Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+
+[[list.find]]
+type = "web-acl"
+items = "WebACLs"
+name = "Name"
+arn = "ARN"
+arn_like = "arn:aws:wafv2:us-east-1:{account}:global/webacl/{name}/{id}"
+
+[[list]]
+call = "ListRuleGroups"
+input = { Scope = "CLOUDFRONT", Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+
+[[list.find]]
+type = "rule-group"
+items = "RuleGroups"
+name = "Name"
+arn = "ARN"
+arn_like = "arn:aws:wafv2:us-east-1:{account}:global/rulegroup/{name}/{id}"
+
+[[list]]
+call = "ListIPSets"
+input = { Scope = "CLOUDFRONT", Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+
+[[list.find]]
+type = "ip-set"
+items = "IPSets"
+name = "Name"
+arn = "ARN"
+arn_like = "arn:aws:wafv2:us-east-1:{account}:global/ipset/{name}/{id}"
+
+[[list]]
+call = "ListRegexPatternSets"
+input = { Scope = "CLOUDFRONT", Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+
+[[list.find]]
+type = "regex-pattern-set"
+items = "RegexPatternSets"
+name = "Name"
+arn = "ARN"
+arn_like = "arn:aws:wafv2:us-east-1:{account}:global/regexpatternset/{name}/{id}"
+
+[[join]]
+call = "ListLoggingConfigurations"
+type = "web-acl"
+input = { Scope = "CLOUDFRONT", Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+items = "LoggingConfigurations"
+key = "ResourceArn"
+
+[[limit]]
+call = "ListLoggingConfigurations"
+reason = "Logs that Security Lake or a rule of CloudWatch turned on are not shown, only those that someone set for a web ACL. They can go to a log group."
+hides_use = ["logs/log-group"]
+about = ["wafv2/web-acl"]
+
+[[detail]]
+call = "GetWebACL"
+type = "web-acl"
+bind = { Name = "Name", Id = "Id" }
+input = { Scope = "CLOUDFRONT" }
+
+[[detail]]
+call = "GetRuleGroup"
+type = "rule-group"
+bind = { Name = "Name", Id = "Id" }
+input = { Scope = "CLOUDFRONT" }
+
+[[detail]]
+call = "GetIPSet"
+type = "ip-set"
+bind = { Name = "Name", Id = "Id" }
+input = { Scope = "CLOUDFRONT" }
+
+[[detail]]
+call = "GetRegexPatternSet"
+type = "regex-pattern-set"
+bind = { Name = "Name", Id = "Id" }
+input = { Scope = "CLOUDFRONT" }
+
+[[detail]]
+call = "GetPermissionPolicy"
+type = "rule-group"
+bind = { ResourceArn = "ARN" }
+json = ["Policy"]
+not_set = ["WAFNonexistentItemException"]
+
+# AWS Amplify runs on CloudFront. Distributions name their web ACL, and AWS does not list them here.
+[[detail]]
+call = "ListResourcesForWebACL"
+save_as = "ProtectedAmplifyApps"
+type = "web-acl"
+bind = { WebACLArn = "ARN" }
+input = { ResourceType = "AMPLIFY" }
+
+[[detail]]
+call = "ListResourcesForWebACL"
+save_as = "ProtectedAmplifyGen3Apps"
+type = "web-acl"
+bind = { WebACLArn = "ARN" }
+input = { ResourceType = "AMPLIFY_GEN_3" }
+
+[[detail]]
+call = "ListTagsForResource"
+type = "web-acl"
+list = "TagInfoForResource"
+bind = { ResourceARN = "ARN" }
+input = { Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+tags = "TagInfoForResource.TagList"
+bulk_tags = "wafv2"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "rule-group"
+list = "TagInfoForResource"
+bind = { ResourceARN = "ARN" }
+input = { Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+tags = "TagInfoForResource.TagList"
+bulk_tags = "wafv2"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "ip-set"
+list = "TagInfoForResource"
+bind = { ResourceARN = "ARN" }
+input = { Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+tags = "TagInfoForResource.TagList"
+bulk_tags = "wafv2"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "regex-pattern-set"
+list = "TagInfoForResource"
+bind = { ResourceARN = "ARN" }
+input = { Limit = 100 }
+paging = { input = "NextMarker", output = "NextMarker" }
+tags = "TagInfoForResource.TagList"
+bulk_tags = "wafv2"

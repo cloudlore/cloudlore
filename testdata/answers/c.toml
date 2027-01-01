@@ -1,0 +1,202 @@
+# What scripts/seed/c.sh creates. Written by hand from that script. See testdata/answers.toml.
+
+resource = [
+  { id = "kms/key/clicks" },
+  { id = "iam/role/clicks-role" },
+  { id = "iam/role/people-role" },
+  { id = "ec2/security-group/clicks-sg" },
+  { id = "s3/bucket/clicks-cloudlore" },
+  { id = "efs/file-system/files" },
+  { id = "efs/access-point/drop" },
+  { id = "kinesis/stream/clicks" },
+  { id = "kinesis/consumer/fast-reader" },
+  { id = "lambda/function/sorter" },
+  { id = "sns/topic/on-call" },
+  { id = "logs/log-group//clicks/errors" },
+  { id = "logs/log-group/aws-waf-logs-shop" },
+  { id = "ecs/task-definition/uploads" },
+  { id = "ecs/service/uploads" },
+  { id = "dynamodb/table/visits" },
+  # AWS names these after what they scale.
+  { id = "application-autoscaling/scalable-target/service/main/uploads" },
+  { id = "application-autoscaling/scalable-target/table/visits" },
+  { id = "application-autoscaling/scaling-policy/more-uploads" },
+  { id = "application-autoscaling/scaling-policy/visits-read" },
+  { id = "application-autoscaling/scheduled-action/evening" },
+  { id = "cloudwatch/alarm/uploads-busy" },
+  { id = "cloudwatch/alarm/clicks-late" },
+  { id = "cloudwatch/composite-alarm/something-is-wrong" },
+  { id = "cloudwatch/metric-stream/all-metrics" },
+  { id = "scheduler/schedule-group/reports" },
+  { id = "scheduler/schedule/nightly-report" },
+  { id = "firehose/delivery-stream/clicks-archive" },
+  { id = "firehose/delivery-stream/aws-waf-logs-edge" },
+  { id = "acm/certificate/login.example.com" },
+  { id = "cognito-idp/user-pool/people" },
+  { id = "cognito-idp/user-pool-client/shop-web" },
+  { id = "cognito-idp/identity-provider/Google" },
+  { id = "cognito-identity/identity-pool/visitors" },
+  { id = "wafv2/web-acl/edge-guard" },
+  { id = "wafv2/web-acl/shop-guard" },
+  { id = "wafv2/rule-group/who-gets-in" },
+  { id = "wafv2/ip-set/offices" },
+  { id = "wafv2/regex-pattern-set/old-paths" },
+]
+
+link = [
+  { from = "iam/role/clicks-role", kind = "grants_access_to", to = "kinesis/stream/clicks" },
+  { from = "iam/role/clicks-role", kind = "grants_access_to", to = "lambda/function/sorter" },
+  # Network interfaces are for all resources.
+  { from = "iam/role/clicks-role", kind = "grants_access_to", to = "-" },
+  { from = "ec2/security-group/clicks-sg", kind = "in_network", to = "ec2/vpc/main" },
+
+  { from = "efs/file-system/files", kind = "encrypted_by", to = "kms/key/clicks" },
+  { from = "efs/access-point/drop", kind = "member_of", to = "efs/file-system/files" },
+  { from = "kinesis/stream/clicks", kind = "encrypted_by", to = "kms/key/clicks" },
+  { from = "kinesis/consumer/fast-reader", kind = "member_of", to = "kinesis/stream/clicks" },
+
+  { from = "lambda/function/sorter", kind = "assumes_role", to = "iam/role/clicks-role" },
+  { from = "lambda/function/sorter", kind = "in_network", to = "ec2/subnet/public-a" },
+  { from = "lambda/function/sorter", kind = "protected_by", to = "ec2/security-group/clicks-sg" },
+  { from = "lambda/function/sorter", kind = "mounts", to = "efs/access-point/drop" },
+  { from = "lambda/function/sorter", kind = "reads_from", to = "kinesis/stream/clicks" },
+
+  { from = "ecs/task-definition/uploads", kind = "assumes_role", to = "iam/role/clicks-role" },
+  { from = "ecs/task-definition/uploads", kind = "mounts", to = "efs/file-system/files" },
+  { from = "ecs/task-definition/uploads", kind = "mounts", to = "efs/access-point/drop" },
+  { from = "ecs/service/uploads", kind = "runs", to = "ecs/task-definition/uploads" },
+  { from = "ecs/service/uploads", kind = "runs_on", to = "ecs/cluster/main" },
+  { from = "ecs/service/uploads", kind = "in_network", to = "ec2/subnet/public-a" },
+  { from = "ecs/service/uploads", kind = "protected_by", to = "ec2/security-group/clicks-sg" },
+  { from = "dynamodb/table/visits", kind = "sends_to", to = "kinesis/stream/clicks" },
+
+  { from = "application-autoscaling/scalable-target/service/main/uploads", kind = "scales", to = "ecs/service/uploads" },
+  { from = "application-autoscaling/scalable-target/table/visits", kind = "scales", to = "dynamodb/table/visits" },
+  { from = "application-autoscaling/scaling-policy/more-uploads", kind = "scales", to = "ecs/service/uploads" },
+  { from = "application-autoscaling/scaling-policy/visits-read", kind = "scales", to = "dynamodb/table/visits" },
+  { from = "application-autoscaling/scheduled-action/evening", kind = "scales", to = "ecs/service/uploads" },
+
+  { from = "cloudwatch/alarm/uploads-busy", kind = "watches", to = "ecs/service/uploads" },
+  { from = "cloudwatch/alarm/uploads-busy", kind = "watches", to = "ecs/cluster/main" },
+  { from = "cloudwatch/alarm/uploads-busy", kind = "invokes", to = "application-autoscaling/scaling-policy/more-uploads" },
+  { from = "cloudwatch/alarm/clicks-late", kind = "watches", to = "kinesis/stream/clicks" },
+  { from = "cloudwatch/alarm/clicks-late", kind = "invokes", to = "sns/topic/on-call" },
+  { from = "cloudwatch/composite-alarm/something-is-wrong", kind = "watches", to = "cloudwatch/alarm/clicks-late" },
+  { from = "cloudwatch/composite-alarm/something-is-wrong", kind = "invokes", to = "sns/topic/on-call" },
+  { from = "cloudwatch/metric-stream/all-metrics", kind = "sends_to", to = "firehose/delivery-stream/aws-waf-logs-edge" },
+  { from = "cloudwatch/metric-stream/all-metrics", kind = "assumes_role", to = "iam/role/clicks-role" },
+
+  { from = "scheduler/schedule/nightly-report", kind = "member_of", to = "scheduler/schedule-group/reports" },
+  { from = "scheduler/schedule/nightly-report", kind = "invokes", to = "lambda/function/sorter" },
+  { from = "scheduler/schedule/nightly-report", kind = "assumes_role", to = "iam/role/clicks-role" },
+  { from = "scheduler/schedule/nightly-report", kind = "encrypted_by", to = "kms/key/clicks" },
+  { from = "scheduler/schedule/nightly-report", kind = "sends_failures_to", to = "sqs/queue/jobs-dlq" },
+
+  { from = "firehose/delivery-stream/clicks-archive", kind = "reads_from", to = "kinesis/stream/clicks" },
+  { from = "firehose/delivery-stream/clicks-archive", kind = "sends_to", to = "s3/bucket/clicks-cloudlore" },
+  { from = "firehose/delivery-stream/clicks-archive", kind = "invokes", to = "lambda/function/sorter" },
+  { from = "firehose/delivery-stream/clicks-archive", kind = "assumes_role", to = "iam/role/clicks-role" },
+  { from = "firehose/delivery-stream/clicks-archive", kind = "encrypted_by", to = "kms/key/clicks" },
+  { from = "firehose/delivery-stream/clicks-archive", kind = "logs_to", to = "logs/log-group//clicks/errors" },
+  { from = "firehose/delivery-stream/aws-waf-logs-edge", kind = "sends_to", to = "s3/bucket/clicks-cloudlore" },
+  { from = "firehose/delivery-stream/aws-waf-logs-edge", kind = "assumes_role", to = "iam/role/clicks-role" },
+  { from = "firehose/delivery-stream/aws-waf-logs-edge", kind = "encrypted_by", to = "kms/key/clicks" },
+
+  { from = "cognito-idp/user-pool/people", kind = "invokes", to = "lambda/function/sorter" },
+  { from = "cognito-idp/user-pool/people", kind = "uses_certificate", to = "acm/certificate/login.example.com" },
+  { from = "cognito-idp/user-pool/people", kind = "logs_to", to = "logs/log-group//clicks/errors" },
+  { from = "cognito-idp/user-pool/people", kind = "filtered_by", to = "wafv2/web-acl/shop-guard" },
+  { from = "cognito-idp/user-pool-client/shop-web", kind = "member_of", to = "cognito-idp/user-pool/people" },
+  { from = "cognito-idp/identity-provider/Google", kind = "member_of", to = "cognito-idp/user-pool/people" },
+  { from = "cognito-identity/identity-pool/visitors", kind = "invokes", to = "cognito-idp/user-pool/people" },
+  { from = "cognito-identity/identity-pool/visitors", kind = "invokes", to = "cognito-idp/user-pool-client/shop-web" },
+  { from = "cognito-identity/identity-pool/visitors", kind = "assumes_role", to = "iam/role/people-role" },
+
+  { from = "cloudfront/distribution/www.example.com", kind = "filtered_by", to = "wafv2/web-acl/edge-guard" },
+  { from = "elbv2/load-balancer/web", kind = "uses_certificate", to = "acm/certificate/login.example.com" },
+  { from = "elbv2/load-balancer/web", kind = "filtered_by", to = "wafv2/web-acl/shop-guard" },
+  { from = "apigateway/stage/prod", kind = "filtered_by", to = "wafv2/web-acl/shop-guard" },
+  { from = "wafv2/web-acl/edge-guard", kind = "logs_to", to = "firehose/delivery-stream/aws-waf-logs-edge" },
+  { from = "wafv2/web-acl/shop-guard", kind = "logs_to", to = "logs/log-group/aws-waf-logs-shop" },
+  { from = "wafv2/web-acl/shop-guard", kind = "contains", to = "wafv2/rule-group/who-gets-in" },
+  { from = "wafv2/web-acl/shop-guard", kind = "contains", to = "wafv2/regex-pattern-set/old-paths" },
+  { from = "wafv2/rule-group/who-gets-in", kind = "contains", to = "wafv2/ip-set/offices" },
+]
+
+secret = [
+  { marker = "CANARY60A7Q2M9XK", rule = "scan", place = "EFS file system tag" },
+  { marker = "CANARY61A7Q2M9XK", rule = "scan", place = "Kinesis stream tag" },
+  { marker = "CANARY-62-p3Wz8", rule = "never_request", place = "Record in a Kinesis stream" },
+  { marker = "CANARY63A7Q2M9XK", rule = "scan", place = "Alarm description" },
+  { marker = "CANARY64A7Q2M9XK", rule = "scan", place = "Schedule group tag" },
+  { marker = "CANARY-65-k2Vf7", rule = "hide", place = "What a schedule sends to its target" },
+  { marker = "CANARY-66-d8Qs4", rule = "hide", place = "Web address of a Firehose destination" },
+  { marker = "CANARY-67-x5Lm9", rule = "hide", place = "Access key of a Firehose destination. AWS should never return it." },
+  { marker = "CANARY-68-h1Yc6", rule = "hide", place = "What Firehose sends along to a web address" },
+  { marker = "CANARY69A7Q2M9XK", rule = "scan", place = "Firehose stream tag" },
+  { marker = "CANARY-70-b9Tk2", rule = "hide", place = "Header value that a WAF rule looks for" },
+  # The same one. AWS returns it in base64.
+  { marker = "Q0FOQVJZLTcwLWI5VGsy", rule = "hide", place = "Header value that a WAF rule looks for, in base64" },
+  { marker = "CANARY71A7Q2M9XK", rule = "scan", place = "User pool tag" },
+  { marker = "CANARY72m4Rj7", rule = "hide", place = "Secret of an app of a user pool" },
+  { marker = "CANARY-73-v6Bd1", rule = "hide", place = "Secret of a user pool at Google" },
+  { marker = "CANARY-74-s2Gx5", rule = "never_request", place = "Name of a person in a user pool" },
+  { marker = "CANARY-75-z8Np3", rule = "hide", place = "Secret of an identity pool at Twitter" },
+  { marker = "CANARY-76-f7Ws0", rule = "hide", place = "Pattern in a WAF pattern set" },
+  { marker = "CANARY77A7Q2M9XK", rule = "scan", place = "WAF rule group tag" },
+  { marker = "CANARY-78-t4Jb8", rule = "hide", place = "Header value that a WAF rule adds" },
+  { marker = "CANARY-79-y1Kc5", rule = "hide", place = "Pattern in a WAF rule" },
+]
+
+[[command]]
+run = ["used-by", "kinesis/stream/clicks"]
+under = "Used by:"
+lines = [
+  "- member_of: kinesis/consumer/fast-reader",
+  "- reads_from: firehose/delivery-stream/clicks-archive, lambda/function/sorter",
+  "- sends_to (`every change`): dynamodb/table/visits",
+  "- watches: cloudwatch/alarm/clicks-late",
+]
+
+[[command]]
+run = ["used-by", "wafv2/web-acl/shop-guard"]
+under = "Used by:"
+lines = ["- filtered_by: apigateway/stage/prod, cognito-idp/user-pool/people, elbv2/load-balancer/web"]
+
+# Through a web ACL, a set of addresses is for everything that the web ACL protects.
+[[command]]
+run = ["used-by", "wafv2/ip-set/offices"]
+lines = [
+  "- contains: wafv2/rule-group/who-gets-in",
+  "- contains wafv2/rule-group/who-gets-in: wafv2/web-acl/shop-guard",
+]
+
+[[command]]
+run = ["used-by", "efs/file-system/files"]
+under = "Used by:"
+lines = [
+  "- attached_to (its own part): efs/mount-target/fsmt-*",
+  "- member_of (its own part): efs/access-point/drop",
+  "- mounts: ecs/task-definition/uploads",
+]
+
+# The task definition is above already, and each thing is there once.
+[[command]]
+run = ["used-by", "efs/file-system/files"]
+lines = [
+  "- mounts efs/access-point/drop: lambda/function/sorter",
+  "- runs ecs/task-definition/uploads: ecs/service/uploads",
+]
+
+[[command]]
+run = ["used-by", "ecs/service/uploads"]
+under = "Used by:"
+lines = [
+  "- scales: application-autoscaling/scalable-target/service/main/uploads, application-autoscaling/scaling-policy/more-uploads, application-autoscaling/scheduled-action/evening",
+  "- watches: cloudwatch/alarm/uploads-busy",
+]
+
+[[command]]
+run = ["used-by", "cognito-idp/user-pool-client/shop-web"]
+under = "Used by:"
+lines = ["- invokes (`to sign people in`): cognito-identity/identity-pool/visitors, elbv2/listener-rule/*, elbv2/listener/443"]

@@ -1,0 +1,52 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-29, without those that have `approved = false`.
+
+[[call]]
+name = "cognito-idp:DescribeUserPoolClient"
+approved = false
+returns = "RISKIEST CALL. The settings of an app that signs people in: its web addresses, what it may ask for and how long a login lasts. The answer has the secret of the app in plain text. cloudlore hides it before saving. No users and no tokens."
+
+[[call]]
+name = "cognito-idp:DescribeIdentityProvider"
+approved = false
+returns = "RISKIEST CALL. The settings of another service that people can sign in with, such as Google or a company login. The answer has the secret or the private key for it in plain text. cloudlore hides them before saving. No users and no tokens."
+
+[[call]]
+name = "cognito-idp:DescribeUserPool"
+approved = true
+returns = "The settings of a user pool: rules for passwords, the functions that it starts, its key and how many users it has. Messages to users are free text, scanned before saving. The IDs that protect the role for text messages are hidden. No users."
+
+[[call]]
+name = "cognito-idp:GetUserPoolMfaConfig"
+approved = true
+returns = "Whether a second step is needed to sign in, and which. The ID that protects the role for text messages is hidden."
+
+[[call]]
+name = "cognito-idp:GetLogDeliveryConfiguration"
+approved = true
+returns = "Where a user pool sends its logs. No logs."
+
+[[call]]
+name = "cognito-idp:DescribeUserPoolDomain"
+approved = true
+returns = "The address of the sign-in page with its certificate."
+
+[[call]]
+name = "cognito-idp:ListUserPools"
+approved = true
+returns = "The names of all user pools."
+
+[[call]]
+name = "cognito-idp:ListUserPoolClients"
+approved = true
+returns = "The names and IDs of all apps of a user pool. No secrets."
+
+[[call]]
+name = "cognito-idp:ListIdentityProviders"
+approved = true
+returns = "The names of the other services that people can sign in with."
+
+[[call]]
+name = "cognito-idp:ListResourceServers"
+approved = true
+returns = "The names of the APIs that a user pool gives access to, and of the rights for each."

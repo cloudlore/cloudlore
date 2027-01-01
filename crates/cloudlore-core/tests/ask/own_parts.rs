@@ -221,3 +221,75 @@ fn own_parts_are_not_a_use() {
         "{text}"
     );
 }
+
+/// A mount target says where a file system can be reached, and not that anybody does.
+#[test]
+fn a_file_system_is_used_through_its_parts() {
+    let files = |name: &str| resource("efs", "file-system", name);
+    let to_files = |name: &str| format!("arn:aws:efs:::file-system/{name}");
+    let mut all = vec![files("free"), files("mounted")];
+    for name in ["free", "mounted"] {
+        let mut target = resource("efs", "mount-target", &format!("target-{name}"));
+        link(&mut target, "attached_to", &to_files(name));
+        link(
+            &mut target,
+            "protected_by",
+            "arn:aws:ec2:::security-group/nfs",
+        );
+        let mut card = resource("ec2", "network-interface", &format!("card-{name}"));
+        let to = format!("arn:aws:efs:::mount-target/target-{name}");
+        link(&mut card, "attached_to", &to);
+        let mut folder = resource("efs", "access-point", &format!("folder-{name}"));
+        link(&mut folder, "member_of", &to_files(name));
+        all.extend([target, card, folder]);
+    }
+    let mut task = resource("ecs", "task-definition", "web");
+    link(
+        &mut task,
+        "mounts",
+        "arn:aws:efs:::access-point/folder-mounted",
+    );
+    all.extend([task, resource("ec2", "security-group", "nfs")]);
+    let copy = Copy::write("ask-files", all, Status::Ok);
+    let text = open(&copy).unused(None).unwrap();
+    // A server can mount one by its address, and cloudlore does not see that.
+    let by_address = "Nothing here says who uses these, but programs connect to them by address, so do not \
+         call them unused:";
+    assert_eq!(
+        section(&text, by_address),
+        ["- efs/access-point: folder-free", "- efs/file-system: free"]
+    );
+    for other in ["target-", "card-", "nfs", "file-system: mounted"] {
+        assert!(!text.contains(other), "{other}: {text}");
+    }
+    let text = used_by(&copy, "file-system/mounted");
+    assert!(text.contains("ecs/task-definition/web"), "{text}");
+    assert!(text.contains("(its own part)"), "{text}");
+}
+
+#[test]
+fn a_user_pool_is_not_used_by_its_own_apps() {
+    let mut client = resource("cognito-idp", "user-pool-client", "app");
+    let mut google = resource("cognito-idp", "identity-provider", "Google");
+    for part in [&mut client, &mut google] {
+        link(part, "member_of", "arn:aws:cognito-idp:::user-pool/people");
+    }
+    let mut pool = resource("cognito-idp", "user-pool", "people");
+    link(&mut pool, "filtered_by", "arn:aws:wafv2:::web-acl/front");
+    let all = vec![
+        client,
+        google,
+        pool,
+        resource("wafv2", "web-acl", "front"),
+        resource("wafv2", "web-acl", "old"),
+    ];
+    let copy = Copy::write("ask-pool", all, Status::Ok);
+    let view = sql(
+        &copy,
+        "SELECT type, name, maybe_used_by FROM unused ORDER BY 1, 2",
+    )
+    .unwrap();
+    let rows = "\nuser-pool | people | `programs that know its address`\n\
+        user-pool-client | app | `programs that know its address`\nweb-acl | old | null\n";
+    assert!(view.contains(rows), "{view}");
+}

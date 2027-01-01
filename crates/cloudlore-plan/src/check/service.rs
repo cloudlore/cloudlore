@@ -1,11 +1,12 @@
 //! Checks what the plan says about the service itself: its address, its name in signatures and the
 //! format of its requests. With a mistake here, every call fails or goes to the wrong place.
 
-use super::files::Rules;
+use std::collections::BTreeSet;
+
+use super::files::Plan;
 use crate::model::{Format, Model};
 
-pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
-    let plan = &rules.plan;
+pub fn problems(model: &Model, plan: &Plan) -> Vec<String> {
     let protocol = &plan.protocol;
     let root = &model.root;
     let mut found = Vec::new();
@@ -41,6 +42,43 @@ pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
     let own = protocol.target.as_deref().unwrap_or("missing");
     same("target", own, target);
     found
+}
+
+/// A second plan is for what the service keeps in one place for all regions. The rest has to be the same:
+/// the other checks look at both together, so they do not see what only one of them lacks.
+pub fn part_problems(whole: &Plan, part: &Plan) -> Vec<String> {
+    let host = whole.host.replace("{region}", "us-east-1");
+    let target = |plan: &Plan| {
+        let protocol = &plan.protocol;
+        (
+            protocol.format.clone(),
+            protocol.version.clone(),
+            protocol.target.clone(),
+        )
+    };
+    let settings = [
+        ("host", part.host == host),
+        ("global", part.global),
+        ("signing_name", part.signing_name == whole.signing_name),
+        ("protocol", target(part) == target(whole)),
+    ];
+    let wrong = settings.into_iter().filter(|(_, is_right)| !is_right);
+    let wrong =
+        wrong.map(|(what, _)| format!("{what} does not fit the first plan of this service"));
+    // What each call reads, and whether that has the tags.
+    let reads = |plan: &Plan| -> BTreeSet<(String, String, bool)> {
+        let entries = plan.entries().flat_map(|entry| {
+            let finds = entry.finds().iter();
+            finds.map(|find| (entry.call.clone(), find.kind.clone(), find.tags.is_some()))
+        });
+        entries.collect()
+    };
+    let (ours, theirs) = (reads(part), reads(whole));
+    let differ = ours.symmetric_difference(&theirs);
+    let differ = differ.map(|(call, kind, _)| {
+        format!("{call} for `{kind}` is not the same as in the first plan of this service")
+    });
+    wrong.chain(differ).collect()
 }
 
 /// Without these, the check above has nothing to compare.

@@ -1,0 +1,15 @@
+[[summary]]
+type = "stream"
+fields = [
+    "DescribeStreamSummary.StreamDescriptionSummary.StreamStatus",
+    "DescribeStreamSummary.StreamDescriptionSummary.StreamModeDetails.StreamMode",
+    "DescribeStreamSummary.StreamDescriptionSummary.OpenShardCount",
+    "DescribeStreamSummary.StreamDescriptionSummary.RetentionPeriodHours",
+    "DescribeStreamSummary.StreamDescriptionSummary.EncryptionType",
+    "GetResourcePolicy.Policy.Statement[Effect=Allow].Principal",
+    "GetResourcePolicy.Policy.Statement[Effect=Allow].Condition",
+]
+
+[[summary]]
+type = "consumer"
+fields = ["ListStreamConsumers.ConsumerStatus"]

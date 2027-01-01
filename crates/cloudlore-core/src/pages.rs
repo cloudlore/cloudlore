@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::ask::Listed;
 use crate::coverage::{FOUND_BY, Gap, Gaps, TYPES_READ, USE_NOT_READ, Unseen};
-use crate::database::{BY_ADDRESS, MAY_KNOW, MAY_LOG_IN, STARTS, USER, is_rule_on};
+use crate::database::{BY_ADDRESS, MAY_KNOW, MAY_LOG_IN, STARTS, USER, is_self_started};
 use crate::hide::SafeText;
 use crate::snapshot::{PlacedLink, PlacedResource, not_found_note};
 use crate::{Reach, SafeResource, Snapshot, markdown};
@@ -28,54 +28,66 @@ const MAX_SERVICES: usize = 40;
 
 /// Each one completes the sentence "the resource ...".
 const KINDS: &[(&str, &str)] = &[
-    ("assumes_role", "runs with the permissions of this IAM role"),
-    ("encrypted_by", "is encrypted with this KMS key"),
-    ("protected_by", "has this security group"),
-    ("allows_from", "lets in traffic from this security group"),
-    ("in_network", "is in this VPC or subnet"),
-    ("runs_on", "runs on this cluster"),
-    ("runs", "runs this task definition, template or image"),
-    ("routes_to", "sends traffic to this"),
     (
-        "invokes",
+        "`assumes_role`",
+        "runs with the permissions of this IAM role",
+    ),
+    ("`encrypted_by`", "is encrypted with this KMS key"),
+    ("`protected_by`", "has this security group"),
+    ("`allows_from`", "lets in traffic from this security group"),
+    (
+        "`filtered_by`",
+        "has this web ACL, which decides which requests get through",
+    ),
+    ("`in_network`", "is in this VPC or subnet"),
+    (
+        "`runs_on`, `runs`",
+        "the cluster that it runs on, and the task definition, template or image that it runs",
+    ),
+    ("`routes_to`", "sends traffic to this"),
+    (
+        "`invokes`",
         "calls this, such as a rule or an API and its function",
     ),
-    ("uses_certificate", "shows this certificate to visitors"),
-    ("logs_to", "writes its logs to this"),
+    ("`uses_certificate`", "shows this certificate to visitors"),
+    ("`logs_to`", "writes its logs to this"),
     (
-        "contains",
+        "`contains`",
         "made or holds this, such as a stack or an Auto Scaling group",
     ),
-    ("reads_from", "reads messages or events from this"),
     (
-        "sends_failures_to",
+        "`reads_from`, `sends_to`",
+        "reads messages or data from this, or sends them there",
+    ),
+    (
+        "`sends_failures_to`",
         "sends failed messages or events to this",
     ),
     (
-        "attached_to",
+        "`mounts`",
+        "uses the files of this file system or access point",
+    ),
+    (
+        "`attached_to`",
         "is attached to this, such as a disk to a server",
     ),
-    ("has_policy", "has this IAM policy"),
-    ("member_of", "belongs to this, such as a user to a group"),
     (
-        "grants_access_to",
-        "has a policy that allows access to this, or to the part after `only on`",
+        "`scales`, `watches`",
+        "changes the size of this, or is an alarm about it. Neither is a use of it",
+    ),
+    ("`has_policy`", "has this IAM policy"),
+    ("`member_of`", "belongs to this, such as a user to a group"),
+    (
+        "`grants_access_to`, `grants_access_to_all_except`",
+        "has a policy that allows access to this, or to the part after `only on`, or to everything but this",
     ),
     (
-        "grants_access_to_all_except",
-        "has a policy that allows access to everything but this",
+        "`denies_access_to`, `denies_access_to_all_except`",
+        "has a policy that forbids the same",
     ),
+    ("`used_by`", "is used by this, which is not in this copy"),
     (
-        "denies_access_to",
-        "has a policy that forbids access to this, or to the part after `only on`",
-    ),
-    (
-        "denies_access_to_all_except",
-        "has a policy that forbids access to everything but this",
-    ),
-    ("used_by", "is used by this, which is not in this copy"),
-    (
-        "mentions",
+        "`mentions`",
         "has this ARN or address somewhere in its settings. Weaker evidence than the others",
     ),
 ];
@@ -198,7 +210,7 @@ impl Missing {
         let doubts: Vec<&str> = [
             (BY_ADDRESS.contains(&kind.as_str()), MAY_KNOW),
             (kind == USER, MAY_LOG_IN),
-            (is_rule_on(&kind, resource.config()), STARTS),
+            (is_self_started(&kind, resource.config()), STARTS),
             (!self.is_complete, "this copy is incomplete"),
             (!self.left_out.is_empty(), "some services were not read"),
             (is_unseen, "not all use of this type is read"),
@@ -523,12 +535,12 @@ fn agents(
          look at its trust policy and `RoleLastUsed` before you call it unused. `unused` also \
          lists what only a stack contains, or only its own parts, such as a load balancer with nothing but a listener. Its `maybe_used_by` names who may use it by a policy \
          with a wildcard or an exception, or by its own policy, grants or access list, but not who may do everything. For what has an address, such as a database or an API, it says that \
-         programs may know it, for users that someone may log in, and for a rule that is on that events or its schedule start it. With `(not in this copy)`, it names what the resource is \
+         programs may know it, for users that someone may log in, and for a rule or a schedule that is on that events or its schedule start it. With `(not in this copy)`, it names what the resource is \
          attached to or used by. AWS may have deleted that, or cloudlore did not collect it. With a text in `not_read`, \
          something that cloudlore does not read can use it, so do not call it unused.\n\n",
     );
     for (kind, meaning) in KINDS {
-        let _ = writeln!(text, "- `{kind}`: {meaning}");
+        let _ = writeln!(text, "- {kind}: {meaning}");
     }
     text.push_str(
         "\n`access` follows the role, groups and task definition of a resource to all their \

@@ -62,10 +62,13 @@ pub fn planned_calls(
     Ok(calls)
 }
 
-/// The services that are asked only once, however many regions are read.
+/// The services that are asked only once, however many regions are read. Not those where only a part
+/// is asked once, such as the rules of WAF for CloudFront.
 pub fn asked_once(plans: &[Plan]) -> Vec<&str> {
-    let once = plans.iter().filter(|plan| !is_regional(plan));
-    once.map(|plan| plan.service.name.as_str()).collect()
+    let name = |plan: &'_ Plan| plan.service.name.clone();
+    let regional: BTreeSet<String> = plans.iter().filter(|p| is_regional(p)).map(name).collect();
+    let once = plans.iter().map(|plan| plan.service.name.as_str());
+    once.filter(|name| !regional.contains(*name)).collect()
 }
 
 /// The services whose tags `tag:GetResources` reads, as it calls them. Without repeats, because

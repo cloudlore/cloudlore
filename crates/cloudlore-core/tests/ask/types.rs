@@ -11,7 +11,7 @@ use crate::helpers::{open, show, used_by};
 fn not_read(test: &str, meta: &[(&str, &str)]) -> Copy {
     let all = vec![
         resource("sqs", "queue", "endpoint-jobs"),
-        resource("iot", "alarm", "door"),
+        resource("quicksight", "dashboard", "door"),
         resource("ec2", "vpc", "main"),
     ];
     Copy::write_with(test, all, Status::Ok, meta)
@@ -19,7 +19,7 @@ fn not_read(test: &str, meta: &[(&str, &str)]) -> Copy {
 
 #[test]
 fn what_cloudlore_does_not_read_is_named() {
-    let types = r#"{"ec2/vpc-endpoint": 1, "cloudwatch/alarm": 3, "x\n# y/z": 2, "a/b": 0}"#;
+    let types = r#"{"ec2/vpc-endpoint": 1, "cloudwatch/dashboard": 3, "x\n# y/z": 2, "a/b": 0}"#;
     let gone = r#"["arn:aws:sqs:us-east-1:1:gone"]"#;
     let copy = not_read("ask-not-read", &[("not_read", types), ("not_found", gone)]);
     let find = |text| open(&copy).find(Some(text)).unwrap();
@@ -37,20 +37,26 @@ fn what_cloudlore_does_not_read_is_named() {
             assert!(text.starts_with(endpoint), "{name}: {text}");
         }
     }
-    let alarms = "This account has 3 of cloudwatch/alarm, but";
-    for name in ["alarm", "Alarms", "cloudwatch", "cloudwatch/alarms"] {
-        assert!(find(name).starts_with(alarms), "{}", find(name));
+    let dashboards = "This account has 3 of cloudwatch/dashboard, but";
+    for name in [
+        "dashboard",
+        "Dashboards",
+        "cloudwatch",
+        "cloudwatch/dashboards",
+    ] {
+        assert!(find(name).starts_with(dashboards), "{}", find(name));
     }
     // What is there is still shown.
     assert!(find("endpoint").contains("sqs/queue/endpoint-jobs"));
-    assert!(find("alarm").contains("## iot/alarm (1)\ndoor\n"));
+    assert!(find("dashboard").contains("## quicksight/dashboard (1)\ndoor\n"));
     for name in ["vpc", "queue", "point", "end", "b", "nowhere", "/", "s"] {
         assert!(!find(name).contains("This account has"), "{}", find(name));
     }
     let text = show(&copy, "sqs:us-east-1:1:gone");
     let listed = "AWS lists arn:aws:sqs:us-east-1:1:gone, but it is not in this copy.";
     assert!(text.contains(listed), "{text}");
-    let last = "Also there, but not read: cloudwatch/alarm 3, ec2/vpc-endpoint 1, `x # y/z` 2\n";
+    let last =
+        "Also there, but not read: cloudwatch/dashboard 3, ec2/vpc-endpoint 1, `x # y/z` 2\n";
     assert!(text.ends_with(last), "{text}");
 
     let many: Vec<_> = (10..25).map(|n| format!("\"s/t{n}\": 1")).collect();
@@ -76,14 +82,17 @@ fn what_cloudlore_does_not_read_is_named() {
 fn a_type_that_is_not_read_is_recognized_by_its_arn() {
     let copy = Copy::write("ask-arns", vec![resource("sqs", "queue", "q")], Status::Ok);
     let types = r#"INSERT INTO meta VALUES
-        ('not_read', '{"elbv2/classic-load-balancer": 1, "wafv2/webacl": 2}')"#;
+        ('not_read', '{"elbv2/classic-load-balancer": 1, "wafv2/managed-rule-set": 2}')"#;
     copy.db().execute(types, []).unwrap();
     for (arn, answer) in [
         (
             "arn:aws:elasticloadbalancing:r:1:loadbalancer/old",
             "1 of elbv2/",
         ),
-        ("arn:aws:wafv2:r:1:regional/webacl/w/1", "2 of wafv2/webacl"),
+        (
+            "arn:aws:wafv2:r:1:regional/managedruleset/w/1",
+            "2 of wafv2/managed-rule-set",
+        ),
     ] {
         let text = open(&copy).show(&[arn.to_owned()]).unwrap();
         assert!(text.contains(answer), "{text}");
@@ -92,9 +101,9 @@ fn a_type_that_is_not_read_is_recognized_by_its_arn() {
         .show(&["arn:aws:sqs:r:1:old".to_owned()])
         .unwrap();
     assert!(!text.contains("This account has"), "{text}");
-    let text = open(&copy).unused(Some("webacl")).unwrap();
+    let text = open(&copy).unused(Some("managed rule set")).unwrap();
     assert!(
-        text.contains("This account has 2 of wafv2/webacl"),
+        text.contains("This account has 2 of wafv2/managed-rule-set"),
         "{text}"
     );
 }

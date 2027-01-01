@@ -26,18 +26,25 @@ pub(crate) const ALLOWLISTS: &[&str] = &[
     include_str!("../../../rules/allowlist/acm.toml"),
     include_str!("../../../rules/allowlist/apigateway.toml"),
     include_str!("../../../rules/allowlist/apigatewayv2.toml"),
+    include_str!("../../../rules/allowlist/application-autoscaling.toml"),
     include_str!("../../../rules/allowlist/autoscaling.toml"),
     include_str!("../../../rules/allowlist/cloudformation.toml"),
     include_str!("../../../rules/allowlist/cloudfront.toml"),
+    include_str!("../../../rules/allowlist/cloudwatch.toml"),
+    include_str!("../../../rules/allowlist/cognito-identity.toml"),
+    include_str!("../../../rules/allowlist/cognito-idp.toml"),
     include_str!("../../../rules/allowlist/dynamodb.toml"),
     include_str!("../../../rules/allowlist/ec2.toml"),
     include_str!("../../../rules/allowlist/ecr.toml"),
     include_str!("../../../rules/allowlist/ecs.toml"),
+    include_str!("../../../rules/allowlist/efs.toml"),
     include_str!("../../../rules/allowlist/eks.toml"),
     include_str!("../../../rules/allowlist/elasticache.toml"),
     include_str!("../../../rules/allowlist/elbv2.toml"),
     include_str!("../../../rules/allowlist/events.toml"),
+    include_str!("../../../rules/allowlist/firehose.toml"),
     include_str!("../../../rules/allowlist/iam.toml"),
+    include_str!("../../../rules/allowlist/kinesis.toml"),
     include_str!("../../../rules/allowlist/kms.toml"),
     include_str!("../../../rules/allowlist/lambda.toml"),
     include_str!("../../../rules/allowlist/logs.toml"),
@@ -45,11 +52,13 @@ pub(crate) const ALLOWLISTS: &[&str] = &[
     include_str!("../../../rules/allowlist/route53.toml"),
     include_str!("../../../rules/allowlist/s3.toml"),
     include_str!("../../../rules/allowlist/s3control.toml"),
+    include_str!("../../../rules/allowlist/scheduler.toml"),
     include_str!("../../../rules/allowlist/secretsmanager.toml"),
     include_str!("../../../rules/allowlist/sfn.toml"),
     include_str!("../../../rules/allowlist/sns.toml"),
     include_str!("../../../rules/allowlist/sqs.toml"),
     include_str!("../../../rules/allowlist/ssm.toml"),
+    include_str!("../../../rules/allowlist/wafv2.toml"),
 ];
 /// The policy that strict mode gives to IAM. Its deny list also applies inside the code.
 /// Two files, because AWS limits how long one policy can be. A role needs both.
@@ -82,18 +91,25 @@ const SERVICES: &[Files] = &[
     files!("acm"),
     files!("apigateway"),
     files!("apigatewayv2"),
+    files!("application-autoscaling"),
     files!("autoscaling"),
     files!("cloudformation"),
     files!("cloudfront"),
+    files!("cloudwatch"),
+    files!("cognito-identity"),
+    files!("cognito-idp"),
     files!("dynamodb"),
     files!("ec2"),
     files!("ecr"),
     files!("ecs"),
+    files!("efs"),
     files!("eks"),
     files!("elasticache"),
     files!("elbv2"),
     files!("events"),
+    files!("firehose"),
     files!("iam"),
+    files!("kinesis"),
     files!("kms"),
     files!("lambda"),
     files!("logs"),
@@ -101,11 +117,19 @@ const SERVICES: &[Files] = &[
     files!("route53"),
     files!("s3"),
     files!("s3control"),
+    files!("scheduler"),
     files!("secretsmanager"),
     files!("sfn"),
     files!("sns"),
     files!("sqs"),
     files!("ssm"),
+    files!("wafv2"),
+    // What WAF keeps for CloudFront, which it only returns in us-east-1. These are the same types, so the
+    // other rules are about both.
+    Files {
+        plan: include_str!("../../../rules/plan/wafv2-cloudfront.toml"),
+        ..files!("wafv2")
+    },
 ];
 
 /// Plans that are part of a service for the user, but have an address of their own.
@@ -136,11 +160,13 @@ pub fn read_only_policies() -> [&'static str; 2] {
 
 /// The services that a user can name, in the order of the alphabet.
 pub fn available_services() -> Vec<&'static str> {
-    SERVICES
-        .iter()
-        .map(|files| files.service)
+    let names = SERVICES.iter().map(|files| files.service);
+    let mut names: Vec<&str> = names
         .filter(|name| !PARTS.iter().any(|(_, part)| part == name))
-        .collect()
+        .collect();
+    // A service can have two plans, next to each other.
+    names.dedup();
+    names
 }
 
 /// What to collect from one service.
@@ -345,7 +371,10 @@ impl Plan {
             (&join.call, how)
         });
         let each = self.detail.iter().map(|detail| {
-            let how = format!("for each {}{}", detail.kind, pages(&detail.call));
+            let only = detail.after.as_ref();
+            let only =
+                only.map_or_else(String::new, |first| format!(" that has one, says {first}"));
+            let how = format!("for each {}{only}{}", detail.kind, pages(&detail.call));
             (&detail.call, how)
         });
         lists.chain(joins).chain(each).collect()

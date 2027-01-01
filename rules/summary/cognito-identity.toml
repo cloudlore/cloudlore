@@ -1,0 +1,8 @@
+[[summary]]
+type = "identity-pool"
+fields = [
+    "DescribeIdentityPool.IdentityPoolId",
+    "DescribeIdentityPool.AllowUnauthenticatedIdentities",
+    "DescribeIdentityPool.AllowClassicFlow",
+    "DescribeIdentityPool.CognitoIdentityProviders.ProviderName",
+]

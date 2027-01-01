@@ -9,8 +9,10 @@ import json
 import pathlib
 import subprocess
 
-SERVICES = """acm apigateway autoscaling cloudformation cloudfront dynamodb ec2 ecr ecs eks elasticache
-elasticloadbalancing events iam kms lambda logs rds route53 s3 secretsmanager states sns sqs ssm""".split()
+SERVICES = """acm apigateway application-autoscaling autoscaling cloudformation cloudfront cloudwatch
+cognito-identity cognito-idp dynamodb ec2 ecr ecs eks elasticache elasticfilesystem
+elasticloadbalancing events firehose iam kinesis kms lambda logs rds route53 s3 scheduler
+secretsmanager sns sqs ssm states wafv2""".split()
 
 found = {}
 for service in SERVICES:

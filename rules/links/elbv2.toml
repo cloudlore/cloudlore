@@ -61,3 +61,28 @@ kind = "routes_to"
 type = "listener"
 field = "DescribeListeners.Certificates.CertificateArn"
 kind = "uses_certificate"
+
+# People sign in at a user pool before they get through.
+[[link]]
+type = "listener"
+field = "DescribeListeners.DefaultActions.AuthenticateCognitoConfig.UserPoolArn"
+kind = "invokes"
+note = "to sign people in"
+
+[[link]]
+type = "listener"
+field = "DescribeListeners.DefaultActions.AuthenticateCognitoConfig.UserPoolClientId"
+kind = "invokes"
+note = "to sign people in"
+
+[[link]]
+type = "listener-rule"
+field = "DescribeRules.Actions.AuthenticateCognitoConfig.UserPoolArn"
+kind = "invokes"
+note = "to sign people in"
+
+[[link]]
+type = "listener-rule"
+field = "DescribeRules.Actions.AuthenticateCognitoConfig.UserPoolClientId"
+kind = "invokes"
+note = "to sign people in"

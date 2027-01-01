@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use super::network::Network;
 use super::text::Groups;
 use super::{AskError, Copy, MAX_DETAIL, POLICY_KINDS, Resource};
-use crate::database::{BY_ADDRESS, MAY_KNOW, MAY_LOG_IN, STARTS, USER, is_own_part};
+use crate::database::{BY_ADDRESS, FROM_USED, MAY_KNOW, MAY_LOG_IN, STARTS, USER, is_own_part};
 use crate::markdown::{cut, value};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -28,7 +28,7 @@ impl Copy {
             doubts.push(MAY_KNOW);
         } else if kind == USER {
             doubts.push(MAY_LOG_IN);
-        } else if self.is_rule_on(resource)? {
+        } else if self.is_self_started(resource)? {
             doubts.push(STARTS);
         }
         if self.is_incomplete()? {
@@ -56,13 +56,13 @@ impl Copy {
             Direction::Uses => ("from_id", "to_id"),
             Direction::UsedBy => ("to_id", "from_id"),
         };
-        // These two start at what is used. A disk is attached to a server, which needs it.
+        // These start at what is used. A disk is attached to a server, which needs it.
         let own_use = match direction {
-            Direction::Uses => "",
-            Direction::UsedBy => {
+            Direction::Uses => String::new(),
+            Direction::UsedBy => format!(
                 "UNION SELECT kind, detail, to_id, to_ref, source_field, 1 FROM links
-                 WHERE from_id = ?1 AND kind IN ('attached_to', 'used_by')"
-            }
+                 WHERE from_id = ?1 AND kind IN {FROM_USED}"
+            ),
         };
         let mut query = self.db.prepare(&format!(
             "SELECT DISTINCT kind, detail, {other}, to_ref, source_field, 0 FROM links

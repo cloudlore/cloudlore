@@ -1,0 +1,26 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-29.
+
+[[call]]
+name = "scheduler:GetSchedule"
+http = "GET /schedules/{Name}"
+approved = true
+returns = "RISKIEST CALL. When a schedule runs, what it starts and with which role, and the text that it sends there. That text can be anything and can hold secrets. cloudlore reads it in memory to find links, then hides it before saving."
+
+[[call]]
+name = "scheduler:ListSchedules"
+http = "GET /schedules"
+approved = true
+returns = "The names of all schedules, and what each one starts."
+
+[[call]]
+name = "scheduler:ListScheduleGroups"
+http = "GET /schedule-groups"
+approved = true
+returns = "The names of all groups of schedules."
+
+[[call]]
+name = "scheduler:ListTagsForResource"
+http = "GET /tags/{ResourceArn}"
+approved = true
+returns = "The tags of a group of schedules. Free text, scanned before saving."

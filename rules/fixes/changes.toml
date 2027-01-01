@@ -17,11 +17,19 @@ only_in_use = ["arn:aws:iam::aws:policy/"]
 # These change without anybody changing a setting. `cloudlore diff` counts them and names the fields,
 # but does not show the values.
 [live]
+# It comes from the forecast.
+application-autoscaling = ["PredictedCapacity"]
 # PredictedCapacity comes from the forecast, WarmPoolSize counts the instances that wait, and
 # HealthStatus is what the last health check of an instance found.
 autoscaling = ["LastLaunchTime", "PredictedCapacity", "WarmPoolSize", "HealthStatus"]
 cloudformation = ["LastCheckTimestamp"]
 cloudfront = ["InProgressInvalidationBatches"]
+# Whether an alarm is going off, since when and why.
+cloudwatch = [
+    "StateValue", "StateReason", "StateReasonData", "StateUpdatedTimestamp",
+    "StateTransitionedTimestamp", "EvaluationState", "ActionsSuppressedBy", "ActionsSuppressedReason",
+]
+cognito-idp = ["EstimatedNumberOfUsers"]
 # AWS raises WarmThroughput by itself as a table is used more. Someone can also raise it by hand,
 # and `diff` cannot tell which. With provisioned capacity, auto scaling moves the three about
 # increases and decreases, and the number starts at zero every day.
@@ -38,6 +46,7 @@ ecs = [
     "activeServicesCount", "registeredContainerInstancesCount", "statistics", "failedTasks",
     "stabilityStatus", "stabilityStatusAt",
 ]
+efs = ["SizeInBytes", "LastReplicatedTimestamp"]
 # What AWS found in its last check of a cluster, a node group or an add-on.
 eks = ["health"]
 # ProgressPercentage is how far a move of data between shards is.
@@ -45,6 +54,9 @@ elasticache = ["BytesUsedForCache", "ProgressPercentage"]
 elbv2 = ["TargetHealth"]
 events = ["LastAuthorizedTime"]
 iam = ["RoleLastUsed", "PasswordLastUsed"]
+# AWS splits the shards of a stream by itself if it is on demand. With shards of its own, someone did,
+# and `diff` cannot tell which.
+kinesis = ["OpenShardCount", "WarmThroughput"]
 # It moves on after every rotation.
 kms = ["NextRotationDate"]
 lambda = ["LastProcessingResult"]

@@ -41,6 +41,8 @@ input = { IncludeManagedResources = true, MaxRecords = 100 }
 paging = { input = "NextToken", output = "NextToken" }
 items = "ScalingPolicies"
 key = "AutoScalingGroupName"
+# An alarm starts a policy by its ARN.
+refs = ["PolicyARN"]
 
 [[join]]
 call = "DescribeScheduledActions"

@@ -120,7 +120,10 @@ pub fn is_token(name: &str) -> bool {
     if lower.starts_with("exclusivestart") || lower.starts_with("lastevaluated") {
         return true;
     }
-    lower.ends_with("token") || lower.ends_with("marker") || lower.ends_with("markertype")
+    // WAF wants this one back before it changes something, and not to go on.
+    lower != "locktoken" && lower.ends_with("token")
+        || lower.ends_with("marker")
+        || lower.ends_with("markertype")
 }
 
 /// The thing a read call is about, and whether its name is a plural.
@@ -169,6 +172,10 @@ mod tests {
             "Status",
         ] {
             assert!(is_generic(name), "{name}");
+        }
+        // A list goes on with the first two. WAF wants the last one back before a change.
+        for (name, is_page) in [("NextToken", true), ("Marker", true), ("LockToken", false)] {
+            assert_eq!(is_token(name), is_page, "{name}");
         }
         for name in ["VpcId", "KeyId", "cluster", "RoleName"] {
             assert!(!is_generic(name), "{name}");

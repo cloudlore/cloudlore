@@ -30,3 +30,8 @@ returns = "Whether a table deletes old items, and which field it looks at. No it
 name = "dynamodb:ListTables"
 approved = true
 returns = "The names of all tables."
+
+[[call]]
+name = "dynamodb:DescribeKinesisStreamingDestination"
+approved = false
+returns = "The ARN of the Kinesis stream that gets every change of a table, and whether that is switched on. No items."

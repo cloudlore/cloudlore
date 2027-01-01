@@ -1,7 +1,7 @@
 # Test data
 
 - `answers.toml`: what `scripts/seed.sh` creates, and the correct answers. Written by hand.
-- `answers/a.toml` and `answers/b.toml`: the same for `scripts/seed/a.sh` and `scripts/seed/b.sh`.
+- `answers/a.toml`, `answers/b.toml` and `answers/c.toml`: the same for the files with these names in `scripts/seed/`.
 - `answers/aws.toml`: what AWS makes by itself next to that. The emulator test fails on any resource or link that none of these files has.
 - `links.toml`: for every link rule, a value in that field and the link it must give. Written by hand. A rule without an entry fails the test.
 - `plan-mistakes.toml`: mistakes in the plans that `scripts/check-plan.sh` must refuse. `scripts/check-plan-mistakes.py` makes each one in a copy.

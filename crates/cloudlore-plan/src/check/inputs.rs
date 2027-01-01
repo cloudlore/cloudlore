@@ -18,6 +18,7 @@ pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
         inputs(call, entry, &mut texts);
         not_set(call, entry, &mut texts);
         texts.extend(paging(model, &rules.plan, call, entry));
+        texts.extend(more(model, &rules.plan, call, entry));
         // Wrong paging would show up here again.
         if texts.is_empty() {
             texts.extend(lists(model, &rules.plan, call, entry));
@@ -95,7 +96,7 @@ pub fn codes(service: &str, plan: &Plan, fixes: &Fixes) -> Vec<String> {
             let own = (call.clone(), entry.save_as.as_ref(), code);
             let mut fixes = fixes.not_set.iter();
             if !fixes.any(|fix| (fix.call.clone(), fix.save_as.as_ref(), &fix.code) == own) {
-                let name = entry.save_as.as_ref().unwrap_or(&entry.call);
+                let name = entry.stored_as();
                 found.push(format!(
                     "{name}: not_set: {code} is not explained in rules/fixes/inputs.toml"
                 ));
@@ -124,7 +125,7 @@ pub fn overwritten(plan: &Plan) -> Vec<String> {
     let mut seen = BTreeSet::new();
     let entries = plan.join.iter().chain(&plan.detail);
     let twice = entries.filter(|entry| {
-        let name = entry.save_as.as_ref().unwrap_or(&entry.call);
+        let name = entry.stored_as();
         let mut kinds = entry.finds().iter().map(|find| (name, &find.kind));
         !kinds.all(|one| seen.insert(one))
     });
@@ -233,6 +234,8 @@ fn paging(model: &Model, plan: &Plan, call: &Call, entry: &Entry) -> Option<Stri
                 own.input, own.output
             ))
         }
+        // There is no token to go on with, and the plan notices if it would need one.
+        (Paging::Unmarked(_), None) if entry.has_more.is_some() => None,
         // The model has the fields of paging, but does not mark them.
         (Paging::Unmarked(fields), None) => Some(format!(
             "it has {}, but the plan has no `paging`",
@@ -241,6 +244,33 @@ fn paging(model: &Model, plan: &Plan, call: &Call, entry: &Entry) -> Option<Stri
         (_, Some(own)) => missing_field(&answer, own).or_else(|| ignored_next(&answer, own)),
         (_, None) => None,
     }
+}
+
+/// A field that says that the answer is not everything has to be read, or a gap stays silent.
+fn more(model: &Model, plan: &Plan, call: &Call, entry: &Entry) -> Option<String> {
+    let answer =
+        Answer::new(model, call, [], None, &plan.protocol.lists).with_maps(&plan.protocol.maps);
+    if let Some(path) = &entry.has_more
+        && let Err(why) = answer.find(path)
+    {
+        return Some(format!("has_more: {why}"));
+    }
+    let paged = entry.paging.iter().flat_map(|paging| &paging.more);
+    let used: Vec<&String> = paged.chain(&entry.has_more).collect();
+    let mut left = None;
+    answer.walk(&mut |parent, child| {
+        let path = [parent, std::slice::from_ref(&child.name)]
+            .concat()
+            .join(".");
+        let says_so = ["HasMore", "IsTruncated"]
+            .iter()
+            .any(|start| child.name.starts_with(start));
+        if says_so && !used.contains(&&path) {
+            left.get_or_insert(path);
+        }
+        parent.is_empty()
+    });
+    left.map(|path| format!("nothing reads {path}, which says that there is more"))
 }
 
 /// Without its list, an answer with a field that the plan does not know counts as one we cannot read.
@@ -284,6 +314,7 @@ fn lists(model: &Model, plan: &Plan, call: &Call, entry: &Entry) -> Vec<String> 
             .chain(&paging.more)
             .chain(paging.also.values())
     });
+    let paging = paging.chain(&entry.has_more);
     let mut known: BTreeSet<&str> = paging.map(String::as_str).chain(lists).collect();
     for other in &entry.other_fields {
         if !fields.contains(other) || !known.insert(other) {

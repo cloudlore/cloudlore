@@ -50,6 +50,15 @@ fn run_with(name: &str, file: &str, from: &str, to: &str) -> Vec<String> {
             "[[list]]\ncall = 'GetCallerIdentity'\n".to_string(),
         ),
     ];
+    let mut files = files.to_vec();
+    if name.starts_with("part") {
+        let part = "name = 'ecs'\nsigning_name = 'ecs'\nhost = 'ecs.us-east-1.amazonaws.com'\n\
+            global = true\n[protocol]\nformat = 'aws_json'\nversion = '1.1'\ntarget = 'Things'\n\
+            [[list]]\ncall = 'ListClusters'\ninput = { includeOld = true }\n\
+            [[list.find]]\ntype = 'cluster'\nitems = 'clusters'\nname = 'name'\ntags = 'tags'\n\
+            arn = 'arn:aws:ecs:us-east-1:{account}:cluster/{name}'\n";
+        files.push(("rules/plan/ecs-global.toml", part.to_string()));
+    }
     let folder = std::env::temp_dir().join(format!("cloudlore-plan-{}-{name}", std::process::id()));
     for (path, text) in files {
         let text = if path == file {
@@ -347,6 +356,65 @@ fn checks_of_what_is_off_and_of_versions_are_part_of_the_run() {
             "[[skip]]",
             &version.replace("ecs/cluster", "eks/cluster"),
             "ecs: [[version]]: there is no model or plan for eks",
+        ),
+    ]);
+}
+
+#[test]
+fn a_second_plan_of_a_service_is_checked_like_the_first() {
+    let part = "rules/plan/ecs-global.toml";
+    let nothing: [&str; 0] = [];
+    assert_eq!(run_with("part", part, "", ""), nothing);
+    each_is_found(&[
+        (
+            "part-host",
+            part,
+            "host = 'ecs.us-east-1",
+            "host = 'ecs.us-west-2",
+            "ecs-global: host does not fit",
+        ),
+        (
+            "part-region",
+            part,
+            "global = true",
+            "global = false",
+            "ecs-global: global does not fit",
+        ),
+        (
+            "part-signing",
+            part,
+            "signing_name = 'ecs'",
+            "signing_name = 'sqs'",
+            "ecs-global: signing_name does not fit",
+        ),
+        (
+            "part-target",
+            part,
+            "target = 'Things'",
+            "target = 'Other'",
+            "ecs-global: protocol does not fit",
+        ),
+        (
+            "part-path",
+            part,
+            "items = 'clusters'",
+            "items = 'cluster'",
+            "has no `cluster`",
+        ),
+        (
+            "part-tags",
+            part,
+            "tags = 'tags'\n",
+            "",
+            "ecs-global: ListClusters for `cluster` is not the same",
+        ),
+        // With another name, it is a service of its own.
+        (
+            "part-name",
+            part,
+            "name = 'ecs'",
+            "name = 'sqs'",
+            "ecs-global",
         ),
     ]);
 }

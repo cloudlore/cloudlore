@@ -1,6 +1,6 @@
 //! Asks for the details of each resource.
 
-use cloudlore_core::{BULK_TAGS, Reach, Status};
+use cloudlore_core::{BULK_TAGS, RawResource, Reach, Status};
 use serde_json::json;
 
 use super::answer::{Answer, GONE};
@@ -8,6 +8,16 @@ use super::paths::{text_at, title};
 use super::run::{Ask, Entry, Run};
 use super::{CollectError, TAG_CALL};
 use crate::rules::{DetailCall, Plan, Service};
+
+/// An earlier answer says that the resource has no such thing, such as a user pool without a domain.
+fn has_nothing_to_ask(detail: &DetailCall, resource: &RawResource) -> bool {
+    let first = detail.after.as_ref();
+    let answer = first.and_then(|first| resource.config.get(first));
+    answer.is_some_and(|answer| {
+        let mut paths = detail.bind.values();
+        paths.any(|path| text_at(answer, path).is_none())
+    })
+}
 
 impl Run<'_> {
     /// Makes a call for each resource of a type. `list` is what happened to the call that found
@@ -28,6 +38,9 @@ impl Run<'_> {
         for (position, entry) in entries.iter_mut().enumerate() {
             let resource = &mut entry.found.resource;
             if resource.kind != detail.kind {
+                continue;
+            }
+            if has_nothing_to_ask(detail, resource) {
                 continue;
             }
             any = true;
@@ -58,7 +71,19 @@ impl Run<'_> {
                 from_bulk += 1;
                 continue;
             }
-            let Some(bound) = self.bound(service, call, &detail.bind, entry) else {
+            let first = detail.after.as_ref();
+            let answer = first.map_or(Some(&entry.item), |first| {
+                entry.found.resource.config.get(first)
+            });
+            let Some(answer) = answer else {
+                let id = entry.found.resource.id();
+                let first = first.map_or("", String::as_str);
+                let reason = format!("not sent, because {first} did not work");
+                let (one, status) = (Reach::One, Status::Failed);
+                self.row(service, stored_as, one, Some(&id), status, &reason, 0);
+                continue;
+            };
+            let Some(bound) = self.bound(service, call, &detail.bind, entry, answer) else {
                 continue;
             };
             let mut input = call.input.clone();

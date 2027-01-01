@@ -1,0 +1,66 @@
+# Each kind of destination has its own settings, mostly with the same names. So `**` finds them in all.
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.RoleARN"
+kind = "assumes_role"
+
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.Parameters[ParameterName=RoleArn].ParameterValue"
+kind = "assumes_role"
+
+# Where the data come from.
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.Source.KinesisStreamSourceDescription.KinesisStreamARN"
+kind = "reads_from"
+
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.Source.MSKSourceDescription.MSKClusterARN"
+kind = "reads_from"
+
+# Where they go, also those that could not be delivered.
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.BucketARN"
+kind = "sends_to"
+
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.DomainARN"
+kind = "sends_to"
+
+# The function that changes them on the way.
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.Parameters[ParameterName=LambdaArn].ParameterValue"
+kind = "invokes"
+
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.DeliveryStreamEncryptionConfiguration.KeyARN"
+kind = "encrypted_by"
+
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.AWSKMSKeyARN"
+kind = "encrypted_by"
+note = "what it writes to the bucket"
+
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.CloudWatchLoggingOptions.LogGroupName"
+kind = "logs_to"
+names = "logs/log-group"
+if_found = true
+
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.SubnetIds"
+kind = "in_network"
+
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.SecurityGroupIds"
+kind = "protected_by"

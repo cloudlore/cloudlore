@@ -932,10 +932,9 @@ call = "DescribeTimeToLive"
 type = "table"
 bind = { TableName = "." }
 
-# The next two refuse a plain table name, and ListTables returns nothing else.
 [[detail]]
-call = "GetResourcePolicy"'''
-new = "call = \"GetResourcePolicy\""
+call = "DescribeKinesisStreamingDestination"'''
+new = "call = \"DescribeKinesisStreamingDestination\""
 expected = "DescribeTimeToLive is in the model, but not in the plan"
 
 [[mistake]]
@@ -1051,3 +1050,73 @@ file = "plan/route53.toml"
 old = "other_fields = [\"Marker\", \"MaxItems\"]"
 new = "other_fields = [\"Marker\"]"
 expected = "ListHostedZones: MaxItems is missing in `other_fields`"
+
+[[mistake]]
+name = "firehose more destinations ignored"
+file = "plan/firehose.toml"
+old = "has_more = \"DeliveryStreamDescription.HasMoreDestinations\"\n"
+new = ""
+expected = "which says that there is more"
+
+[[mistake]]
+name = "firehose has_more typo"
+file = "plan/firehose.toml"
+old = "has_more = \"HasMoreTags\""
+new = "has_more = \"HasMoreTag\""
+expected = "has_more: "
+
+[[mistake]]
+name = "cognito domain without the answer before it"
+file = "plan/cognito-idp.toml"
+old = "after = \"DescribeUserPool\"\n"
+new = ""
+expected = "input Domain, from type `user-pool`: `UserPools` has no `UserPool`"
+
+[[mistake]]
+name = "cognito domain after a call that the plan does not make"
+file = "plan/cognito-idp.toml"
+old = "after = \"DescribeUserPool\"\n"
+new = "after = \"DescribeUserPools\"\n"
+expected = "DescribeUserPools"
+
+[[mistake]]
+name = "waf scope dropped"
+file = "plan/wafv2.toml"
+old = "input = { Scope = \"REGIONAL\", Limit = 100 }"
+new = "input = { Limit = 100 }"
+expected = "Scope"
+
+[[mistake]]
+name = "waf for CloudFront collects less"
+file = "plan/wafv2-cloudfront.toml"
+old = "call = \"GetRegexPatternSet\"\ntype = \"regex-pattern-set\""
+new = "call = \"GetRegexPatternSet\"\ntype = \"ip-set\""
+expected = "first plan of this service"
+
+[[mistake]]
+name = "waf hides nothing at any depth"
+file = "sensitive/wafv2.toml"
+old = "field = \"GetWebACL.WebACL.**.SearchString\""
+new = "field = \"GetWebACL.WebACL.**.SearchStrings\""
+expected = "SearchStrings"
+
+[[mistake]]
+name = "cognito app secret not hidden"
+file = "sensitive/cognito-idp.toml"
+old = "field = \"DescribeUserPoolClient.UserPoolClient.ClientSecret\""
+new = "field = \"DescribeUserPoolClient.UserPoolClient.ClientName\""
+expected = "ClientSecret"
+
+[[mistake]]
+name = "firehose Redshift user not hidden"
+file = "sensitive/firehose.toml"
+old = "field = \"DescribeDeliveryStream.DeliveryStreamDescription.**.Username\""
+new = "field = \"DescribeDeliveryStream.DeliveryStreamDescription.**.S3Prefix\""
+expected = "Username"
+
+[[mistake]]
+name = "waf link to a field that is not there"
+file = "links/wafv2.toml"
+old = "**.IPSetReferenceStatement.ARN"
+new = "**.IPSetReferenceStatement.Arns"
+expected = "Arns"

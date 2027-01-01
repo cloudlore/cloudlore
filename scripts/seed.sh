@@ -143,5 +143,23 @@ run ecs create-service --cluster main --service-name web --task-definition web -
 run ecs create-service --cluster default --service-name cron --task-definition cron --desired-count 0 --launch-type FARGATE \
   --network-configuration "$NET"
 
-# --- The services added after the first 10. Each file has its own answers in testdata/answers/.
-for more in "$ROOT"/scripts/seed/*.sh; do . "$more"; done
+# None of these parts needs another one, so they run at the same time. An error in any of them counts.
+seed_all() {
+  local part seeding=()
+  # A part can have parts of its own.
+  trap 'kill "${seeding[@]}" 2>/dev/null; exit 1' TERM
+  for part in "$@"; do
+    "seed_$part" & seeding+=($!)
+  done
+  for part in "${seeding[@]}"; do
+    # Without this, the others would go on after an error, maybe in the next emulator.
+    wait "$part" || { kill "${seeding[@]}" 2>/dev/null; exit 1; }
+  done
+}
+
+# --- The services added after the first 10. Each file has its own answers in testdata/answers/. The last two
+# do not need each other.
+. "$ROOT/scripts/seed/a.sh"
+seed_b() { . "$ROOT/scripts/seed/b.sh"; }
+seed_c() { . "$ROOT/scripts/seed/c.sh"; }
+seed_all b c

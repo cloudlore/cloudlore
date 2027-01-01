@@ -268,7 +268,7 @@ lines = [
 ]
 
 # Nothing in the seed scripts gives these to anything else. Some run by themselves. Both networks have
-# a default group. The two interfaces are those of the databases, and AWS does not say so in a field.
+# a default group. The table and the service of scripts/seed/c.sh are only watched and scaled.
 # What a stack made, such as /tools/stack, is not used by the stack. Nothing is in the network that
 # every account starts with. Its route table, gateway and lists are its own parts, and no use.
 [[command]]
@@ -276,15 +276,15 @@ run = ["unused"]
 under = "Nothing in this copy uses these:"
 lines = [
   "- apigatewayv2/vpc-link: inside",
+  "- dynamodb/table: visits",
   "- ec2/address: unused-ip",
   "- ec2/launch-template: web-template",
-  "- ec2/network-interface: eni-*, eni-*",
   "- ec2/security-group: default (sg-*), default (sg-*), old-sg, unused-sg",
   "- ec2/subnet: subnet-*, subnet-*, subnet-*, subnet-*, subnet-*, subnet-*",
   "- ec2/volume: unused-disk",
   "- ec2/vpc: vpc-*",
   "- ecr/pull-through-cache-rule: hub",
-  "- ecs/service: cron",
+  "- ecs/service: cron, uploads",
   "- eks/addon: coredns",
   "- eks/fargate-profile: jobs",
   "- eks/node-group: workers",
@@ -300,6 +300,13 @@ lines = [
   "- ssm/parameter: /tools/mode, /tools/password",
 ]
 
+# The two interfaces are those of the databases, and AWS does not say so in a field. The role clicks-role
+# may change any interface.
+[[command]]
+run = ["unused"]
+under = "Only policies with a wildcard or an exception cover these, so they may be in use. `cloudlore used-by NAME` shows the policies:"
+lines = ["- ec2/network-interface: eni-*, eni-*"]
+
 # The seed scripts let account 111122223333 take on the role and read the bucket, and tools-role read
 # the secret. Their own policies say so.
 [[command]]
@@ -312,11 +319,16 @@ lines = [
   "- secretsmanager/secret: tools/login",
 ]
 
-# scripts/seed/a.sh makes both. One has a schedule, the other an event pattern, and both are on.
+# scripts/seed/a.sh makes both rules. One has a schedule, the other an event pattern, and both are on. The
+# other two are from scripts/seed/c.sh. The Firehose stream reads from a Kinesis stream by itself.
 [[command]]
 run = ["unused"]
 under = "Events or a schedule start these, so do not call them unused:"
-lines = ["- events/rule: nightly, order-created"]
+lines = [
+  "- events/rule: nightly, order-created",
+  "- firehose/delivery-stream: clicks-archive",
+  "- scheduler/schedule: nightly-report",
+]
 
 [[command]]
 run = ["unused"]
@@ -325,9 +337,11 @@ lines = [
   "- apigateway/rest-api: shop",
   "- apigateway/stage: prod",
   "- apigatewayv2/stage: prod",
+  "- cognito-identity/identity-pool: visitors",
   "- eks/cluster: tools",
   "- elasticache/replication-group: tools",
   "- elasticache/serverless-cache: tools-small",
+  "- kinesis/consumer: fast-reader",
   "- rds/db-instance: reports-db",
   "- route53/hosted-zone: example.com.",
 ]

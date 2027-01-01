@@ -647,3 +647,115 @@ fn rules_that_are_on_are_not_called_unused() {
         "\nnightly | `events or its schedule`\noff | null\npaid | `events or its schedule`\n";
     assert!(view.contains(rows), "{view}");
 }
+
+fn with_config(mut resource: RawResource, config: &serde_json::Value) -> RawResource {
+    resource.config = config.as_object().unwrap().clone();
+    resource
+}
+
+/// A schedule that is on starts by itself, and so does a Firehose stream that fetches its data.
+#[test]
+fn what_starts_by_itself_is_not_called_unused() {
+    let schedule = |name: &str, state: &str| {
+        let answer = json!({"ListSchedules": {"State": state}});
+        with_config(resource("scheduler", "schedule", name), &answer)
+    };
+    let stream = |name: &str, from: &str| {
+        let answer = json!({"DeliveryStreamDescription": {"DeliveryStreamType": from}});
+        let stream = resource("firehose", "delivery-stream", name);
+        with_config(stream, &json!({"DescribeDeliveryStream": answer}))
+    };
+    let all = vec![
+        schedule("nightly", "ENABLED"),
+        schedule("paused", "DISABLED"),
+        stream("from-kinesis", "KinesisStreamAsSource"),
+        stream("from-programs", "DirectPut"),
+        // The call that says it did not work.
+        resource("firehose", "delivery-stream", "unknown"),
+        resource("scheduler", "schedule-group", "default"),
+        resource("scheduler", "schedule-group", "empty"),
+    ];
+    let copy = Copy::write("ask-self-started", all, Status::Ok);
+    let text = open(&copy).unused(None).unwrap();
+    let title = "Events or a schedule start these, so do not call them unused:";
+    assert_eq!(
+        section(&text, title),
+        [
+            "- firehose/delivery-stream: from-kinesis",
+            "- scheduler/schedule: nightly"
+        ]
+    );
+    assert_eq!(
+        section(&text, "Nothing in this copy uses these:"),
+        [
+            "- firehose/delivery-stream: from-programs, unknown",
+            "- scheduler/schedule: paused",
+            "- scheduler/schedule-group: empty"
+        ]
+    );
+    for (name, is_on) in [("nightly", true), ("paused", false), ("from-kinesis", true)] {
+        let doubt = ", but events or its schedule start it";
+        assert_eq!(used_by(&copy, name).contains(doubt), is_on, "{name}");
+    }
+}
+
+/// An alarm about a queue says nothing about whether anybody uses the queue. The same is true for what
+/// scales a table.
+#[test]
+fn alarms_and_scaling_are_no_use() {
+    let about = |mut from: RawResource, kind: &str, to: &str| {
+        link(&mut from, kind, to);
+        from
+    };
+    let alarm = |name: &str| resource("cloudwatch", "alarm", name);
+    let scaling = |kind: &str, name: &str| resource("application-autoscaling", kind, name);
+    let table = "arn:aws:dynamodb:::table/orders";
+    let mut slow = about(alarm("slow"), "watches", "arn:aws:sqs:::queue/jobs");
+    link(&mut slow, "invokes", "arn:aws:sns:::topic/on-call");
+    let all = vec![
+        slow,
+        about(alarm("old"), "watches", "gone-queue"),
+        // It watches something that cloudlore has no rule for.
+        alarm("own-metric"),
+        about(
+            resource("cloudwatch", "composite-alarm", "all"),
+            "watches",
+            "arn:aws:cloudwatch:::alarm/slow",
+        ),
+        resource("cloudwatch", "metric-stream", "metrics"),
+        about(scaling("scalable-target", "table/orders"), "scales", table),
+        about(scaling("scalable-target", "table/gone"), "scales", "gone"),
+        about(scaling("scaling-policy", "busy"), "scales", table),
+        scaling("scaling-policy", "of-something-else"),
+        scaling("scheduled-action", "at-night"),
+        resource("sqs", "queue", "jobs"),
+        resource("sns", "topic", "on-call"),
+        resource("dynamodb", "table", "orders"),
+    ];
+    let copy = Copy::write("ask-alarms", all, Status::Ok);
+    let text = open(&copy).unused(None).unwrap();
+    assert_eq!(
+        section(&text, "Nothing in this copy uses these:"),
+        ["- dynamodb/table: orders", "- sqs/queue: jobs"]
+    );
+    assert_eq!(
+        section(&text, GONE),
+        [
+            "- application-autoscaling/scalable-target/table/gone: gone",
+            "- cloudwatch/alarm/old: gone-queue"
+        ]
+    );
+    assert!(!text.contains("own-metric"), "{text}");
+    // They are still shown, because they make no sense without it.
+    let text = used_by(&copy, "dynamodb/table/orders");
+    assert_eq!(
+        section(&text, "Used by:"),
+        [
+            "- scales: application-autoscaling/scalable-target/table/orders, \
+          application-autoscaling/scaling-policy/busy"
+        ]
+    );
+    let text = used_by(&copy, "alarm/slow");
+    let all = "- watches: cloudwatch/composite-alarm/all, sqs/queue/jobs";
+    assert_eq!(section(&text, "Used by:"), [all]);
+}

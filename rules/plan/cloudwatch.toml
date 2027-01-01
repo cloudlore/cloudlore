@@ -1,0 +1,200 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "cloudwatch"
+signing_name = "monitoring"
+host = "monitoring.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_query"
+version = "2010-08-01"
+
+# From "CloudWatch endpoints and quotas" in the documentation of AWS.
+[[rate]]
+calls = ["DescribeAlarms"]
+per_second = 9
+
+[[rate]]
+calls = ["ListMetricStreams"]
+per_second = 10
+
+[[rate]]
+calls = ["GetMetricStream"]
+per_second = 10
+
+[[rate]]
+calls = ["ListTagsForResource"]
+per_second = 10
+
+# Without the types, this only returns the alarms that watch a metric.
+[[list]]
+call = "DescribeAlarms"
+input = { AlarmTypes = ["MetricAlarm", "CompositeAlarm", "LogAlarm"], MaxRecords = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "alarm"
+items = "MetricAlarms"
+name = "AlarmName"
+arn = "AlarmArn"
+arn_like = "arn:aws:cloudwatch:{region}:{account}:alarm:{path}"
+
+[[list.find]]
+type = "log-alarm"
+items = "LogAlarms"
+name = "AlarmName"
+arn = "AlarmArn"
+arn_like = "arn:aws:cloudwatch:{region}:{account}:alarm:{path}"
+
+[[list.find]]
+type = "composite-alarm"
+items = "CompositeAlarms"
+name = "AlarmName"
+arn = "AlarmArn"
+arn_like = "arn:aws:cloudwatch:{region}:{account}:alarm:{path}"
+
+[[list]]
+call = "ListMetricStreams"
+input = { MaxResults = 500 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "metric-stream"
+items = "Entries"
+name = "Name"
+arn = "Arn"
+arn_like = "arn:aws:cloudwatch:{region}:{account}:metric-stream/{name}"
+
+# The alarms that a composite one is made of. Its own rule names them inside a text.
+[[detail]]
+call = "DescribeAlarms"
+save_as = "ChildAlarms"
+list = "MetricAlarms"
+other_fields = ["CompositeAlarms", "LogAlarms"]
+type = "composite-alarm"
+bind = { ChildrenOfAlarmName = "AlarmName" }
+input = { MaxRecords = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[detail]]
+call = "GetMetricStream"
+type = "metric-stream"
+bind = { Name = "Name" }
+
+[[detail]]
+call = "ListTagsForResource"
+type = "alarm"
+bind = { ResourceARN = "AlarmArn" }
+tags = "Tags"
+bulk_tags = "cloudwatch"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "log-alarm"
+bind = { ResourceARN = "AlarmArn" }
+tags = "Tags"
+bulk_tags = "cloudwatch"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "composite-alarm"
+bind = { ResourceARN = "AlarmArn" }
+tags = "Tags"
+bulk_tags = "cloudwatch"
+
+[[detail]]
+call = "ListTagsForResource"
+type = "metric-stream"
+bind = { ResourceARN = "Arn" }
+tags = "Tags"
+bulk_tags = "cloudwatch"
+
+[[skip]]
+call = "DescribeAlarmContributors"
+reason = "Blocked. Returns the last results of the query behind an alarm, which are data and not configuration."
+
+[[skip]]
+call = "DescribeAlarmHistory"
+reason = "Blocked. Shows past events with the values of metrics, not configuration."
+
+[[skip]]
+call = "DescribeAlarmsForMetric"
+reason = "Adds nothing. DescribeAlarms already returns it."
+
+[[skip]]
+call = "DescribeAnomalyDetectors"
+reason = "Not collected yet. What CloudWatch learns about the normal values of a metric is not shown. An alarm that uses it is."
+
+[[skip]]
+call = "DescribeInsightRules"
+reason = "Not collected yet. Rules that find the top contributors in log groups are not shown."
+hides_use = ["logs/log-group"]
+about = ["cloudwatch/insight-rule"]
+
+[[skip]]
+call = "GetAlarmMuteRule"
+reason = "Not collected yet. Rules that keep alarms silent at some times are not shown."
+
+[[skip]]
+call = "GetDashboard"
+reason = "Not collected yet. Dashboards are not shown. A widget can name a function that draws it."
+hides_use = ["lambda/function"]
+about = ["cloudwatch/dashboard"]
+often = true
+
+[[skip]]
+call = "GetDataset"
+reason = "Not collected yet. The key that encrypts the metrics of the account is not shown."
+hides_use = ["kms/key"]
+about = ["cloudwatch/dataset"]
+
+[[skip]]
+call = "GetInsightRuleReport"
+reason = "Blocked. Returns values from log lines, which are data and not configuration."
+
+[[skip]]
+call = "GetMetricData"
+reason = "Blocked. Returns the values of metrics, which are data and not configuration."
+
+[[skip]]
+call = "GetMetricDataQueryDefinition"
+reason = "Blocked. Returns the text of a saved query, which AWS marks as sensitive."
+
+[[skip]]
+call = "GetMetricStatistics"
+reason = "Blocked. Returns the values of metrics, which are data and not configuration."
+
+[[skip]]
+call = "GetMetricWidgetImage"
+reason = "Blocked. Returns an image of the values of metrics, which are data and not configuration."
+
+[[skip]]
+call = "GetOTelEnrichment"
+reason = "Not collected yet. Whether CloudWatch adds tags of resources to metrics is not shown."
+
+[[skip]]
+call = "GetResourceMetricsConfiguration"
+reason = "Not collected yet. Which extra metrics a resource sends is not shown."
+
+[[skip]]
+call = "ListAlarmMuteRules"
+reason = "Not collected yet. Rules that keep alarms silent at some times are not shown."
+
+[[skip]]
+call = "ListDashboards"
+reason = "Not collected yet. Dashboards are not shown. A widget can name a function that draws it."
+hides_use = ["lambda/function"]
+about = ["cloudwatch/dashboard"]
+often = true
+
+[[skip]]
+call = "ListManagedInsightRules"
+reason = "Not collected yet. Rules that find the top contributors in log groups are not shown."
+hides_use = ["logs/log-group"]
+about = ["cloudwatch/insight-rule"]
+
+[[skip]]
+call = "ListMetricDataQueryDefinitions"
+reason = "Not collected yet. Saved queries for metrics are not shown."
+
+[[skip]]
+call = "ListMetrics"
+reason = "Returns the names of all metrics, which services and programs send by themselves. They are not configuration."

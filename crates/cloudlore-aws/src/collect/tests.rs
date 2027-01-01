@@ -17,6 +17,7 @@ fn a_change_in_the_answer_of_any_call_shows() {
     }
     let resources = |setting: &str| {
         let mut all = Vec::new();
+        let mut known = HashSet::new();
         for plan in &plans {
             let service = &plan.service.name;
             let details = plan
@@ -36,6 +37,10 @@ fn a_change_in_the_answer_of_any_call_shows() {
                 let kind = kind.split('/').next_back().unwrap();
                 for call in calls {
                     if only_tags.contains(&(kind, call)) {
+                        continue;
+                    }
+                    // WAF has two plans with the same types.
+                    if !known.insert((service, kind.to_owned(), call)) {
                         continue;
                     }
                     let answer = json!({ "Setting": setting });

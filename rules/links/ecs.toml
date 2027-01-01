@@ -150,3 +150,14 @@ field = "DescribeTaskDefinition.taskDefinition.containerDefinitions.secrets.valu
 kind = "mentions"
 names = "ssm/parameter"
 if_found = true
+
+# File systems that the containers read and write.
+[[link]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.volumes.efsVolumeConfiguration.fileSystemId"
+kind = "mounts"
+
+[[link]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.volumes.efsVolumeConfiguration.authorizationConfig.accessPointId"
+kind = "mounts"

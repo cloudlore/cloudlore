@@ -57,3 +57,9 @@ type = "function"
 field = "ListEventSourceMappings.SourceAccessConfigurations[Type=VPC_SECURITY_GROUP].URI"
 kind = "protected_by"
 strip = "security_group:"
+
+# An access point of EFS.
+[[link]]
+type = "function"
+field = "ListFunctions.FileSystemConfigs.Arn"
+kind = "mounts"

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use cloudlore_core::{Status, change_at};
+use cloudlore_core::{Status, change_at, values_at};
 use serde_json::{Map, Value};
 
 use super::paths::items;
@@ -94,11 +94,17 @@ pub(crate) fn next_page(
     call: &Call,
     answer: &mut Value,
 ) -> Result<Option<Map<String, Value>>, &'static str> {
+    let is_true = |value: &Value| *value == true || *value == "true";
+    if let Some(path) = &call.has_more
+        && values_at(answer, path).into_iter().any(is_true)
+    {
+        return Err("there is more, and AWS gives no way to ask for it");
+    }
     let Some(paging) = &call.paging else {
         return Ok(None);
     };
     let more = paging.more.as_ref().and_then(|more| answer.get(more));
-    let more = more.is_some_and(|more| *more == true || *more == "true");
+    let more = more.is_some_and(is_true);
     let mut take = |name: &String| answer.as_object_mut().and_then(|all| all.remove(name));
     match take(&paging.output) {
         Some(Value::String(token)) if !token.is_empty() => {
@@ -141,6 +147,7 @@ pub(crate) fn no_list(call: &Call, answer: &Value) -> Option<String> {
     let known = |name: &str| {
         has(name)
             || call.other_fields.iter().any(|other| other == name)
+            || call.has_more.as_deref() == Some(name)
             || paging.clone().any(|paging| {
                 paging.output == name
                     || paging.more.as_deref() == Some(name)
@@ -163,8 +170,8 @@ pub(crate) fn no_list(call: &Call, answer: &Value) -> Option<String> {
     is_odd.then(|| format!("the answer has no {}", call.lists.join(" or ")))
 }
 
-/// Adds the lists of a later page to those of the pages before it. Returns false if the page is
-/// not one.
+/// Adds the lists of a later page to those of the pages before it, also those inside an object, such
+/// as the tags that WAF returns. Returns false if the page is not one.
 pub(super) fn merge(all: &mut Value, page: Value) -> bool {
     // XML writes a page without anything in it as an empty text.
     if is_blank(all) {
@@ -180,7 +187,10 @@ pub(super) fn merge(all: &mut Value, page: Value) -> bool {
     for (name, value) in page {
         match (all.get_mut(&name), value) {
             (Some(Value::Array(list)), Value::Array(more)) => list.extend(more),
-            (Some(Value::Array(_)), value) if is_blank(&value) => {}
+            (Some(Value::Array(_) | Value::Object(_)), value) if is_blank(&value) => {}
+            (Some(inside @ Value::Object(_)), value @ Value::Object(_)) => {
+                merge(inside, value);
+            }
             (_, value) => {
                 all.insert(name, value);
             }
@@ -262,6 +272,31 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_that_leaves_something_out_is_cut_short() {
+        let call = |path: &str| Call {
+            has_more: Some(path.to_owned()),
+            lists: vec!["Names".to_owned()],
+            ..Call::default()
+        };
+        let more = call("HasMore");
+        for (value, works) in [
+            (json!(true), false),
+            (json!("true"), false),
+            (json!(false), true),
+            (Value::Null, true),
+        ] {
+            let mut answer = json!({"Names": [], "HasMore": value});
+            assert_eq!(next_page(&more, &mut answer).is_ok(), works, "{answer}");
+        }
+        let mut answer = json!({"Stream": {"HasMore": true}});
+        assert!(next_page(&call("Stream.HasMore"), &mut answer).is_err());
+        assert!(next_page(&more, &mut answer).is_ok());
+        // An empty list can be left out, and this field alone is not strange.
+        assert_eq!(no_list(&more, &json!({"HasMore": false})), None);
+        assert!(no_list(&more, &json!({"Other": false})).is_some());
+    }
+
+    #[test]
     fn merges_pages() {
         let mut all = Value::Null;
         for page in [
@@ -274,5 +309,10 @@ mod tests {
         assert!(merge(&mut all, json!("\n")));
         assert!(!merge(&mut all, json!("x")));
         assert_eq!(all, json!({"A": [1, 3], "B": [2, 4], "C": "y"}));
+        let mut all = json!({"Info": {"Arn": "x", "Tags": [1]}});
+        assert!(merge(&mut all, json!({"Info": {"Arn": "x", "Tags": []}})));
+        assert!(merge(&mut all, json!({"Info": {"Arn": "x", "Tags": [2]}})));
+        assert!(merge(&mut all, json!({"Info": null})));
+        assert_eq!(all, json!({"Info": {"Arn": "x", "Tags": [1, 2]}}));
     }
 }

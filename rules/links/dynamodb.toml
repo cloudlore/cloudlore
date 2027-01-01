@@ -8,3 +8,16 @@ kind = "encrypted_by"
 type = "table"
 field = "DescribeTable.Table.Replicas.KMSMasterKeyId"
 kind = "encrypted_by"
+
+# The stream that gets every change of the table. AWS keeps one that was switched off for a while.
+[[link]]
+type = "table"
+field = "DescribeKinesisStreamingDestination.KinesisDataStreamDestinations[DestinationStatus=ACTIVE].StreamArn"
+kind = "sends_to"
+note = "every change"
+
+[[link]]
+type = "table"
+field = "DescribeKinesisStreamingDestination.KinesisDataStreamDestinations[DestinationStatus=UPDATING].StreamArn"
+kind = "sends_to"
+note = "every change"

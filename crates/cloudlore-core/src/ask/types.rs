@@ -22,6 +22,10 @@ fn as_type(text: &str) -> String {
             "elasticloadbalancingv2" => "elbv2",
             "stepfunctions" => "sfn",
             "certificatemanager" => "acm",
+            "applicationautoscaling" => "application-autoscaling",
+            "cognito" if kind.starts_with("identitypool") => "cognito-identity",
+            "cognito" => "cognito-idp",
+            "kinesisfirehose" => "firehose",
             other => other,
         };
         return format!("{service}/{kind}");
@@ -47,6 +51,7 @@ pub(super) fn is_type(wanted: &str, kind: &str, is_loose: bool) -> bool {
     let wanted = as_type(wanted);
     if let ["arn", _, service, _, account, rest] = wanted.splitn(6, ':').collect::<Vec<_>>()[..] {
         let service = match service {
+            "elasticfilesystem" => "efs",
             "elasticloadbalancing" => "elbv2",
             "states" => "sfn",
             other => other,

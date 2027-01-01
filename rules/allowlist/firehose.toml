@@ -1,0 +1,17 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-29, without those that have `approved = false`.
+
+[[call]]
+name = "firehose:DescribeDeliveryStream"
+approved = false
+returns = "RISKIEST CALL. Where a stream gets its data and where it sends them: roles, keys, buckets, domains and web addresses. It can hold the token of a Splunk server, keys in an address or a header, and the user name for a database. cloudlore hides these before saving. AWS never returns the password or the access key of a destination. No data of the stream."
+
+[[call]]
+name = "firehose:ListDeliveryStreams"
+approved = true
+returns = "The names of all Firehose streams."
+
+[[call]]
+name = "firehose:ListTagsForDeliveryStream"
+approved = true
+returns = "The tags of a Firehose stream. Free text, scanned before saving."

@@ -10,6 +10,7 @@ fn nested(path: &str, value: Value) -> Value {
     path.rsplit('.')
         .fold(value, |inner, step| match step.split_once('[') {
             None if step == "*" => json!({ "ANY": inner }),
+            None if step == "**" => json!({ "ANY": { "DEEPER": inner } }),
             None => json!({ step: inner }),
             Some((name, filter)) => {
                 let (key, wanted) = filter.trim_end_matches(']').split_once('=').unwrap();
