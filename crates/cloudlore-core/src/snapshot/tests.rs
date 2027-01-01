@@ -54,8 +54,12 @@ pub(super) fn names(folder: &Path) -> Vec<OsString> {
 }
 
 /// Queues that each have a link to another one.
-fn linked(queues: &[(&str, &str)]) -> Snapshot {
-    let raw = queues.iter().map(|(name, to)| RawResource {
+fn linked(pairs: &[(&str, &str)]) -> Snapshot {
+    snapshot_of(queues(pairs))
+}
+
+fn queues(pairs: &[(&str, &str)]) -> Vec<RawResource> {
+    let queue = |(name, to): &(&str, &str)| RawResource {
         account: "0".into(),
         region: "r".into(),
         service: "sqs".into(),
@@ -73,9 +77,13 @@ fn linked(queues: &[(&str, &str)]) -> Snapshot {
             by_wildcard: false,
         }],
         summary: Vec::new(),
-    });
+    };
+    pairs.iter().map(queue).collect()
+}
+
+fn snapshot_of(resources: Vec<RawResource>) -> Snapshot {
     let mut all = snapshot(1);
-    all.resources = Hider::new(Vec::new()).unwrap().resources(raw.collect());
+    all.resources = Hider::new(Vec::new()).unwrap().resources(resources);
     all
 }
 
@@ -111,5 +119,19 @@ fn a_large_copy_is_checked_quickly() {
     let start = std::time::Instant::now();
     contents.delete().unwrap();
     println!("the same deleted: {:?}", start.elapsed());
+
+    // The servers of one group can all have its name, and one security group. Each gets a number.
+    let pairs: Vec<(&str, &str)> = all.iter().map(|name| (&**name, "sg")).collect();
+    let mut raw = queues(&pairs);
+    for one in &mut raw {
+        one.name = "web".into();
+    }
+    raw.extend(queues(&[("sg", "queue-0")]));
+    let start = std::time::Instant::now();
+    let output = Output::open(&home.join("same")).unwrap();
+    snapshot_of(raw).write(&output).unwrap();
+    let written = start.elapsed();
+    println!("20,000 resources with the same name and one shared link written: {written:?}");
+    assert!(written.as_secs() < 60);
     fs::remove_dir_all(&home).unwrap();
 }
