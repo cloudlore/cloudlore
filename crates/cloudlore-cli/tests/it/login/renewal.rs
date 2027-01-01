@@ -57,7 +57,7 @@ fn queues(call: &str, input: &Value) -> Option<Answer> {
 }
 
 /// The time in so many seconds, such as `2027-01-01T00:00:00Z`.
-fn time_in(seconds: u64) -> String {
+pub(super) fn time_in(seconds: u64) -> String {
     let now = SystemTime::now() + Duration::from_secs(seconds);
     let mut left = now.duration_since(UNIX_EPOCH).unwrap().as_secs();
     let is_leap =

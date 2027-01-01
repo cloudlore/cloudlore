@@ -123,8 +123,17 @@ pub enum CollectError {
 
 /// For the first call. Later, the network and the region did work.
 fn where_to_look(error: &CallError, region: &str) -> String {
-    if !matches!(error, CallError::Network(_)) {
-        return String::new();
+    // Every account has the first region. AWS knows no login in one that is switched off.
+    let is_unknown = ["InvalidClientTokenId", "UnrecognizedClientException"];
+    match error {
+        CallError::Aws { code, .. }
+            if is_unknown.contains(&&**code) && region != START_REGION
+                || code == "RegionDisabledException" =>
+        {
+            return format!(". Check whether the region {region:?} is switched on for the account");
+        }
+        CallError::Network(_) => {}
+        _ => return String::new(),
     }
     format!(
         ". Check the network, the proxy if you use one, and whether the region {region:?} exists. If your \

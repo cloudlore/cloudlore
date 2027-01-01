@@ -68,6 +68,11 @@ impl FakeAws {
         })
     }
 
+    /// Gives this answer to every request, also to those that nobody signed.
+    pub fn start_with_one_answer(status: u16, body: &'static str) -> Self {
+        Self::serve_requests("111122223333", move |_| Some((status, body.to_owned())))
+    }
+
     fn serve(
         account: &'static str,
         answer: impl Fn(&str, &str, &Value) -> Option<(u16, String)> + Send + Sync + 'static,
