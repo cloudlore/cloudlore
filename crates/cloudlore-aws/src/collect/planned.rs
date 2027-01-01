@@ -26,8 +26,8 @@ pub fn planned_calls(
         "sts",
         "GetCallerIdentity",
         None,
-        "once, and again when a call gets no answer or a service refuses the login. Not again for \
-         each of many refused calls",
+        "once, and again when the login gets new keys, a call gets no answer or a service refuses \
+         the login. Not again for each of many refused calls",
     )];
     if strict == Strict::Yes {
         let how = "once, all pages, to check the login";

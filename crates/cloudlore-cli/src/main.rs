@@ -501,15 +501,9 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
             .map(String::as_str),
         _ => None,
     };
-    let note =
-        "Still waiting for the AWS login. If it comes from a program, that may be waiting for you.";
-    let login = progress::with_note(note, Login::start(profile, first)).await?;
-    let mut client = Client::new(
-        work.allowlist,
-        login.endpoint,
-        login.credentials,
-        &login.region,
-    )?;
+    let login =
+        progress::with_note(progress::LOGIN_NOTE, Box::pin(Login::start(profile, first))).await?;
+    let mut client = Client::new(work.allowlist, login.endpoint, login.keys, &login.region)?;
     if work.is_verbose {
         let start = Instant::now();
         client = client.watched(move |sent| progress::show_request(sent, start.elapsed()));
@@ -551,7 +545,10 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
     println!("Reading {} ...", names.join(", "));
     let bar = progress::Bar::new(!work.is_verbose);
     let show = |progress: Progress<'_>| bar.set(progress);
-    let mut snapshot = bar.during(account.collect(&regions, &show)).await?;
+    let is_asking = || client.is_waiting_for_keys();
+    let mut snapshot = bar
+        .during(is_asking, account.collect(&regions, &show))
+        .await?;
     if is_known {
         let known = (REGIONS_KNOWN.to_owned(), "true".to_owned());
         snapshot.meta.extend([known]);

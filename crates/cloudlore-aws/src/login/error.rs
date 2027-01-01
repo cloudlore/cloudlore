@@ -200,6 +200,28 @@ fn is_busy(code: &str) -> bool {
         .contains(&code)
 }
 
+/// Nothing says that the login itself is bad. It did not reach AWS, or AWS has a problem.
+pub(super) fn may_work_later(error: &CredentialsError) -> bool {
+    let text = format!("{error:?}");
+    let text = text.as_str();
+    is_unreachable(text) || is_broken(text) || code_in(text).is_some_and(is_busy)
+}
+
+fn is_unreachable(text: &str) -> bool {
+    text.contains("DispatchFailure") || text.contains("TimeoutError")
+}
+
+fn is_broken(text: &str) -> bool {
+    code_in(text).is_none() && text.contains("StatusCode(5")
+}
+
+/// The error code of AWS in the text of an error.
+fn code_in(text: &str) -> Option<&str> {
+    let code = text.split("code: Some(\"").nth(1)?.split('"').next()?;
+    let is_plain = code.bytes().all(|b| b.is_ascii_alphanumeric());
+    (is_plain && (1..=60).contains(&code.len())).then_some(code)
+}
+
 fn what_it_means(code: &str) -> &'static str {
     match code {
         "AccessDenied" | "ForbiddenException" => {
@@ -261,7 +283,7 @@ pub(super) fn why(
     if text.contains("InvalidCertificate(") {
         return LoginError::Untrusted;
     }
-    if text.contains("DispatchFailure") || text.contains("TimeoutError") {
+    if is_unreachable(&text) {
         let is_portal = first.is_some_and(|login| login.starts_with("sso_"));
         return LoginError::Network {
             name: wanted,
@@ -269,12 +291,7 @@ pub(super) fn why(
             proxy,
         };
     }
-    let code = text.split("code: Some(\"").nth(1);
-    let code = code.and_then(|rest| rest.split('"').next());
-    let is_plain = |code: &&str| {
-        (1..=60).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric())
-    };
-    let code = code.filter(is_plain);
+    let code = code_in(&text);
     // Only a role asks for a code, and then AWS says no without one.
     let asks = |profile: &&&Profile| profile.has_role && profile.needs_mfa;
     if code == Some("AccessDenied")
@@ -282,8 +299,7 @@ pub(super) fn why(
     {
         return LoginError::Mfa(profile.name.clone());
     }
-    let is_broken = code.is_none() && text.contains("StatusCode(5");
-    if is_broken || code.is_some_and(is_busy) {
+    if is_broken(&text) || code.is_some_and(is_busy) {
         return LoginError::Busy {
             name: wanted,
             code: code.map(str::to_owned),

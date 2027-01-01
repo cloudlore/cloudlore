@@ -28,7 +28,7 @@ use thiserror::Error;
 
 use crate::client::{CallError, Client};
 use crate::links::Finder;
-use crate::login::START_REGION;
+use crate::login::{Caller, START_REGION};
 use crate::regions::{self, LookError, Regions};
 use crate::rules::{ArnFix, Plan, RuleError, arn_fixes, field_rules};
 
@@ -40,7 +40,7 @@ pub use progress::Progress;
 
 use planned::is_regional;
 use progress::Steps;
-use reader::{Identity, Logins, Reader, identity};
+use reader::{Logins, Reader, identity};
 use run::Run;
 
 /// Has what belongs to no region, such as the certificates of CloudFront.
@@ -82,6 +82,12 @@ pub enum CollectError {
     /// AWS knew the login at the start and refuses it now.
     #[error("the AWS login stopped working during the sync. It may have expired.")]
     LoginEnded,
+    /// It got new keys, and they are not of the account and the role or user of the start.
+    #[error(
+        "the AWS login is now of another account, role or user than at the start of the sync, so \
+         cloudlore stopped"
+    )]
+    OtherLogin,
     /// The login may still work, but AWS gave no clear answer when asked about it.
     #[error(
         "a service refused the login, and cloudlore could not find out whether the login still \
@@ -168,7 +174,9 @@ impl<'a> Sync<'a> {
                 return Err(CollectError::NothingApproved(plan.service.name.clone()));
             }
         }
-        let Identity { account, arn } = identity(client).await?;
+        let caller = identity(client).await?;
+        client.belongs_to(&caller);
+        let Caller { account, arn, .. } = caller;
         let sync = Self {
             client,
             plans,

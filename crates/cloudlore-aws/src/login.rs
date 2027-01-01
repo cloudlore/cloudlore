@@ -1,6 +1,7 @@
 //! Finds AWS profiles and logs in with one, using the user's own AWS setup.
 
 mod error;
+mod keys;
 
 use std::env;
 use std::ffi::OsString;
@@ -15,8 +16,8 @@ use aws_config::timeout::TimeoutConfig;
 use aws_config::{BehaviorVersion, Region, SdkConfig};
 use aws_credential_types::Credentials;
 use aws_credential_types::credential_feature::AwsCredentialFeature;
-use aws_credential_types::provider::ProvideCredentials;
 use aws_credential_types::provider::error::CredentialsError;
+use aws_credential_types::provider::{ProvideCredentials, SharedCredentialsProvider};
 use aws_runtime::env_config::file::EnvConfigFiles;
 use aws_smithy_http_client::Connector;
 use aws_smithy_http_client::proxy::ProxyConfig;
@@ -31,6 +32,8 @@ use crate::client::{Certificates, Endpoint, EndpointError, check_region_name, pl
 use error::{UNUSUAL, is_usual, why};
 
 pub use error::LoginError;
+pub use keys::Keys;
+pub(crate) use keys::{Caller, Need, end_soon, have_ended};
 
 const METADATA_ENDPOINT: &str = "ec2_metadata_service_endpoint";
 /// Other addresses are refused, so a login that needs a proxy only works with one of these.
@@ -203,7 +206,7 @@ pub async fn profiles() -> Result<Vec<Profile>, LoginError> {
 /// A login, and where to send requests with it.
 pub struct Login {
     /// No call was made with them yet, so AWS may still refuse them.
-    pub credentials: Credentials,
+    pub keys: Keys,
     /// [`START_REGION`] if nothing says a region.
     pub region: String,
     /// Whether the user or their setup named it.
@@ -285,13 +288,19 @@ impl Login {
         let region = config.region().cloned();
         let region = region.unwrap_or_else(|| Region::from_static(START_REGION));
 
-        let credentials = credentials(profile, &region, http, &config)
-            .await
+        let start = match source_of_keys(profile, &region, http, &config) {
+            Some(source) => source
+                .provide_credentials()
+                .await
+                .map(|keys| (keys, source)),
+            None => Err(CredentialsError::not_loaded_no_source()),
+        };
+        let (keys, source) = start
             .map_err(|error| why(&error, &chain, &known, wanted, region.as_ref(), proxy_place))?;
 
         Ok(Self {
-            source: source(&credentials, &current),
-            credentials,
+            source: source_name(&keys, &current),
+            keys: Keys::new(keys, source),
             region: region.as_ref().to_owned(),
             has_region,
             endpoint,
@@ -329,41 +338,34 @@ fn chosen_region(
         .or_else(|| chain.iter().find_map(|profile| profile.region.clone()))
 }
 
-/// The login of the profile that the user picked, or else what the AWS library finds.
-async fn credentials(
+/// Gives the keys of the profile that the user picked, or else those that the AWS library finds.
+fn source_of_keys(
     profile: Option<&str>,
     region: &Region,
     http: SharedHttpClient,
     config: &SdkConfig,
-) -> Result<Credentials, CredentialsError> {
-    match profile {
-        // The user picked this profile, so using another account would be a nasty surprise.
-        Some(name) => {
-            let settings = ProviderConfig::without_region()
-                .with_region(Some(region.clone()))
-                .with_http_client(http)
-                .with_timeout_config(time_limits())
-                .with_retry_config(RetryConfig::standard());
-            ProfileFileCredentialsProvider::builder()
-                .configure(&settings)
-                .profile_name(name)
-                .build()
-                .provide_credentials()
-                .await
-        }
-        None => match config.credentials_provider() {
-            Some(provider) => provider.provide_credentials().await,
-            None => Err(CredentialsError::not_loaded_no_source()),
-        },
-    }
+) -> Option<SharedCredentialsProvider> {
+    let Some(name) = profile else {
+        return config.credentials_provider();
+    };
+    // The user picked this profile, so using another account would be a nasty surprise.
+    let settings = ProviderConfig::without_region()
+        .with_region(Some(region.clone()))
+        .with_http_client(http)
+        .with_timeout_config(time_limits())
+        .with_retry_config(RetryConfig::standard());
+    let source = ProfileFileCredentialsProvider::builder()
+        .configure(&settings)
+        .profile_name(name);
+    Some(SharedCredentialsProvider::new(source.build()))
 }
 
 /// Where a login comes from, as the user knows it.
-fn source(credentials: &Credentials, profile: &str) -> String {
+fn source_name(keys: &Credentials, profile: &str) -> String {
     use AwsCredentialFeature::{
         CredentialsEnvVars, CredentialsHttp, CredentialsImds, CredentialsProfile,
     };
-    let from = credentials.get_property::<Vec<AwsCredentialFeature>>();
+    let from = keys.get_property::<Vec<AwsCredentialFeature>>();
     let is = |one: &AwsCredentialFeature| from.is_some_and(|all| all.contains(one));
     // A profile can also use one of the others.
     if is(&CredentialsProfile) {

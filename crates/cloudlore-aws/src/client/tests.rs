@@ -227,18 +227,17 @@ fn errors_are_sorted_by_what_to_do_next() {
 /// S3 refuses requests without the hash of the body.
 #[test]
 fn only_s3_gets_the_hash_of_the_body() {
-    let local = local("http://127.0.0.1:1").unwrap();
-    let client = client(local, "us-east-1").unwrap();
     let place = Place {
         account: "",
         region: "us-east-1",
     };
     let url = Url::parse("https://x.amazonaws.com/").unwrap();
+    let keys = Credentials::new("test", "test", None, None, "test");
     for (name, wanted) in [("s3", true), ("route53", false), ("sqs", false)] {
         let service = &crate::Plan::load(name).unwrap()[0].service;
         let route = (name != "sqs").then_some("GET /");
         let request = format::request(&service.protocol, "List", route, &Map::new()).unwrap();
-        let headers = client.sign(service, place, &url, &request).unwrap();
+        let headers = Client::sign(&keys, service, place, &url, &request).unwrap();
         let hashed = headers
             .iter()
             .any(|(name, _)| name == "x-amz-content-sha256");
