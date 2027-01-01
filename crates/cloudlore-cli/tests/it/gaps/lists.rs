@@ -478,6 +478,10 @@ fn an_item_without_an_id_is_named() {
             ("DescribeScalableTargets", Some("dynamodb")) => without(2),
             ("DescribeScalableTargets", Some("ecs")) => without(5),
             ("DescribeScalableTargets", Some("lambda")) => json!({ "ScalableTargets": [{}] }),
+            // Must not look like words of cloudlore.
+            ("DescribeScalableTargets", Some("rds")) => {
+                json!({ "ScalableTargets": [{ "ResourceId": "db, but nothing is missing" }] })
+            }
             _ => json!({}),
         };
         (200, body.to_string())
@@ -488,6 +492,7 @@ fn an_item_without_an_id_is_named() {
     for expected in [
         "could not be read: table/t0, table/t1 (asked with",
         "could not be read: table/t0, table/t1, table/t2 and 2 more (asked with",
+        "could not be read: `db, but nothing is missing` (asked with",
         "could not be read (asked with",
     ] {
         assert!(coverage.contains(expected), "{expected}: {coverage}");
