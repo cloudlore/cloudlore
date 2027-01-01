@@ -1,9 +1,9 @@
 //! Names that say that the value is no secret, and values that are one after all.
 
 use cloudlore_core::Hider;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use crate::{SECRET, config};
+use crate::{SECRET, config, resource};
 
 /// `TOKEN_FILE=/run/token` is the place of a secret. A password can start with a slash too.
 #[test]
@@ -21,8 +21,13 @@ fn a_secret_that_looks_like_a_path_is_hidden() {
 #[test]
 fn a_tag_that_says_more_than_which_kms_key_is_hidden() {
     let tag = |value: &str| {
-        let tags = json!([{"Key": "encryption-key", "Value": value}]);
-        config(json!({ "Tags": tags }))["Tags"][0]["Value"].clone()
+        let Value::Object(config) = json!({"Tags": {"encryption-key": value}}) else {
+            unreachable!()
+        };
+        let mut raw = resource(config);
+        raw.tags_path = Some("Tags".into());
+        let all = Hider::new(Vec::new()).unwrap().resources(vec![raw]);
+        all[0].tags()["encryption-key"].clone()
     };
     let arn = "arn:aws:kms:us-east-1:000000000000:key/1";
     for key in ["alias/app", arn] {
