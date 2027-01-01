@@ -691,7 +691,7 @@ file = "plan/ecs.toml"
 old = '''
 [[limit]]
 call = "ListTaskDefinitionFamilies"
-reason = "Task definitions whose versions were all retired are only shown if a service or a rule still runs one. A state machine or a single task can still run one, with its own roles, images, log groups, secrets, parameters and buckets."
+reason = "Task definitions whose versions were all retired are only shown if a service, a rule or a schedule still runs one. A state machine or a single task can still run one, with its own roles, images, log groups, secrets, parameters and buckets."
 hides_use = ["iam/role", "ecr/repository", "logs/log-group", "secretsmanager/secret", "ssm/parameter", "s3/bucket"]
 
 [[skip]]'''
