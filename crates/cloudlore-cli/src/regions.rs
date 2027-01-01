@@ -10,6 +10,8 @@ use cloudlore_core::Copy;
 use dialoguer::MultiSelect;
 use dialoguer::console::Term;
 
+use crate::say::say;
+
 /// More than this are only counted.
 const MAX_NAMED: usize = 5;
 
@@ -62,14 +64,16 @@ pub async fn find(
     before: &BTreeSet<String>,
 ) -> Result<Found, Box<dyn Error>> {
     let setup = || Found::OnlySetup(own.unwrap_or(START_REGION).to_owned());
-    println!("Looking for the regions in use ...");
+    say("Looking for the regions in use ...");
     let found = match sync.look().await {
         Ok(Some(found)) => found,
         // Nothing that is asked for belongs to a region.
         Ok(None) if before.is_empty() => return Ok(setup()),
         Ok(None) => return Ok(Found::These(before.clone())),
         Err(error) if !before.is_empty() => {
-            println!("That did not work ({error}), so the regions are those of the last copy.");
+            say(format!(
+                "That did not work ({error}), so the regions are those of the last copy."
+            ));
             return Ok(Found::These(before.clone()));
         }
         Err(error) => {
@@ -80,9 +84,9 @@ pub async fn find(
                 )
                 .into());
             };
-            println!(
+            say(format!(
                 "That did not work ({error}), so only {own} is read. --region can name others."
-            );
+            ));
             return Ok(setup());
         }
     };
@@ -90,26 +94,26 @@ pub async fn find(
     let (before, off): (BTreeSet<String>, BTreeSet<String>) =
         before.iter().cloned().partition(|name| is_on(&found, name));
     if !off.is_empty() {
-        println!(
+        say(format!(
             "In the last copy, but switched off now, so left out: {}.",
             named(&off)
-        );
+        ));
     }
     let offers = offers(&found, &before);
     if let Some(note) = left_out(&found, &offers) {
-        println!("{note}");
+        say(note);
     }
     match &offers[..] {
         [] => {
             let setup = setup();
             if let Found::OnlySetup(region) = &setup {
-                println!("So only {region} is read.");
+                say(format!("So only {region} is read."));
             }
             Ok(setup)
         }
         [only] if !only.is_unclear => {
             if only.is_used {
-                println!("Found something only in {}.", only.name);
+                say(format!("Found something only in {}.", only.name));
             }
             Ok(Found::These(BTreeSet::from([only.name.clone()])))
         }
@@ -118,12 +122,12 @@ pub async fn find(
         _ => {
             let unclear = offers.iter().filter(|offer| offer.is_unclear);
             let unclear: BTreeSet<String> = unclear.map(|offer| offer.name.clone()).collect();
-            println!(
+            say(format!(
                 "{} regions are in use or may be. --region can name fewer.",
                 offers.len()
-            );
+            ));
             if !unclear.is_empty() {
-                println!("Not every call worked in {}.", named(&unclear));
+                say(format!("Not every call worked in {}.", named(&unclear)));
             }
             Ok(Found::These(offers.into_iter().map(|o| o.name).collect()))
         }
