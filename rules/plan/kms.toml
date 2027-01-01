@@ -11,7 +11,7 @@ target = "TrentService"
 [[list]]
 call = "ListKeys"
 # Without this, keys that other accounts share with this one are silently left out.
-input = { ResourceOwners = ["SELF", "OTHER_ACCOUNTS_VIA_RAM"] }
+input = { Limit = 1000, ResourceOwners = ["SELF", "OTHER_ACCOUNTS_VIA_RAM"] }
 paging = { input = "Marker", output = "NextMarker", more = "Truncated" }
 
 [[list.find]]
@@ -26,6 +26,7 @@ refs = ["KeyId"]
 # reserved but does not use yet have no TargetKeyId.
 [[join]]
 call = "ListAliases"
+input = { Limit = 100 }
 type = "key"
 items = "Aliases"
 key = "TargetKeyId"

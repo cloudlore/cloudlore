@@ -103,7 +103,7 @@ cloudlore costs nothing, but AWS bills some of the calls. KMS, S3, Secrets Manag
 
 ## Speed
 
-An account with a few hundred resources takes less than a minute. For Lambda, CloudWatch, CloudWatch Logs, SNS, Route 53, EventBridge Scheduler, Kinesis, Firehose, WAF and Cognito, cloudlore uses at most half of the request limits that AWS publishes, because your own systems share them. For the others it slows down as soon as AWS asks for it. The limit of Logs makes accounts with many log groups slow: AWS allows 5 questions a second about their subscriptions, so 700 log groups take about 5 minutes. WAF allows one question a second about what a web ACL protects, and there are eight kinds of things to ask about, so each web ACL of a region takes about 16 seconds.
+An account with a few hundred resources takes less than a minute. For Lambda, CloudWatch, CloudWatch Logs, SNS, Route 53, EventBridge Scheduler, Kinesis, Firehose, WAF, Cognito and API Gateway, cloudlore uses at most half of the request limits that AWS publishes, because your own systems share them. For the others it slows down as soon as AWS asks for it. The limit of Logs makes accounts with many log groups slow: AWS allows 5 questions a second about their subscriptions, so 700 log groups take about 5 minutes. WAF allows one question a second about what a web ACL protects, and there are eight kinds of things to ask about, so each web ACL of a region takes about 16 seconds.
 
 ## If something goes wrong
 

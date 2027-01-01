@@ -1,5 +1,7 @@
 //! Streams, alarms, schedules and what scales by itself.
 
+use std::sync::Mutex;
+
 use super::{gaps, nothing_leaks, query, xml};
 use crate::common::FakeAws;
 use serde_json::{Value, json};
@@ -299,4 +301,53 @@ fn a_file_system_without_a_policy_is_no_gap() {
             "mount-target protected_by sg-1",
         ]
     );
+}
+
+/// Streams `a` and `b`. `is_busy` says which request Kinesis refuses, by the name of the call and how
+/// often it came.
+fn kinesis(is_busy: impl Fn(&str, usize) -> bool + Send + Sync + 'static) -> FakeAws {
+    let seen = Mutex::new(Vec::new());
+    FakeAws::start(move |call, _| {
+        let count = {
+            let mut seen = seen.lock().unwrap();
+            seen.push(call.to_owned());
+            seen.iter().filter(|other| *other == call).count()
+        };
+        if is_busy(call, count) {
+            let body = json!({"__type": "LimitExceededException", "message": "Rate exceeded"});
+            return (400, body.to_string());
+        }
+        let body = match call {
+            "ListStreams" => {
+                let all = ["a", "b"].map(|name| {
+                    let arn = format!("arn:aws:kinesis:{HERE}:stream/{name}");
+                    json!({"StreamName": name, "StreamStatus": "ACTIVE", "StreamARN": arn})
+                });
+                json!({"HasMoreStreams": false, "StreamNames": ["a", "b"], "StreamSummaries": all})
+            }
+            "ListStreamConsumers" => json!({"Consumers": []}),
+            "DescribeStreamSummary" => json!({"StreamDescriptionSummary": {"OpenShardCount": 1}}),
+            _ => json!({}),
+        };
+        (200, body.to_string())
+    })
+}
+
+/// Kinesis has a code of its own for too many requests.
+#[test]
+fn a_busy_kinesis_is_asked_again() {
+    let busy = kinesis(|_, count| count == 1);
+    assert_eq!(gaps("kinesis", &busy), [""; 0]);
+    let streams = query("kinesis", &busy, "SELECT name FROM resources", |_| {});
+    assert_eq!(streams, ["a", "b"]);
+}
+
+/// The same code can mean a limit that stays. Then the tries end, and there is a gap.
+#[test]
+fn a_kinesis_that_is_always_busy_is_a_gap() {
+    let busy = kinesis(|call, _| call == "ListStreams");
+    assert!(gaps("kinesis", &busy).contains(&"ListStreams failed -".to_owned()));
+    let calls = busy.calls();
+    let tries = calls.iter().filter(|call| *call == "ListStreams");
+    assert_eq!(tries.count(), 8);
 }

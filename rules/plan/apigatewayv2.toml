@@ -7,6 +7,21 @@ host = "apigateway.{region}.amazonaws.com"
 [protocol]
 format = "rest_json"
 
+# The same quota as in apigateway.toml, where it is explained.
+[[rate]]
+calls = [
+    "GetApiMappings",
+    "GetApis",
+    "GetAuthorizers",
+    "GetDomainNames",
+    "GetIntegrations",
+    "GetRoutes",
+    "GetStages",
+    "GetVpcLinks",
+]
+per_second = 7.5
+shared_as = "API Gateway without GetResources"
+
 [[list]]
 call = "GetApis"
 http = "GET /v2/apis"

@@ -25,6 +25,7 @@ use cloudlore_core::{Changes, FieldRules, HideError, Hider, Snapshot};
 use futures_util::stream;
 use futures_util::{StreamExt, TryStreamExt};
 use thiserror::Error;
+use tokio::sync::SetOnce;
 
 use crate::client::{CallError, Client};
 use crate::links::Finder;
@@ -287,7 +288,7 @@ impl<'a> Sync<'a> {
             steps,
             reader: self.reader(client),
             hider: &self.hider,
-            tags: Arc::default(),
+            tags: Arc::new(SetOnce::new()),
             all_listed: false,
             incomplete: HashSet::new(),
             found: Vec::new(),

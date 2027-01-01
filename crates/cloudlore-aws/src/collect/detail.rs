@@ -1,6 +1,8 @@
 //! Asks for the details of each resource.
 
-use cloudlore_core::{BULK_TAGS, RawResource, Reach, Status};
+use std::collections::BTreeMap;
+
+use cloudlore_core::{BULK_TAGS, CoverageRow, RawResource, Reach, Status};
 use serde_json::json;
 
 use super::answer::{Answer, GONE};
@@ -19,16 +21,73 @@ fn has_nothing_to_ask(detail: &DetailCall, resource: &RawResource) -> bool {
     })
 }
 
+/// The requests of one call.
+struct Prepared {
+    asks: Vec<Ask>,
+    /// For each, the position of the resource.
+    positions: Vec<usize>,
+    /// What is known without asking.
+    rows: Vec<CoverageRow>,
+}
+
 impl Run<'_> {
-    /// Makes a call for each resource of a type. `list` is what happened to the call that found
-    /// them.
+    /// Makes calls for each resource of a type, which need nothing from each other. `list` says what
+    /// happened to the calls that found a type.
     pub(super) async fn details(
+        &mut self,
+        plan: &Plan,
+        group: &[DetailCall],
+        list: Option<&dyn Fn(&str) -> Status>,
+        entries: &mut [Entry],
+    ) -> Result<(), CollectError> {
+        let service = &plan.service;
+        let mut ready = BTreeMap::new();
+        // Only what needs the tags waits for them.
+        for needs_tags in [false, true] {
+            let some = group.iter().enumerate();
+            let some = some.filter(|(_, detail)| detail.bulk_tags.is_some() == needs_tags);
+            let some: Vec<(usize, &DetailCall)> = some.collect();
+            if some.is_empty() {
+                continue;
+            }
+            if needs_tags {
+                self.tags.wait().await;
+            }
+            let mut prepared = Vec::new();
+            for (_, detail) in &some {
+                let list = list.map(|list| list(&detail.kind));
+                prepared.push(self.prepare(plan, detail, list, entries));
+            }
+            let calls = some.iter().zip(&prepared);
+            let calls = calls.map(|((_, detail), one)| (&detail.call, one.asks.as_slice()));
+            let answers = self.fetch_calls(service, calls).await?;
+            for (((position, _), prepared), answers) in some.iter().zip(prepared).zip(answers) {
+                ready.insert(*position, (prepared, answers));
+            }
+        }
+        // In the order of the plan, whatever came first.
+        for (detail, (prepared, answers)) in group.iter().zip(ready.into_values()) {
+            for row in prepared.rows {
+                self.add_row(row);
+            }
+            for (position, answer) in prepared.positions.into_iter().zip(answers) {
+                if let Some(entry) = entries.get_mut(position) {
+                    self.detail(service, detail, answer, entry);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The requests of one call. Adds the tags that are known already to their resources.
+    fn prepare(
         &mut self,
         plan: &Plan,
         detail: &DetailCall,
         list: Option<Status>,
         entries: &mut [Entry],
-    ) -> Result<(), CollectError> {
+    ) -> Prepared {
+        let earlier = std::mem::take(&mut self.coverage);
         let service = &plan.service;
         let call = &detail.call;
         let mut asks = Vec::new();
@@ -63,7 +122,8 @@ impl Run<'_> {
                 );
                 continue;
             }
-            let tags = resource.arn.as_ref().and_then(|arn| self.tags.get(arn));
+            let arn = resource.arn.as_ref();
+            let tags = arn.and_then(|arn| self.tags.get()?.get(arn));
             if let Some(tags) = tags.filter(|_| detail.bulk_tags.is_some()) {
                 let answer = json!({ "Tags": tags });
                 resource.config.insert(BULK_TAGS.to_owned(), answer);
@@ -115,13 +175,11 @@ impl Run<'_> {
                 from_bulk,
             );
         }
-        let answers = self.fetch_all(service, call, &asks).await?;
-        for (position, answer) in positions.into_iter().zip(answers) {
-            if let Some(entry) = entries.get_mut(position) {
-                self.detail(service, detail, answer, entry);
-            }
+        Prepared {
+            asks,
+            positions,
+            rows: std::mem::replace(&mut self.coverage, earlier),
         }
-        Ok(())
     }
 
     /// Adds one answer to the resource.

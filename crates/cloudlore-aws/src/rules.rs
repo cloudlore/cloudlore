@@ -17,7 +17,7 @@ pub(crate) use field_files::{LinkRule, NamedBy, With};
 pub(crate) use fixes::{ArnFix, arn_fixes, field_rules};
 pub use plan_file::Service;
 pub(crate) use plan_file::{
-    Also, Batch, Call, DetailCall, Find, JoinCall, ListCall, Paging, Protocol, VersionUse,
+    Also, Batch, Call, DetailCall, Find, JoinCall, ListCall, Paging, Protocol, Rate, VersionUse,
 };
 
 pub(crate) const ALLOWLISTS: &[&str] = &[
@@ -295,6 +295,28 @@ impl Plan {
         let own = self.service.name.as_str();
         all.into_iter()
             .map(move |(kind, calls)| (format!("{own}/{kind}"), calls))
+    }
+
+    /// The inputs that tell this list call apart from others with the same name.
+    pub(crate) fn what_differs(&self, list: &ListCall) -> Option<String> {
+        let others: Vec<&Call> = self
+            .list
+            .iter()
+            .map(|other| &other.call)
+            .filter(|other| other.name == list.call.name && other.input != list.call.input)
+            .collect();
+        let input = list.call.input.iter();
+        let differs = input.filter(|(name, value)| {
+            let mut others = others.iter();
+            others.any(|other| other.input.get(name.as_str()) != Some(*value))
+        });
+        let differs: Vec<String> = differs
+            .map(|(name, value)| match value.as_str() {
+                Some(text) => format!("{name} {text}"),
+                None => format!("{name} {value}"),
+            })
+            .collect();
+        (!differs.is_empty()).then(|| differs.join(", "))
     }
 
     /// The plans for a service. Most have one.

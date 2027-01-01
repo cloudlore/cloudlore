@@ -12,6 +12,9 @@ version = "2010-05-08"
 # connected. It lists the AWS policies that are in use, not all of them.
 [[list]]
 call = "GetAccountAuthorizationDetails"
+# AWS returns 100 without this, and allows 1000. But each item can have many policies inside, and a page
+# must not take too long.
+input = { MaxItems = 300 }
 paging = { input = "Marker", output = "Marker", more = "IsTruncated" }
 json = [
     "UserDetailList.UserPolicyList.PolicyDocument",
@@ -54,6 +57,7 @@ arn_like = "arn:aws:iam::{account}:policy/{path}"
 
 [[list]]
 call = "ListInstanceProfiles"
+input = { MaxItems = 1000 }
 paging = { input = "Marker", output = "Marker", more = "IsTruncated" }
 json = ["InstanceProfiles.Roles.AssumeRolePolicyDocument"]
 
@@ -89,6 +93,7 @@ reason = "Policies that AWS manages. They have no tags of this account."
 # Adds the description and session length, which the call above leaves out.
 [[join]]
 call = "ListRoles"
+input = { MaxItems = 1000 }
 type = "role"
 items = "Roles"
 key = "Arn"

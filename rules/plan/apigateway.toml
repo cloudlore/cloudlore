@@ -7,6 +7,17 @@ host = "apigateway.{region}.amazonaws.com"
 [protocol]
 format = "rest_json"
 
+# From "API Gateway quotas" in the developer guide. All calls that manage APIs of any kind share 10 a
+# second, and GetResources has 5 in 2 seconds. Those also count as part of the 10.
+[[rate]]
+calls = ["GetResources"]
+per_second = 2.5
+
+[[rate]]
+calls = ["GetAccount", "GetAuthorizers", "GetRestApis", "GetStages", "GetVpcLinks"]
+per_second = 7.5
+shared_as = "API Gateway without GetResources"
+
 # API Gateway escapes the policy twice, and cloudlore undoes both.
 [[list]]
 call = "GetRestApis"

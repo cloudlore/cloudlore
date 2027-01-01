@@ -104,3 +104,19 @@ fn a_web_acl_shows_its_sets_and_what_it_protects() {
         WHERE key = 'Name' AND atom = 'x-from-cdn'";
     assert_eq!(query("wafv2", &aws, sql, |_| {}), ["4"]);
 }
+
+/// WAF has its own way to write that something does not exist.
+#[test]
+fn a_web_acl_that_was_deleted_in_between_is_said_to_be_gone() {
+    let aws = FakeAws::start(|call, input| match call {
+        "GetWebACL" => (
+            400,
+            json!({"__type": "WAFNonexistentItemException"}).to_string(),
+        ),
+        _ => waf(call, input),
+    });
+    let sql = "SELECT DISTINCT status || ' ' || reason FROM coverage
+        WHERE status IN ('failed', 'partial')";
+    let gone = "partial AWS no longer finds it. It may have been deleted during the sync.";
+    assert_eq!(query("wafv2", &aws, sql, |_| {}), [gone]);
+}

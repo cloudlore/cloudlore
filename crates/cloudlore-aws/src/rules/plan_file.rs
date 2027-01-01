@@ -1,9 +1,8 @@
 //! What the files in `rules/plan` hold: how to reach a service, and which calls to make.
 
 use std::collections::BTreeMap;
-use std::num::NonZeroU32;
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de};
 use serde_json::{Map, Value};
 
 /// How to reach a service and how to talk to it.
@@ -28,7 +27,31 @@ pub struct Service {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Rate {
     pub(crate) calls: Vec<String>,
-    pub(crate) per_second: NonZeroU32,
+    pub(crate) per_second: PerSecond,
+    /// The name of the quota, if the plan of another service has the other calls that share it.
+    pub(crate) shared_as: Option<String>,
+}
+
+/// More than 0. AWS has quotas such as 5 in 2 seconds, which is 2.5.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PerSecond(f64);
+
+impl PerSecond {
+    pub(crate) fn get(self) -> f64 {
+        self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for PerSecond {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let number = f64::deserialize(deserializer)?;
+        // Nothing in AWS's lists is slower than once a minute. So another number is a mistake.
+        if (0.01..=100_000.0).contains(&number) {
+            Ok(Self(number))
+        } else {
+            Err(de::Error::custom("per_second is not a possible rate"))
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]

@@ -170,6 +170,28 @@ fn every_built_in_plan_is_valid() {
     assert_eq!(Plan::load("wafv2").unwrap().len(), 2);
 }
 
+/// Two plans that name the same quota have to agree on how much it is.
+#[test]
+fn a_shared_quota_is_the_same_in_every_plan() {
+    let mut shared = BTreeMap::new();
+    let mut uses = 0;
+    for files in SERVICES {
+        let plan = Plan::parse(files).unwrap();
+        for rate in &plan.service.rate {
+            if let Some(name) = rate.shared_as.clone() {
+                let known = *shared.entry(name).or_insert(rate.per_second.get());
+                assert!((known - rate.per_second.get()).abs() < f64::EPSILON);
+                uses += 1;
+            }
+        }
+    }
+    assert_eq!((shared.len(), uses), (1, 2));
+    for wrong in ["0", "-1", "nan", "inf", "0.0"] {
+        let text = format!("calls = [\"A\"]\nper_second = {wrong}");
+        assert!(toml::from_str::<Rate>(&text).is_err(), "{wrong}");
+    }
+}
+
 /// `cloudlore-plan check` cannot know that a mark is missing, so these are written down here.
 #[test]
 fn what_can_hide_a_use_is_marked() {

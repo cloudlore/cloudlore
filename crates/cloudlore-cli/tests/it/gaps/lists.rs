@@ -1,5 +1,7 @@
 //! Lists of which a part is missing, odd or there twice.
 
+use std::fs;
+
 use super::{error, gaps, names, rows, xml};
 use crate::common::{FakeAws, TempDir, sync_only};
 use serde_json::{Value, json};
@@ -432,4 +434,154 @@ fn a_list_with_another_name_is_a_gap() {
     let odd = "<instances><item><instanceId>i-1</instanceId></item></instances>";
     assert_eq!(reservation(odd), ["partial"]);
     assert_eq!(reservation("<instancesSet/>"), ["ok"]);
+}
+
+/// A table can have one scaling target for reading and one for writing. Nobody knows whether AWS ever gives
+/// two the same ARN, but then one must not get lost in silence.
+#[test]
+fn a_different_item_with_the_same_id_is_a_gap() {
+    let run = |dimensions: [&'static str; 2]| {
+        let aws = FakeAws::start(move |call, input| {
+            let targets = dimensions.map(|dimension| {
+                json!({"ServiceNamespace": "dynamodb", "ResourceId": "table/orders",
+                    "ScalableDimension": dimension, "ScalableTargetARN":
+                    "arn:aws:application-autoscaling:us-east-1:111122223333:scalable-target/1"})
+            });
+            let body = match call {
+                "DescribeScalableTargets" if input["ServiceNamespace"] == "dynamodb" => {
+                    json!({ "ScalableTargets": targets })
+                }
+                _ => json!({}),
+            };
+            (200, body.to_string())
+        });
+        let home = TempDir::new();
+        let output = sync_only("application-autoscaling", home.path(), &aws.url);
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(names(home.path()), ["table/orders"]);
+        gaps(home.path())
+    };
+    assert_eq!(run(["read", "write"]), ["- table/orders partial"]);
+    // AWS only said the same thing twice.
+    assert_eq!(run(["read", "read"]), [""; 0]);
+}
+
+/// AWS does not promise an ARN for each scaling target. What has none is left out, and the gap says which.
+#[test]
+fn an_item_without_an_id_is_named() {
+    let aws = FakeAws::start(|call, input| {
+        let without = |count: usize| {
+            let items = (0..count).map(|n| json!({ "ResourceId": format!("table/t{n}") }));
+            json!({ "ScalableTargets": items.collect::<Vec<_>>() })
+        };
+        let body = match (call, input["ServiceNamespace"].as_str()) {
+            ("DescribeScalableTargets", Some("dynamodb")) => without(2),
+            ("DescribeScalableTargets", Some("ecs")) => without(5),
+            ("DescribeScalableTargets", Some("lambda")) => json!({ "ScalableTargets": [{}] }),
+            _ => json!({}),
+        };
+        (200, body.to_string())
+    });
+    let home = TempDir::new();
+    sync_only("application-autoscaling", home.path(), &aws.url);
+    let coverage = fs::read_to_string(home.path().join("out/COVERAGE.md")).unwrap();
+    for expected in [
+        "could not be read: table/t0, table/t1 (asked with",
+        "could not be read: table/t0, table/t1, table/t2 and 2 more (asked with",
+        "could not be read (asked with",
+    ] {
+        assert!(coverage.contains(expected), "{expected}: {coverage}");
+    }
+}
+
+/// A later page with an odd list must not remove what the pages before it had.
+#[test]
+fn a_page_with_an_odd_list_is_a_gap_and_removes_nothing() {
+    for odd in [json!("x"), json!(7), json!(true), json!({"a": 1})] {
+        let text = odd.to_string();
+        let aws = FakeAws::start(move |call, input| {
+            let body = match (call, input["NextToken"].as_str()) {
+                ("ListQueues", None) => {
+                    json!({"QueueUrls": [format!("{}a", super::QUEUES)], "NextToken": "2"})
+                }
+                ("ListQueues", _) => json!({ "QueueUrls": odd }),
+                ("GetQueueAttributes", _) => {
+                    json!({"Attributes": {"QueueArn": "arn:aws:sqs:us-east-1:111122223333:a"}})
+                }
+                _ => json!({}),
+            };
+            (200, body.to_string())
+        });
+        let home = TempDir::new();
+        let output = sync_only("sqs", home.path(), &aws.url);
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(names(home.path()), ["a"], "{text}");
+        assert_eq!(gaps(home.path()), ["ListQueues - partial"], "{text}");
+    }
+}
+
+/// Something that is added while we read moves the others to the next page.
+#[test]
+fn a_setting_on_two_pages_is_stored_once() {
+    let bus = "arn:aws:events:us-east-1:111122223333:event-bus/default";
+    let rule = "arn:aws:events:us-east-1:111122223333:rule/r";
+    let aws = FakeAws::start(move |call, input| {
+        let target = |id: &str| json!({"Id": id, "Arn": "arn:aws:sqs:us-east-1:111122223333:q"});
+        let body = match (call, input["NextToken"].as_str()) {
+            ("ListEventBuses", _) => json!({"EventBuses": [{"Name": "default", "Arn": bus}]}),
+            ("ListRules", _) => json!({"Rules": [{"Name": "r", "Arn": rule}]}),
+            ("ListTargetsByRule", None) => {
+                json!({"Targets": [target("1"), target("2")], "NextToken": "2"})
+            }
+            ("ListTargetsByRule", _) => json!({"Targets": [target("2"), target("3")]}),
+            _ => json!({}),
+        };
+        (200, body.to_string())
+    });
+    let home = TempDir::new();
+    let output = sync_only("events", home.path(), &aws.url);
+    assert!(output.status.success(), "{output:?}");
+    let sql = "SELECT json_extract(t.value, '$.Id') FROM resources,
+        json_each(config, '$.ListTargetsByRule.Targets') t WHERE resources.type = 'rule'";
+    assert_eq!(rows(home.path(), sql), ["1", "2", "3"]);
+}
+
+/// The same call is made for each kind of service that scales.
+#[test]
+fn a_kind_of_service_that_fails_is_named() {
+    let aws = FakeAws::start(|call, input| {
+        if input["ServiceNamespace"] == "kafka" && call == "DescribeScalableTargets" {
+            return error("ValidationException");
+        }
+        (200, "{}".to_owned())
+    });
+    let home = TempDir::new();
+    let output = sync_only("application-autoscaling", home.path(), &aws.url);
+    assert!(output.status.success(), "{output:?}");
+    let sql = "SELECT call || ' ' || reason FROM coverage WHERE status = 'failed'
+        AND reason LIKE 'AWS%'";
+    let wanted = "DescribeScalableTargets AWS said ValidationException (asked with \
+                  ServiceNamespace kafka)";
+    assert_eq!(rows(home.path(), sql), [wanted]);
+}
+
+/// A proxy with a page to sign in, in place of the answer about a bucket.
+#[test]
+fn a_web_page_is_not_taken_for_settings() {
+    let aws = FakeAws::start(|path, _| {
+        let body = if path.starts_with("/?") {
+            "<ListAllMyBucketsResult><Buckets><Bucket><Name>b</Name><BucketRegion>us-east-1\
+             </BucketRegion></Bucket></Buckets></ListAllMyBucketsResult>"
+        } else {
+            "<html><head><title>Sign in</title></head><body>Hotel network</body></html>"
+        };
+        (200, body.to_owned())
+    });
+    let home = TempDir::new();
+    let output = sync_only("s3", home.path(), &aws.url);
+    assert!(output.status.success(), "{output:?}");
+    assert!(names(home.path()).contains(&"b".to_owned()));
+    let config = rows(home.path(), "SELECT config FROM resources").join("");
+    assert!(!config.contains("Hotel"), "{config}");
+    assert!(gaps(home.path()).len() > 10);
 }

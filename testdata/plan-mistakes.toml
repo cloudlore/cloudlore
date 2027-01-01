@@ -4,8 +4,8 @@
 [[mistake]]
 name = "kms ResourceOwners dropped"
 file = "plan/kms.toml"
-old = "input = { ResourceOwners = [\"SELF\", \"OTHER_ACCOUNTS_VIA_RAM\"] }"
-new = ""
+old = "input = { Limit = 1000, ResourceOwners = [\"SELF\", \"OTHER_ACCOUNTS_VIA_RAM\"] }"
+new = "input = { Limit = 1000 }"
 expected = "ResourceOwners has to be sent"
 
 [[mistake]]
@@ -243,10 +243,11 @@ name = "iam ListInstanceProfiles: PathPrefix /app/"
 file = "plan/iam.toml"
 old = '''
 call = "ListInstanceProfiles"
+input = { MaxItems = 1000 }
 paging = { input = "Marker", output = "Marker", more = "IsTruncated" }'''
 new = '''
 call = "ListInstanceProfiles"
-input = { PathPrefix = "/app/" }
+input = { MaxItems = 1000, PathPrefix = "/app/" }
 paging = { input = "Marker", output = "Marker", more = "IsTruncated" }'''
 expected = "ListInstanceProfiles: PathPrefix is always \"/app/\", which can leave so"
 
@@ -291,13 +292,8 @@ expected = "ListServices: launchType is always \"FARGATE\", which can leave some
 [[mistake]]
 name = "iam GetAccountAuthorizationDetails: Filter User,Role"
 file = "plan/iam.toml"
-old = '''
-call = "GetAccountAuthorizationDetails"
-paging = { input = "Marker", output = "Marker", more = "IsTruncated" }'''
-new = '''
-call = "GetAccountAuthorizationDetails"
-input = { Filter = ["User", "Role"] }
-paging = { input = "Marker", output = "Marker", more = "IsTruncated" }'''
+old = "input = { MaxItems = 300 }"
+new = "input = { Filter = [\"User\", \"Role\"], MaxItems = 300 }"
 expected = "GetAccountAuthorizationDetails: Filter is always [\"User\", \"Role\"], whi"
 
 [[mistake]]

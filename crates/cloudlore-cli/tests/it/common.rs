@@ -159,6 +159,13 @@ impl FakeAws {
         self.calls.lock().unwrap().clone()
     }
 
+    /// The calls without their order, because the tags are read next to the rest.
+    pub fn sorted_calls(&self) -> Vec<String> {
+        let mut calls = self.calls();
+        calls.sort();
+        calls
+    }
+
     /// The region and service that each request was signed for.
     pub fn scopes(&self) -> Vec<String> {
         self.scopes.lock().unwrap().clone()

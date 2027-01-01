@@ -1,6 +1,8 @@
 //! The answer to one call, put together from its pages.
 
-use std::collections::BTreeMap;
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 
 use cloudlore_core::{Status, change_at, values_at};
 use serde_json::{Map, Value};
@@ -76,7 +78,7 @@ impl Answer {
             value: Value::Null,
             status: Status::Failed,
             reason: format!(
-                "not asked, because {} gave no answer to the requests before this one",
+                "not asked, because the requests to {} before this one did not work",
                 service.name
             ),
             error: None,
@@ -142,6 +144,15 @@ pub(crate) fn no_list(call: &Call, answer: &Value) -> Option<String> {
             return Some(format!("a part of the answer has no {outer}.{inner}"));
         }
     }
+    // XML writes a list with nothing in it as an empty text.
+    let is_no_list = |list: &&String| {
+        answer
+            .get(list.as_str())
+            .is_some_and(|list| !list.is_array() && !list.is_object() && !is_blank(list))
+    };
+    if let Some(list) = call.lists.iter().find(is_no_list) {
+        return Some(format!("in the answer, {list} is no list"));
+    }
     let has = |name: &str| call.lists.iter().any(|list| list == name);
     let paging = call.paging.iter();
     let known = |name: &str| {
@@ -170,33 +181,86 @@ pub(crate) fn no_list(call: &Call, answer: &Value) -> Option<String> {
     is_odd.then(|| format!("the answer has no {}", call.lists.join(" or ")))
 }
 
-/// Adds the lists of a later page to those of the pages before it, also those inside an object, such
-/// as the tags that WAF returns. Returns false if the page is not one.
-pub(super) fn merge(all: &mut Value, page: Value) -> bool {
-    // XML writes a page without anything in it as an empty text.
-    if is_blank(all) {
-        *all = page;
-        return true;
+/// The pages of one answer, put together.
+#[derive(Default)]
+pub(super) struct Pages {
+    pub(super) value: Value,
+    /// By the path of a list, what each of its items hashes to. Only for lists with several pages.
+    seen: HashMap<String, HashSet<u64>>,
+}
+
+impl Pages {
+    /// Adds the lists of a later page to those of the pages before it, also those inside an object,
+    /// such as the tags that WAF returns. If something is added in AWS while we read, an item can be
+    /// on two pages, and the second one is left out.
+    ///
+    /// Returns false if the page is not one. What the pages before had stays.
+    pub(super) fn add(&mut self, page: Value) -> bool {
+        // XML writes a page without anything in it as an empty text.
+        if is_blank(&self.value) {
+            self.value = page;
+            return true;
+        }
+        is_blank(&page) || merge(&mut self.value, page, "", &mut self.seen)
     }
-    if is_blank(&page) {
-        return true;
-    }
+}
+
+fn merge(
+    all: &mut Value,
+    page: Value,
+    path: &str,
+    seen: &mut HashMap<String, HashSet<u64>>,
+) -> bool {
     let (Value::Object(all), Value::Object(page)) = (all, page) else {
         return false;
     };
+    let mut is_page = true;
     for (name, value) in page {
-        match (all.get_mut(&name), value) {
-            (Some(Value::Array(list)), Value::Array(more)) => list.extend(more),
-            (Some(Value::Array(_) | Value::Object(_)), value) if is_blank(&value) => {}
-            (Some(inside @ Value::Object(_)), value @ Value::Object(_)) => {
-                merge(inside, value);
+        let Some(known) = all.get_mut(&name) else {
+            all.insert(name, value);
+            continue;
+        };
+        let is_text = |value: &Value| !value.is_array() && !value.is_object();
+        match (&mut *known, value) {
+            (Value::Array(list), Value::Array(more)) => {
+                let seen = seen.entry(format!("{path}.{name}"));
+                add_new(list, more, seen.or_default());
             }
-            (_, value) => {
-                all.insert(name, value);
+            (known, value) if is_blank(known) => *known = value,
+            (Value::Array(_) | Value::Object(_), value) if is_blank(&value) => {}
+            (known @ Value::Object(_), value @ Value::Object(_)) => {
+                is_page &= merge(known, value, &format!("{path}.{name}"), seen);
             }
+            (known, value) if is_text(known) && is_text(&value) => *known = value,
+            // A list on one page and something else on the other.
+            _ => is_page = false,
         }
     }
-    true
+    is_page
+}
+
+/// Adds the items that no earlier page had. The same one twice on one page is none of our business.
+fn add_new(list: &mut Vec<Value>, more: Vec<Value>, seen: &mut HashSet<u64>) {
+    let hash = |item: &Value| {
+        let mut hasher = DefaultHasher::new();
+        item.hash(&mut hasher);
+        hasher.finish()
+    };
+    if seen.is_empty() {
+        seen.extend(list.iter().map(hash));
+    }
+    let before = list.len();
+    let mut new = Vec::new();
+    for item in more {
+        let hash = hash(&item);
+        // Two different ones can have the same hash.
+        if seen.contains(&hash) && list.iter().take(before).any(|known| *known == item) {
+            continue;
+        }
+        new.push(hash);
+        list.push(item);
+    }
+    seen.extend(new);
 }
 
 fn is_blank(value: &Value) -> bool {
@@ -315,21 +379,63 @@ mod tests {
 
     #[test]
     fn merges_pages() {
-        let mut all = Value::Null;
+        let mut all = Pages::default();
         for page in [
             json!({"A": [1], "B": "", "C": "x"}),
             json!({"A": "\n  ", "B": [2], "C": "y"}),
             json!({"A": [3], "B": [4]}),
         ] {
-            assert!(merge(&mut all, page));
+            assert!(all.add(page));
         }
-        assert!(merge(&mut all, json!("\n")));
-        assert!(!merge(&mut all, json!("x")));
-        assert_eq!(all, json!({"A": [1, 3], "B": [2, 4], "C": "y"}));
-        let mut all = json!({"Info": {"Arn": "x", "Tags": [1]}});
-        assert!(merge(&mut all, json!({"Info": {"Arn": "x", "Tags": []}})));
-        assert!(merge(&mut all, json!({"Info": {"Arn": "x", "Tags": [2]}})));
-        assert!(merge(&mut all, json!({"Info": null})));
-        assert_eq!(all, json!({"Info": {"Arn": "x", "Tags": [1, 2]}}));
+        assert!(all.add(json!("\n")));
+        assert!(!all.add(json!("x")));
+        assert_eq!(all.value, json!({"A": [1, 3], "B": [2, 4], "C": "y"}));
+        let mut all = Pages::default();
+        for tags in [json!([1]), json!([]), json!([2])] {
+            assert!(all.add(json!({"Info": {"Arn": "x", "Tags": tags}})));
+        }
+        assert!(all.add(json!({"Info": null})));
+        assert_eq!(all.value, json!({"Info": {"Arn": "x", "Tags": [1, 2]}}));
+    }
+
+    /// A page with something odd must not remove what the pages before it had.
+    #[test]
+    fn a_list_is_never_replaced_by_something_else() {
+        let first = json!({"A": [1], "In": {"B": [2]}, "Text": "x"});
+        for odd in [
+            json!({"A": "x"}),
+            json!({"A": 7}),
+            json!({"A": true}),
+            json!({"A": {"a": 1}}),
+            json!({"In": {"B": "x"}}),
+            json!({"In": [3]}),
+            json!({"Text": [3]}),
+        ] {
+            let mut all = Pages::default();
+            assert!(all.add(first.clone()));
+            assert!(!all.add(odd.clone()), "{odd}");
+            assert_eq!(all.value, first, "{odd}");
+        }
+        let call = Call {
+            lists: vec!["A".to_owned()],
+            ..Call::default()
+        };
+        for odd in [json!("x"), json!(7), json!(true)] {
+            assert!(no_list(&call, &json!({ "A": odd })).is_some(), "{odd}");
+        }
+        for fine in [json!([]), json!("\n "), Value::Null] {
+            assert_eq!(no_list(&call, &json!({ "A": fine })), None, "{fine}");
+        }
+    }
+
+    #[test]
+    fn an_item_on_two_pages_is_there_once() {
+        let mut all = Pages::default();
+        for page in [json!([1, 1, 2]), json!([2, 3, 3]), json!([1, 4])] {
+            assert!(all.add(json!({"A": page, "In": {"A": page}})));
+        }
+        // AWS returned two of them on one page, so there are two.
+        let once = json!([1, 1, 2, 3, 3, 4]);
+        assert_eq!(all.value, json!({"A": once, "In": {"A": once}}));
     }
 }
