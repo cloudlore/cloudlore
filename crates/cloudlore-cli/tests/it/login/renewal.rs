@@ -226,6 +226,29 @@ fn new_keys_of_another_account_or_role_stop_the_sync() {
     }
 }
 
+/// Without that, each request would ask again until it gives up, and the copy would be full of gaps.
+#[test]
+fn a_sync_stops_if_aws_does_not_say_whose_the_new_keys_are() {
+    let broken = || {
+        let code = "<Error><Code>InternalFailure</Code></Error>";
+        (500, format!("<ErrorResponse>{code}</ErrorResponse>"))
+    };
+    let aws = ends_halfway(broken);
+    let home = TempDir::new();
+    let config = program(home.path(), NEVER, "");
+    let synced = sync(&aws, home, &config);
+    assert!(!synced.is_good, "{}", synced.says);
+    let why = "could not find out whether the login still works (sts:GetCallerIdentity): AWS said \
+               InternalFailure";
+    assert!(synced.says.contains(why), "{}", synced.says);
+    assert!(!synced.home.path().join("out").exists());
+    assert_eq!(runs(synced.home.path()), 2);
+    // The one at the start, and all tries of a single question.
+    let calls = aws.calls();
+    let asked = calls.iter().filter(|call| *call == "GetCallerIdentity");
+    assert_eq!(asked.count(), 1 + 5, "{calls:?}");
+}
+
 /// Old keys that still work are good enough, if nobody gives new ones.
 #[test]
 fn a_login_that_cannot_be_renewed_is_used_until_it_ends() {

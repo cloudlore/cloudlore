@@ -204,7 +204,13 @@ impl Keys {
             // Nobody knows whose they are, and the next request asks again.
             Err(error) if error.is_temporary() => {
                 state.unknown = Some(new);
-                refused(error)
+                // Without any answer, whoever asked finds out whether the network is gone. Otherwise
+                // each request would go through all tries again, one after the other.
+                refused(if error.is_no_answer() {
+                    error
+                } else {
+                    CallError::UnknownLogin(Box::new(error))
+                })
             }
             Err(_) => {
                 state.end = Some(End::NoOthers);
