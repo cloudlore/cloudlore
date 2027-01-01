@@ -118,7 +118,8 @@ fn a_path_below_a_log_group_is_not_inside_it() {
 fn a_path_below_an_api_is_about_the_api_and_its_stages() {
     let arn_of = |rest: &str| format!("arn:aws:apigateway:us-east-1::/{rest}");
     for (text, stages, expected) in [
-        ("restapis/abc/*", vec![], vec!["restapis/abc"]),
+        // Without a stage, nothing fits. The answers find the API in the pattern.
+        ("restapis/abc/*", vec![], vec!["restapis/abc/*"]),
         (
             "restapis/abc/*",
             vec!["prod"],
@@ -132,7 +133,7 @@ fn a_path_below_an_api_is_about_the_api_and_its_stages() {
         (
             "restapis/abc/resources/*",
             vec!["prod"],
-            vec!["restapis/abc"],
+            vec!["restapis/abc/resources/*"],
         ),
         // Only the stages.
         (
@@ -140,10 +141,18 @@ fn a_path_below_an_api_is_about_the_api_and_its_stages() {
             vec!["prod"],
             vec!["restapis/abc/stages/prod"],
         ),
+        // Only the stages called like this, and not the other ones of the API.
+        (
+            "restapis/*/s*/prod",
+            vec!["dev", "prod"],
+            vec!["restapis/abc", "restapis/abc/stages/prod", "restapis/xyz"],
+        ),
     ] {
         let found = |rest: &str| {
             let mut one = queue(rest, json!({}), &[]);
             one.resource.arn = Some(arn_of(rest));
+            // The plan does not give parts to an API, because a stage has its own ARN.
+            one.has_parts = false;
             one
         };
         let mut all = vec![queue("own", json!({ "Get": arn_of(text) }), &[])];

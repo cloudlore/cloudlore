@@ -409,8 +409,9 @@ impl<'a> Lookup<'a, '_> {
         if !matches.is_empty()
             && let Some(api) = api_above(text)
         {
-            for id in self.matching(&api, true) {
-                if !matches.contains(&id) {
+            // The plan gives no parts to an API. A wildcard for it also fits all its stages.
+            for id in self.matching(&api, false) {
+                if !matches.contains(&id) && !id.contains("/stages/") {
                     matches.push(id);
                 }
             }
