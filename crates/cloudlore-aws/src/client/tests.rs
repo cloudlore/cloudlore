@@ -29,6 +29,9 @@ fn only_this_machine_can_replace_aws() {
         "http://0177.0.0.1:1",
         "http://127.0.0.1.:1",
         "http://127.1:1",
+        // As long as the plain one
+        "http://0177.0.01:1",
+        "http://127.0x0.1",
         "http://2130706433",
         "http://%6cocalhost",
         "http://localhost\\@example.com",
@@ -108,6 +111,15 @@ fn client(endpoint: Endpoint, region: &str) -> Result<Client, CallError> {
         credentials,
         region,
     )
+}
+
+/// macOS lets a program open 256 files and connections, and regions are read at the same time.
+#[test]
+fn all_regions_share_one_limit_for_requests() {
+    let first = client(local("http://127.0.0.1:1").unwrap(), "us-east-1").unwrap();
+    let second = first.in_region("eu-west-1").unwrap();
+    assert!(Arc::ptr_eq(&first.in_flight, &second.in_flight));
+    assert_eq!(first.in_flight.available_permits(), 60);
 }
 
 /// Missing one means that every later call fails too, and that each counts as a gap.

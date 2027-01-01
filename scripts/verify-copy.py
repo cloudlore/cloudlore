@@ -2131,12 +2131,13 @@ def report(checker, found, gone, mask):
 
 # In any section, because the CLI reads the names of sections in its own way, and takes the profile from
 # more than one place. A line of the file is enough, so a file that this script cannot parse is no way out.
-HISTORY = re.compile(rb"^\s*cli_history\s*[=:]\s*enabled\s*$", re.IGNORECASE | re.MULTILINE)
+HISTORY = re.compile(r"^\s*cli_history\s*[=:]\s*enabled\s*$", re.IGNORECASE | re.MULTILINE)
 
 
 def keeps_history(text):
     """Whether a config file of the AWS CLI makes it save every answer on disk."""
-    return bool(HISTORY.search(text.replace(b"\r", b"\n")))
+    # As text, so that `\s` also knows the spaces that are not ASCII.
+    return bool(HISTORY.search(text.decode("utf-8", "replace").replace("\r", "\n")))
 
 
 def config_files(environment):
@@ -2328,7 +2329,9 @@ def self_test():
     on = "region = us-east-1\ncli_history = enabled\n"
     for section in ("[default]", "[profile x]", '[profile "x"]', "[profile  x]", "[profile\tx]", "[x]", "[DEFAULT]"):
         check(f"history in {section}", keeps_history(f"[profile other]\n{section}\n{on}".encode()))
-    for line in ("CLI_HISTORY=enabled", "cli_history: enabled", " cli_history = enabled ", "a = b\rcli_history=enabled\r"):
+    for line in ("CLI_HISTORY=enabled", "cli_history: enabled", " cli_history = enabled ", "a = b\rcli_history=enabled\r",
+                 # Copied from a web page. The CLI takes it for a space.
+                 "cli_history\u00a0=\u00a0enabled\u00a0"):
         check(f"history as {line!r}", keeps_history(f"[default]\n{line}".encode()))
     for line in ("", "cli_history = disabled", "# cli_history = enabled", "my_cli_history = enabled"):
         check(f"no history in {line!r}", not keeps_history(f"[default]\n{line}\nregion = x\n".encode()))

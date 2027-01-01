@@ -48,7 +48,7 @@ struct Seen {
 struct Added {
     readable: usize,
     unreadable: usize,
-    /// The first names of those, if they have one.
+    /// The first names of those, if they have one. Ready for a reason.
     unreadable_names: Vec<String>,
     /// Of the readable ones, those that were not known yet.
     new: usize,

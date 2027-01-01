@@ -188,6 +188,7 @@ fn what_runs_is_not_called_unused() {
         service("sleeps", 0),
         target,
         cluster("batch", "runningTasksCount"),
+        cluster("starting", "pendingTasksCount"),
         cluster("servers", "registeredContainerInstancesCount"),
         cluster("empty", "statistics"),
         group("fleet", "2", json!({})),
@@ -211,7 +212,7 @@ fn what_runs_is_not_called_unused() {
         [
             "- autoscaling/group: fleet, night",
             "- ec2/instance: i-1",
-            "- ecs/cluster: batch, servers",
+            "- ecs/cluster: batch, servers, starting",
             "- ecs/service: sleeps, web",
         ],
         "{text}"

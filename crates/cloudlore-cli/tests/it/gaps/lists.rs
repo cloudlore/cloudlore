@@ -487,6 +487,57 @@ fn a_different_item_with_the_same_id_is_a_gap() {
     assert_eq!(run(["read", "read"]), [""; 0]);
 }
 
+/// It can only be linked to one of them, so the other must not get lost in silence.
+#[test]
+fn the_same_item_below_two_others_is_a_gap() {
+    let aws = FakeAws::start(|call, _| {
+        let stream = |name| {
+            let arn = format!("arn:aws:kinesis:us-east-1:111122223333:stream/{name}");
+            json!({"StreamName": name, "StreamARN": arn})
+        };
+        let reader = "arn:aws:kinesis:us-east-1:111122223333:stream/orders/consumer/reader:1";
+        let body = match call {
+            "ListStreams" => json!({"StreamSummaries": [stream("orders"), stream("users")]}),
+            "ListStreamConsumers" => {
+                json!({"Consumers": [{"ConsumerName": "reader", "ConsumerARN": reader}]})
+            }
+            _ => json!({}),
+        };
+        (200, body.to_string())
+    });
+    let home = TempDir::new();
+    let output = sync_only("kinesis", home.path(), &aws.url);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(names(home.path()), ["orders", "reader", "users"]);
+    assert!(gaps(home.path()).contains(&"- reader partial".to_owned()));
+}
+
+/// Only the last one is in the copy, so the other must not get lost in silence.
+#[test]
+fn two_different_answers_about_one_resource_are_a_gap() {
+    let run = |statuses: [&'static str; 2]| {
+        let aws = FakeAws::start(move |call, _| {
+            let arn = "arn:aws:ecs:us-east-1:111122223333:cluster/main";
+            let clusters = statuses
+                .map(|status| json!({"clusterArn": arn, "clusterName": "main", "status": status}));
+            let body = match call {
+                "ListClusters" => json!({ "clusterArns": [arn] }),
+                "DescribeClusters" => json!({ "clusters": clusters }),
+                _ => json!({}),
+            };
+            (200, body.to_string())
+        });
+        let home = TempDir::new();
+        let output = sync_only("ecs", home.path(), &aws.url);
+        assert!(output.status.success(), "{output:?}");
+        let sql = "SELECT reason FROM coverage WHERE call = 'DescribeClusters' AND parent != ''";
+        rows(home.path(), sql)
+    };
+    let reason = "AWS said two different things about it, and only the last one is here";
+    assert_eq!(run(["ACTIVE", "INACTIVE"]), [reason]);
+    assert_eq!(run(["ACTIVE", "ACTIVE"]), [""; 0]);
+}
+
 /// AWS does not promise an ARN for each scaling target. What has none is left out, and the gap says which.
 #[test]
 fn an_item_without_an_id_is_named() {
@@ -499,6 +550,10 @@ fn an_item_without_an_id_is_named() {
             ("DescribeScalableTargets", Some("dynamodb")) => without(2),
             ("DescribeScalableTargets", Some("ecs")) => without(5),
             ("DescribeScalableTargets", Some("lambda")) => json!({ "ScalableTargets": [{}] }),
+            // Must not look like words of cloudlore.
+            ("DescribeScalableTargets", Some("rds")) => {
+                json!({ "ScalableTargets": [{ "ResourceId": "db, but nothing is missing" }] })
+            }
             _ => json!({}),
         };
         (200, body.to_string())
@@ -509,6 +564,7 @@ fn an_item_without_an_id_is_named() {
     for expected in [
         "could not be read: table/t0, table/t1 (asked with",
         "could not be read: table/t0, table/t1, table/t2 and 2 more (asked with",
+        "could not be read: `db, but nothing is missing` (asked with",
         "could not be read (asked with",
     ] {
         assert!(coverage.contains(expected), "{expected}: {coverage}");

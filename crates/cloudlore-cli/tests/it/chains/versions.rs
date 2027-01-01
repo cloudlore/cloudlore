@@ -105,7 +105,7 @@ fn a_group_with_an_unread_version_of_its_launch_template_is_a_gap() {
                 format!("<AutoScalingGroups>{}</AutoScalingGroups>", all.concat())
             }
             "DescribeLaunchTemplates" => "<launchTemplates><item><launchTemplateId>lt-1\
-                </launchTemplateId><launchTemplateName>web</launchTemplateName></item></launchTemplates>"
+                </launchTemplateId><launchTemplateName>web(fine)</launchTemplateName></item></launchTemplates>"
                 .to_owned(),
             "DescribeLaunchTemplateVersions" => {
                 let version = |n| {
@@ -137,7 +137,7 @@ fn a_group_with_an_unread_version_of_its_launch_template_is_a_gap() {
     let row = |group, version| {
         format!(
             "ec2 DescribeLaunchTemplateVersions partial {group}: this uses version {version} of the \
-             launch-template web, which was not read, so what that version uses is not known"
+             launch-template `web(fine)`, which was not read, so what that version uses is not known"
         )
     };
     let out = home.path().join("out");
