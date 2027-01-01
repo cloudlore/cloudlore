@@ -490,7 +490,7 @@
 "ListTargetsByRule.Targets.EcsParameters.NetworkConfiguration.awsvpcConfiguration.SecurityGroups" = "protected_by -> ec2/security-group by id"
 
 [links."events/api-destination"]
-"ListApiDestinations.ConnectionArn" = "attached_to -> events/connection by arn"
+"ListApiDestinations.ConnectionArn" = "reads_from -> events/connection by arn"
 
 [links."iam/user"]
 "GetAccountAuthorizationDetails.AttachedManagedPolicies.PolicyArn" = "has_policy -> iam/policy by arn"

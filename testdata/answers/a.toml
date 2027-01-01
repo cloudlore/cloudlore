@@ -41,7 +41,7 @@ link = [
   { from = "events/rule/order-created", kind = "invokes", to = "events/api-destination/chat" },
   { from = "events/rule/order-created", kind = "sends_failures_to", to = "sqs/queue/jobs-dlq" },
   { from = "events/rule/order-created", kind = "assumes_role", to = "iam/role/flow-role" },
-  { from = "events/api-destination/chat", kind = "attached_to", to = "events/connection/chat" },
+  { from = "events/api-destination/chat", kind = "reads_from", to = "events/connection/chat" },
   { from = "sfn/state-machine/order-flow", kind = "assumes_role", to = "iam/role/flow-role" },
   # Both found inside the definition, which is hidden.
   { from = "sfn/state-machine/order-flow", kind = "mentions", to = "lambda/function/worker" },

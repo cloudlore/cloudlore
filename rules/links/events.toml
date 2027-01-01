@@ -50,8 +50,9 @@ type = "rule"
 field = "ListTargetsByRule.Targets.EcsParameters.NetworkConfiguration.awsvpcConfiguration.SecurityGroups"
 kind = "protected_by"
 
-# The connection holds the login for the address.
+# The connection holds the login for the address. It is not `attached_to`, because the connection does
+# not use the address.
 [[link]]
 type = "api-destination"
 field = "ListApiDestinations.ConnectionArn"
-kind = "attached_to"
+kind = "reads_from"
