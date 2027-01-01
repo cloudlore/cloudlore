@@ -50,6 +50,8 @@ const PARALLEL_REGIONS: usize = 4;
 /// Says what every user and role may do.
 const ACCESS_SERVICE: &str = "iam";
 const ACCESS_CALL: &str = "GetAccountAuthorizationDetails";
+/// Why there is nothing from a region that could not be reached when cloudlore looked for the ones in use.
+const NO_ANSWER: &str = "AWS did not answer in this region, so nothing was asked there";
 /// Reads the tags of many resources at once.
 const TAG_CALL: &str = "GetResources";
 
@@ -221,10 +223,11 @@ impl<'a> Sync<'a> {
         regions::look(self.client, &self.account).await.map(Some)
     }
 
-    /// Reads these regions.
+    /// Reads these regions. Those in `no_answer` are only gaps, and nothing is asked there.
     pub async fn collect(
         &self,
         regions: &BTreeSet<String>,
+        no_answer: &BTreeSet<String>,
         report: &dyn Fn(Progress<'_>),
     ) -> Result<Snapshot, CollectError> {
         // What belongs to no region is read there. AWS keeps most of that in us-east-1.
@@ -255,19 +258,23 @@ impl<'a> Sync<'a> {
         };
         let clients = [&home].into_iter().chain(&others);
         let runs = clients.map(|client| self.region(client, &home, &steps));
-        let runs = in_order(runs, PARALLEL_REGIONS).await?;
-        Ok(self.merge(runs))
+        let mut runs = in_order(runs, PARALLEL_REGIONS).await?;
+        let mut read: Vec<&str> = runs.iter().map(|run| run.reader.client.region()).collect();
+        read.sort_unstable();
+        let silent = no_answer.iter().filter(|name| !regions.contains(*name));
+        let silent = silent.map(|name| client(name));
+        let silent = silent.collect::<Result<Vec<_>, _>>()?;
+        for client in &silent {
+            let mut run = self.run(client, &steps);
+            run.nothing_worked(self.plans, NO_ANSWER)?;
+            runs.push(run);
+        }
+        Ok(self.merge(runs, &read))
     }
 
-    /// Reads one region. If only this one does not work, that is a gap.
-    async fn region<'b>(
-        &'b self,
-        client: &'b Client,
-        home: &'b Client,
-        steps: &'b Steps<'b>,
-    ) -> Result<Run<'b>, CollectError> {
-        let is_home = client.region() == home.region();
-        let run = || Run {
+    /// Nothing was read yet.
+    fn run<'b>(&'b self, client: &'b Client, steps: &'b Steps<'b>) -> Run<'b> {
+        Run {
             steps,
             reader: self.reader(client),
             hider: &self.hider,
@@ -278,8 +285,18 @@ impl<'a> Sync<'a> {
             coverage: Vec::new(),
             named: Vec::new(),
             silence: RefCell::default(),
-        };
-        let mut reading = run();
+        }
+    }
+
+    /// Reads one region. If only this one does not work, that is a gap.
+    async fn region<'b>(
+        &'b self,
+        client: &'b Client,
+        home: &'b Client,
+        steps: &'b Steps<'b>,
+    ) -> Result<Run<'b>, CollectError> {
+        let is_home = client.region() == home.region();
+        let mut reading = self.run(client, steps);
         let error = match reading.plans(self.plans, is_home).await {
             Ok(()) => return Ok(reading),
             Err(error) => error,
@@ -305,7 +322,7 @@ impl<'a> Sync<'a> {
         if self.reader(home).stop_if_offline().await.is_err() {
             return Err(error);
         }
-        let mut failed = run();
+        let mut failed = self.run(client, steps);
         failed.nothing_worked(self.plans, &reason)?;
         Ok(failed)
     }

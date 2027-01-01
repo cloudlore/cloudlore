@@ -453,7 +453,8 @@ impl Client {
         self.call_from(1, service, call, place, input).await
     }
 
-    /// For a request that got no answer in all its tries. If it gets none now, that is final.
+    /// For a request that got no answer in all its tries, or if another one to the same region did not.
+    /// If it gets none now, that is final.
     pub(crate) async fn call_once_more(
         &self,
         service: &Service,

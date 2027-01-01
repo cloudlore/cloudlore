@@ -524,6 +524,7 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
     );
     let own = login.has_region.then_some(login.region.as_str());
     let before = regions::of_copy(&work.out, account.account());
+    let mut no_answer = BTreeSet::new();
     let (regions, is_known) = match wanted {
         Wanted::These(names) => (names, true),
         Wanted::SameAsBefore if !before.is_empty() => {
@@ -534,6 +535,13 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
             match regions::find(&account, own, &before).await? {
                 Found::These(regions) => (regions, true),
                 Found::OnlySetup(region) => (BTreeSet::from([region]), false),
+                Found::Partly {
+                    regions,
+                    no_answer: silent,
+                } => {
+                    no_answer = silent;
+                    (regions, false)
+                }
                 Found::NoneChosen => {
                     println!("No region chosen, so nothing was copied.");
                     return Ok(false);
@@ -547,7 +555,7 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
     let show = |progress: Progress<'_>| bar.set(progress);
     let is_asking = || client.is_waiting_for_keys();
     let mut snapshot = bar
-        .during(is_asking, account.collect(&regions, &show))
+        .during(is_asking, account.collect(&regions, &no_answer, &show))
         .await?;
     if is_known {
         let known = (REGIONS_KNOWN.to_owned(), "true".to_owned());
