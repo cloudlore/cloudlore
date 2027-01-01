@@ -42,6 +42,8 @@ fn what_something_is_attached_to_needs_it() {
     let text = used_by(&copy, "www");
     let outside = "- used_by: arn:aws:elasticloadbalancing:::x (not in this copy)";
     assert_eq!(section(&text, "Used by:"), [outside]);
+    // cloudlore may only not collect it, so nobody may say that this is no use.
+    assert!(!text.contains("None of these"), "{text}");
     let text = open(&copy).unused(Some("certificate")).unwrap();
     assert!(
         text.starts_with(&format!(

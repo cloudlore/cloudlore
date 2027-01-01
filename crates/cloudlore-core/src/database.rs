@@ -138,8 +138,10 @@ AND NOT (r.service || '/' || r.type IN (WHOLES) AND EXISTS (
         WHERE t.service || '/' || t.type || ' ' || l.kind || ' ' || f.service || '/' || f.type
             IN (OWN_PARTS)
     )
-    SELECT 1 FROM part p JOIN links l ON l.to_id = p.id JOIN resources f ON f.id = l.from_id
-    WHERE p.id != r.id AND IS_USE AND l.from_id NOT IN (SELECT id FROM part)
+    SELECT l.from_id FROM part p JOIN links l ON l.to_id = p.id JOIN resources f ON f.id = l.from_id
+    WHERE p.id != r.id AND IS_USE
+    -- `NOT IN` would work out all parts again for every link.
+    EXCEPT SELECT id FROM part
 )) AND NOT EXISTS (
     SELECT 1 FROM links l WHERE l.from_id = r.id AND l.kind IN FROM_USED
     -- What is not in this copy may be deleted. A wildcard may fit something that is here.

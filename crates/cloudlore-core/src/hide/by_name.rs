@@ -33,6 +33,7 @@ const FREE_FIELDS: &[&str] = &[
     "eventpattern",
     "filterpolicy",
     "options",
+    "providerdetails",
     "requestparameters",
     "responseparameters",
 ];

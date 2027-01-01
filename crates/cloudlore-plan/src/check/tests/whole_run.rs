@@ -381,7 +381,7 @@ fn only_a_global_plan_has_a_region_in_its_arns() {
     );
     let why = "ecs: type `cluster`: only a global plan can have a region in its ARN";
     assert!(found.iter().any(|problem| problem == why), "{found:?}");
-    let refs = "name = 'name'\nrefs = ['ecs.us-east-1.amazonaws.com/{name}']";
+    let refs = "name = 'name'\nrefs = ['my-ecs-us-east-1.amazonaws.com/{name}']";
     let found = run_with("fixed-region-ref", plan, "name = 'name'", refs);
     let why = "ecs: type `cluster`: only a global plan can have a region in refs";
     assert!(found.iter().any(|problem| problem == why), "{found:?}");

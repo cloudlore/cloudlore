@@ -123,3 +123,25 @@ fn names_count_in_every_field_that_users_fill() {
         );
     }
 }
+
+/// A service to sign in with decides which settings it has. AWS can add one at any time.
+#[test]
+fn names_count_in_the_settings_of_a_service_to_sign_in_with() {
+    let kept = json!({
+        "client_id": "shop-web",
+        "authorize_scopes": "openid email",
+        "oidc_issuer": "https://login.example.com",
+        "IDPSignout": "true",
+    });
+    let mut details = kept.clone();
+    let mut expected = kept;
+    // The last one is only an address. Its name sounds like a secret, and hiding it does no harm.
+    for name in ["client_secret_2", "Client_Secret", "api_key", "token_url"] {
+        details[name] = SECRET.into();
+        expected[name] = "[hidden]".into();
+    }
+    assert_eq!(
+        config(json!({"Get": {"ProviderDetails": details}})),
+        json!({"Get": {"ProviderDetails": expected}})
+    );
+}

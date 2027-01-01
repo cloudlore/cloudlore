@@ -171,7 +171,14 @@ pub fn limits(text: &str) -> Option<(i64, i64)> {
         Some((number(least)?, number(rest)?))
     });
     let most = || {
-        let starts = ["maximum value is ", "maximum of ", "maximum: ", "maximum "];
+        let starts = [
+            "maximum and default values are both ",
+            "maximum value is ",
+            "maximum is ",
+            "maximum of ",
+            "maximum: ",
+            "maximum ",
+        ];
         starts.into_iter().find_map(after)
     };
     both.or_else(|| Some((after("minimum ").unwrap_or(0), most()?)))

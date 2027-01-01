@@ -456,6 +456,26 @@ fn unused_in_a_large_account() {
     let view = start.elapsed();
     println!("`sql` on the view `unused`, same copy: {view:?}");
     assert!(command.as_secs() < 5 && view.as_secs() < 5);
+    // Groups that name each other in their rules, in one network.
+    let group = |n: u32| format!("arn:aws:ec2:::security-group/g{}", n % 3_000);
+    let mut all: Vec<RawResource> = (0..3_000)
+        .map(|n| {
+            let mut one = resource("ec2", "security-group", &format!("g{n}"));
+            link(&mut one, "in_network", "arn:aws:ec2:::vpc/main");
+            for other in 1..4 {
+                link(&mut one, "allows_from", &group(n + other));
+            }
+            one
+        })
+        .collect();
+    all.push(resource("ec2", "vpc", "main"));
+    let copy = Copy::write("ask-large-network", all, Status::Ok);
+    let start = std::time::Instant::now();
+    let text = used_by(&copy, "vpc/main");
+    let network = start.elapsed();
+    println!("`used-by` of a network with 3,000 security groups: {network:?}");
+    assert!(text.contains("None of these is a use."), "{text}");
+    assert!(network.as_secs() < 5);
 }
 
 /// A policy for all policies says nothing about whether someone uses it.

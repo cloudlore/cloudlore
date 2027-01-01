@@ -144,6 +144,11 @@ fn a_page_is_not_larger_than_the_documentation_says() {
         ),
         ("Constraints: minimum 20; maximum 50.", Some((20, 50))),
         ("The maximum of 200 items", Some((0, 200))),
+        ("The maximum is 100.", Some((0, 100))),
+        (
+            "The maximum and default values are both 100.",
+            Some((0, 100)),
+        ),
         ("The maximum number of records to return", None),
         ("The time between two calls and others", None),
     ] {

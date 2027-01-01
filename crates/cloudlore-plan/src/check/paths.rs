@@ -82,14 +82,14 @@ pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
         }));
     }
     for link in &rules.links.link {
-        let why = wrong_target(link);
+        let why = wrong_target(link, rules.plan.global);
         found.extend(why.map(|why| format!("links: {}: {why}", link.field)));
     }
     found
 }
 
 /// What is wrong with how a link finds the other resource.
-fn wrong_target(link: &TypedField) -> Option<String> {
+fn wrong_target(link: &TypedField, is_global: bool) -> Option<String> {
     let text = |why: &str| Some(why.to_string());
     if link.names.is_none() && !link.or_names.is_empty() {
         return text("or_names needs names");
@@ -98,12 +98,9 @@ fn wrong_target(link: &TypedField) -> Option<String> {
         return text("names and arn cannot be together");
     }
     let or_arn = link.with.as_ref().and_then(|with| with.or_arn.as_deref());
-    if [link.arn.as_deref(), or_arn]
-        .into_iter()
-        .flatten()
-        .any(has_region)
-    {
-        return text("an ARN needs {region}, not a fixed one");
+    let mut arns = [link.arn.as_deref(), or_arn].into_iter().flatten();
+    if let Some(why) = arns.find_map(|arn| wrong_arn(arn, is_global)) {
+        return Some(why);
     }
     if link.arn.as_ref().is_some_and(|arn| !arn.contains("{}")) {
         return text("the ARN has no {}");
@@ -123,6 +120,29 @@ fn wrong_target(link: &TypedField) -> Option<String> {
         return text("with: or_arn is for when there is no {with}");
     }
     (!has_place).then(|| "with: the ARN has no {with}".to_string())
+}
+
+/// What is wrong with the template of an ARN. A wrong one never leads anywhere.
+fn wrong_arn(arn: &str, is_global: bool) -> Option<String> {
+    for part in arn.split('{').skip(1) {
+        let name = part.split('}').next().unwrap_or_default();
+        if !["", "region", "account", "with"].contains(&name) {
+            return Some(format!("nothing gives a value for {{{name}}}"));
+        }
+    }
+    let parts: Vec<&str> = arn.splitn(6, ':').collect();
+    let ["arn", "aws", _, region, account, _] = parts.as_slice() else {
+        return Some(format!("{arn} is not an ARN"));
+    };
+    if !["", "{account}"].contains(account) {
+        return Some(format!("{arn} is not an ARN"));
+    }
+    match *region {
+        "{region}" if is_global => Some("a global plan has no {region}".to_string()),
+        "" | "{region}" => None,
+        fixed if is_global && has_region(fixed) => None,
+        _ => Some("an ARN needs {region}, not a fixed one".to_string()),
+    }
 }
 
 /// The first step of a path after which the same type can come again, if the path goes on with a

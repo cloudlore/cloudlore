@@ -166,12 +166,40 @@ fn another_part_of_an_arn_has_to_be_there() {
         ),
         ("arn = 'arn:aws:x:::a'", "the ARN has no {}"),
         (
+            "arn = 'arn:aws:x:{reigon}:{account}:{}'",
+            "nothing gives a value for {reigon}",
+        ),
+        (
+            "arn = 'arn:aws:x:REGION:{account}:{}'",
+            "an ARN needs {region}, not a fixed one",
+        ),
+        (
+            "arn = 'arn:aws:x:{account}:{}'",
+            "arn:aws:x:{account}:{} is not an ARN",
+        ),
+        (
             &good.replace(" }", ", or_arn = 'arn:aws:x:::a' }"),
             "with: or_arn has no {}",
         ),
     ] {
         assert_eq!(link(rule), [format!("links: GetThing.Env.Value: {why}")]);
     }
+    // There, `{region}` is the word `global`.
+    let in_global = |region: &str| {
+        let text = format!(
+            "[[link]]\ntype = 'thing'\nkind = 'watches'\nfield = 'GetThing.Env.Value'\n\
+             arn = 'arn:aws:x:{region}:{{account}}:{{}}'"
+        );
+        with_rules(|rules| {
+            rules.plan.global = true;
+            rules.links = toml::from_str(&text).unwrap();
+        })
+    };
+    assert_eq!(in_global("us-east-1"), nothing);
+    assert_eq!(
+        in_global("{region}"),
+        ["links: GetThing.Env.Value: a global plan has no {region}"]
+    );
     let without = "arn = 'arn:aws:x:::{with}/{}'";
     assert_eq!(
         link(without),

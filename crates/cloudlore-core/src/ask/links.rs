@@ -45,9 +45,15 @@ impl Copy {
         Ok(doubts)
     }
 
-    /// Whether `unused` has it in one of its lists.
+    /// Whether `unused` has it in one of its lists, and not only because what uses it is not in this
+    /// copy. Then cloudlore may just not collect that.
     fn is_unused(&self, resource: &Resource) -> rusqlite::Result<bool> {
-        let query = format!("r.id = ?1 AND {}", not_used());
+        let query = format!(
+            "r.id = ?1 AND NOT EXISTS (SELECT 1 FROM links l WHERE l.from_id = r.id
+                 AND l.kind IN ('attached_to', 'used_by') AND l.to_id IS NULL)
+             AND {}",
+            not_used()
+        );
         Ok(!self.resources(&query, &resource.id)?.is_empty())
     }
 

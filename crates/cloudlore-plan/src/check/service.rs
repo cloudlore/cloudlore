@@ -199,10 +199,11 @@ pub fn fixed_regions(plan: &Table) -> Vec<String> {
 /// Whether a text names a region, such as `us-east-1`.
 pub fn has_region(text: &str) -> bool {
     text.split([':', '.', '/']).any(|part| {
+        // The region can be at the end of a longer name.
         let parts: Vec<&str> = part.split('-').collect();
         let is_word =
             |word: &&str| !word.is_empty() && word.bytes().all(|b| b.is_ascii_lowercase());
-        match parts.as_slice() {
+        (0..parts.len()).any(|start| match &parts[start..] {
             [area, middle @ .., number] => {
                 area.len() == 2
                     && is_word(area)
@@ -211,7 +212,7 @@ pub fn has_region(text: &str) -> bool {
                     && number.parse::<u8>().is_ok()
             }
             _ => false,
-        }
+        })
     })
 }
 

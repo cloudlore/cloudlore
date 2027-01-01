@@ -1128,6 +1128,10 @@ def dynamodb(s):
             if command == "describe-table" and answer:
                 key = (answer["Table"].get("SSEDescription") or {}).get("KMSMasterKeyArn")
                 s.link("dynamodb/table", arn, "encrypted_by", KEY, key)
+            if command == "describe-kinesis-streaming-destination":
+                for x in (answer or {}).get("KinesisDataStreamDestinations") or []:
+                    if x.get("DestinationStatus") in ("ACTIVE", "UPDATING"):
+                        s.link("dynamodb/table", arn, "sends_to", "kinesis/stream", x["StreamArn"])
         s.settings("table", arn, None, "get-resource-policy", s.ask("get-resource-policy", f"--resource-arn={arn}"))
 
     s.many(details, tables)

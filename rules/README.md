@@ -25,7 +25,7 @@ Link rules can do a little more than name a field:
 - `note` says what the link is for, such as the role that ECS uses to start containers.
 - `strip` removes a fixed start before the lookup. `when` applies a rule only if another field has a given value. `if_found` drops the link if the target was not collected.
 - `**` in a field stands for any fields in between, also none, such as in `GetWebACL.WebACL.**.SearchString`. WAF puts rules into rules, and Firehose has the same setting in every kind of destination. `**[key=value]` only goes on at the places where that field has that value. It works in `rules/sensitive/` too, without the filter. If a type can have itself inside, a hide rule needs it, or the check fails.
-- `with` fills `{with}` in `arn` from another setting near the field. An alarm names the cluster and the service apart, and only both together are one service. `or_arn` is the ARN if the other setting is missing.
+- `with` fills `{with}` in `arn` from another setting near the field. An alarm names the cluster and the service apart, and only both together are one service. `or_arn` is the ARN if the other setting is missing. An ARN has `{region}`, or a fixed region if the service is global.
 - `split` reads one text with several IDs, separated by commas. Other rules never split, because a role name can have a comma.
 - `parent_link`, in a plan, links something to the resource it was listed for, such as a stage to its API.
 
