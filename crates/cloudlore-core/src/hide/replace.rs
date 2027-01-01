@@ -4,6 +4,7 @@ use regex::Regex;
 
 use super::ends::{Found, Quotes};
 use super::looks::{is_code, is_long_code, is_made_up, is_plain_path, is_random, is_variable};
+use super::settings::has_more_words;
 use super::{HIDDEN, Hider};
 
 /// Replaces every secret that `pattern` finds. Nothing if there is none.
@@ -42,7 +43,12 @@ pub(super) fn replace(
                 && found.name("open").is_none()
                 && hider
                     .plain
-                    .is_setting(&text[..start.end()], &text[start.end()..whole.end()]);
+                    .is_setting(&text[..start.end()], &text[start.end()..whole.end()])
+                && !has_more_words(
+                    &text[..start.end()],
+                    &text[start.end()..whole.end()],
+                    &text[whole.end()..],
+                );
             let is_other = found
                 .name("signs")
                 .is_some_and(|signs| !hider.ends.is_value(signs.as_str()));

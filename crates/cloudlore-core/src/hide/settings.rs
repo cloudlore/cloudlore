@@ -56,6 +56,25 @@ const PLAIN_SETTINGS: &[(&str, &str)] = &[
 /// Characters of the name of a setting that are looked at.
 const MAX_NAME: usize = 100;
 
+/// Whether the value only starts with a word such as `none`, as in `password: none of them`. One more
+/// name, a remark or an option behind it is no part of the value.
+pub(super) fn has_more_words(name: &str, value: &str, behind: &str) -> bool {
+    let is_word = ["true", "false", "none", "null", "n/a"]
+        .iter()
+        .any(|word| value.trim().eq_ignore_ascii_case(word));
+    let blank = [' ', '\t'];
+    // Not the whole line, because it can be long and have many such names.
+    let next = behind.trim_start_matches(blank).split(char::is_whitespace);
+    is_word
+        && name.trim_end().ends_with(':')
+        && behind.starts_with(blank)
+        && next.take(1).any(|next| {
+            !next.is_empty()
+                && !next.contains([':', '='])
+                && !next.starts_with(|c: char| "#(/-&|;,}])".contains(c))
+        })
+}
+
 /// See [`PLAIN_SETTINGS`].
 pub(super) struct Plain(Vec<(Regex, Regex)>);
 

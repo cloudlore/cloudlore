@@ -374,3 +374,28 @@ fn a_header_in_code_is_hidden() {
         assert_eq!(hider.text(text).as_str(), wanted);
     }
 }
+
+/// On a line of its own, all words are the password, also if the first one could be a setting.
+#[test]
+fn a_password_can_start_with_a_word_of_settings() {
+    let hider = Hider::new(Vec::new()).unwrap();
+    for (text, wanted) in [
+        ("password: true horse battery", "password: [hidden]"),
+        (
+            "password: none Zq7mRk2Lp9Xw\nuser: ann",
+            "password: [hidden]\nuser: ann",
+        ),
+        ("Password: null and void", "Password: [hidden]"),
+        ("password: none", "password: none"),
+        ("password: none\nuser: ann", "password: none\nuser: ann"),
+        (
+            "password: true # from the form",
+            "password: true # from the form",
+        ),
+        ("password: none, user: ann", "password: none, user: ann"),
+        ("password: none user: ann", "password: none user: ann"),
+        ("password: none user=ann", "password: none user=ann"),
+    ] {
+        assert_eq!(hider.text(text).as_str(), wanted);
+    }
+}
