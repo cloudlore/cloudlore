@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
-use std::process::Output;
+use std::process::{Command, Output};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
@@ -62,12 +62,16 @@ fn account(all: &'static [(&'static str, &'static [&'static str])]) -> FakeAws {
 }
 
 fn sync(home: &Path, aws: &FakeAws, options: &[&str]) -> Output {
-    cloudlore(home, &aws.url)
+    sync_command(home, aws, options).output().unwrap()
+}
+
+fn sync_command(home: &Path, aws: &FakeAws, options: &[&str]) -> Command {
+    let mut command = cloudlore(home, &aws.url);
+    command
         .args(["sync", "--only", "sqs", "--out", "out", "--test-allowlist"])
         .arg(workspace("testdata/allowlist.toml"))
-        .args(options)
-        .output()
-        .unwrap()
+        .args(options);
+    command
 }
 
 fn rows(home: &Path, sql: &str) -> Vec<String> {
@@ -655,4 +659,26 @@ fn a_dry_run_shows_how_regions_are_found() {
         "{output:?}"
     );
     assert!(aws.calls().is_empty());
+}
+
+/// As with `| head -1`, where the reader is gone before cloudlore is done.
+#[test]
+fn a_sync_goes_on_if_nobody_reads_what_it_prints() {
+    let (home, aws) = (
+        TempDir::new(),
+        account(&[("us-east-1", &["a"]), ("eu-west-1", &["b"])]),
+    );
+    let run = |options: &[&str]| {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let output = sync_command(home.path(), &aws, options)
+            .stdout(writer)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{options:?}: {output:?}");
+    };
+    run(&["--dry-run"]);
+    assert!(aws.calls().is_empty());
+    run(&[]);
+    assert_eq!(rows(home.path(), IDS).len(), 2);
 }
