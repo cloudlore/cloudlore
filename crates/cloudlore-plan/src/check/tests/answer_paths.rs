@@ -166,6 +166,26 @@ fn another_part_of_an_arn_has_to_be_there() {
         ),
         ("arn = 'arn:aws:x:::a'", "the ARN has no {}"),
         (
+            "arn = 'arn:aws:x:::{parent}/{}'",
+            "{parent}: no list for this type has a parent_link",
+        ),
+        (
+            "arn = 'arn:aws:x:::{}'\nbelow = true",
+            "below looks for a ref, so names and arn do nothing",
+        ),
+        (
+            "named_by = { at = 'GetThing.Env', key = '{Name}' }",
+            "named_by needs names",
+        ),
+        (
+            "names = 'thing'\nnamed_by = { at = 'GetThing.Env', key = 'Name' }",
+            "named_by: the key has no field",
+        ),
+        (
+            "names = 'thing'\narn = '{nam}'\nnamed_by = { at = 'GetThing.Env', key = '{Name}' }",
+            "nothing gives a value for {nam}",
+        ),
+        (
             "arn = 'arn:aws:x:{reigon}:{account}:{}'",
             "nothing gives a value for {reigon}",
         ),
@@ -183,6 +203,13 @@ fn another_part_of_an_arn_has_to_be_there() {
         ),
     ] {
         assert_eq!(link(rule), [format!("links: GetThing.Env.Value: {why}")]);
+    }
+    for good in [
+        "arn = 'arn:aws:x:::on/{name}'",
+        "below = true",
+        "names = 'thing'\narn = 'x:{}'\nnamed_by = { at = 'GetThing.Env', key = 'x:{Name}' }",
+    ] {
+        assert_eq!(link(good), nothing);
     }
     // There, `{region}` is the word `global`.
     let in_global = |region: &str| {

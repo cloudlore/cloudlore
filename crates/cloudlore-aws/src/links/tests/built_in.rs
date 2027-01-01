@@ -21,6 +21,28 @@ fn nested(path: &str, value: Value) -> Value {
         })
 }
 
+/// Adds the fields of `other` at the same places.
+fn add(value: &mut Value, other: Value) {
+    match (value, other) {
+        (Value::Object(own), Value::Object(other)) => {
+            for (key, field) in other {
+                add(own.entry(key).or_insert(Value::Null), field);
+            }
+        }
+        (Value::Array(own), Value::Array(other)) => {
+            for (item, other) in own.iter_mut().zip(other) {
+                add(item, other);
+            }
+        }
+        // `nested` only makes a list for a step with a filter.
+        (value @ Value::Object(_), Value::Array(other)) => {
+            *value = json!([value.take()]);
+            add(value, other.into());
+        }
+        (value, other) => *value = other,
+    }
+}
+
 /// The list with this name, at any depth.
 fn list_in<'a>(value: &'a mut Value, name: &str) -> Option<&'a mut Vec<Value>> {
     let fields = match value {
@@ -41,7 +63,7 @@ fn list_in<'a>(value: &'a mut Value, name: &str) -> Option<&'a mut Vec<Value>> {
 }
 
 /// The rules of every service, and the real hiding.
-struct Real {
+pub(super) struct Real {
     rules: BTreeMap<String, Vec<LinkRule>>,
     with_parts: HashSet<String>,
     finder: Finder,
@@ -49,7 +71,7 @@ struct Real {
 }
 
 impl Real {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let plans: Vec<_> = crate::available_services()
             .into_iter()
             .flat_map(|name| crate::Plan::load(name).unwrap())
@@ -73,7 +95,14 @@ impl Real {
         }
     }
 
-    fn sample(&self, id: &str, name: &str, arn: &str, refs: Vec<String>, config: Value) -> Found {
+    pub(super) fn sample(
+        &self,
+        id: &str,
+        name: &str,
+        arn: &str,
+        refs: Vec<String>,
+        config: Value,
+    ) -> Found {
         let mut found = queue(name, config, &[]);
         let (service, kind) = id.split_once('/').unwrap();
         found.resource.service = service.into();
@@ -85,7 +114,7 @@ impl Real {
         found
     }
 
-    fn connect(&self, all: &mut [Found]) {
+    pub(super) fn connect(&self, all: &mut [Found]) {
         let rules = self.rules.iter();
         let rules = rules.map(|(name, rules)| (name.as_str(), rules.as_slice()));
         self.finder.connect(all, &rules.collect(), &self.hider);
@@ -115,9 +144,11 @@ impl<'a> Line<'a> {
         let (kind, to) = link
             .split_once(if reverse { " <- " } else { " -> " })
             .unwrap();
-        let target = to
-            .split_once(" by ")
-            .map(|(name, key)| (name, targets[name].as_table().unwrap(), key));
+        let other = line.get("target").and_then(toml::Value::as_table);
+        let target = to.split_once(" by ").map(|(name, key)| {
+            let known = || targets[name].as_table().unwrap();
+            (name, other.unwrap_or_else(known), key)
+        });
         let text = match target {
             Some((_, target, key)) => target[key].as_str().unwrap(),
             None if to == "itself" => OWN,
@@ -161,13 +192,17 @@ impl<'a> Line<'a> {
             list.push(serde_json::to_value(other).unwrap());
         }
         if let Some(path) = self.more.get("only_if").filter(|_| with_condition) {
-            let other = nested(path.as_str().unwrap(), json!({}));
-            for (call, fields) in other.as_object().unwrap() {
-                let own = config[call].as_object_mut().unwrap();
-                own.extend(fields.as_object().unwrap().clone());
-            }
+            add(&mut config, nested(path.as_str().unwrap(), json!({})));
         }
-        let mut all = vec![real.sample(self.own, "own", OWN, Vec::new(), config)];
+        let mut own = real.sample(self.own, "own", OWN, Vec::new(), config);
+        own.parent = self.more.get("parent").map(|parent| FoundLink {
+            kind: "member_of".to_owned(),
+            to_ref: parent.as_str().unwrap().to_owned(),
+            source_field: String::new(),
+            detail: String::new(),
+            by_wildcard: false,
+        });
+        let mut all = vec![own];
         if let Some((kind, target, _)) = self.target.filter(|_| with_target) {
             let get = |key: &str| target[key].as_str().unwrap();
             let others = target
@@ -176,7 +211,10 @@ impl<'a> Line<'a> {
             let refs = others
                 .map(|(_, value)| value.as_str().unwrap().into())
                 .collect();
-            all.push(real.sample(kind, get("name"), get("arn"), refs, json!({})));
+            let settings = self.more.get("settings").cloned();
+            let settings = settings.unwrap_or_else(|| toml::Table::new().into());
+            let settings = serde_json::to_value(settings).unwrap();
+            all.push(real.sample(kind, get("name"), get("arn"), refs, settings));
         }
         real.connect(&mut all);
         let from = if self.reverse && with_target {
@@ -350,7 +388,12 @@ fn every_type_is_known_by_its_other_names() {
             let finds = plan.list.iter().flat_map(|list| &list.find);
             let finds = finds.map(|find| (&find.kind, &find.refs));
             let joins = plan.join.iter().map(|join| (&join.kind, &join.refs));
-            for (kind, refs) in finds.chain(joins).filter(|(_, refs)| !refs.is_empty()) {
+            let details = plan
+                .detail
+                .iter()
+                .map(|detail| (&detail.kind, &detail.refs));
+            let all = finds.chain(joins).chain(details);
+            for (kind, refs) in all.filter(|(_, refs)| !refs.is_empty()) {
                 let own = format!("{}/{kind}", plan.service.name);
                 found.entry(own).or_default().extend(refs.iter().cloned());
             }

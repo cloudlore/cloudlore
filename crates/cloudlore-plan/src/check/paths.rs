@@ -82,7 +82,7 @@ pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
         }));
     }
     for link in &rules.links.link {
-        let why = wrong_target(link, rules.plan.global);
+        let why = wrong_target(link, rules.plan.global).or_else(|| no_parent(link, &rules.plan));
         found.extend(why.map(|why| format!("links: {}: {why}", link.field)));
     }
     found
@@ -94,15 +94,28 @@ fn wrong_target(link: &TypedField, is_global: bool) -> Option<String> {
     if link.names.is_none() && !link.or_names.is_empty() {
         return text("or_names needs names");
     }
-    if link.names.is_some() && link.arn.is_some() {
+    if link.below && (link.names.is_some() || link.arn.is_some()) {
+        return text("below looks for a ref, so names and arn do nothing");
+    }
+    if let Some(by) = &link.named_by {
+        if link.names.is_none() {
+            return text("named_by needs names");
+        }
+        if by.fields().next().is_none() {
+            return text("named_by: the key has no field");
+        }
+    } else if link.names.is_some() && link.arn.is_some() {
         return text("names and arn cannot be together");
     }
     let or_arn = link.with.as_ref().and_then(|with| with.or_arn.as_deref());
     let mut arns = [link.arn.as_deref(), or_arn].into_iter().flatten();
-    if let Some(why) = arns.find_map(|arn| wrong_arn(arn, is_global)) {
+    let is_arn = link.named_by.is_none();
+    if let Some(why) = arns.find_map(|arn| wrong_arn(arn, is_arn, is_global)) {
         return Some(why);
     }
-    if link.arn.as_ref().is_some_and(|arn| !arn.contains("{}")) {
+    // A field can also only say that something is on.
+    let has_part = |arn: &String| arn.contains("{}") || arn.contains("{name}");
+    if link.arn.as_ref().is_some_and(|arn| !has_part(arn)) {
         return text("the ARN has no {}");
     }
     let has_place = link.arn.as_ref().is_some_and(|arn| arn.contains("{with}"));
@@ -122,13 +135,25 @@ fn wrong_target(link: &TypedField, is_global: bool) -> Option<String> {
     (!has_place).then(|| "with: the ARN has no {with}".to_string())
 }
 
-/// What is wrong with the template of an ARN. A wrong one never leads anywhere.
-fn wrong_arn(arn: &str, is_global: bool) -> Option<String> {
+/// Only a link to its parent says what the parent of a resource is.
+fn no_parent(link: &TypedField, plan: &Plan) -> Option<String> {
+    let needs_one = link.arn.as_ref()?.contains("{parent}");
+    let mut lists = plan.list.iter().filter(|list| list.parent_link.is_some());
+    let has_one = lists.any(|list| list.finds().iter().any(|find| find.kind == link.kind));
+    (needs_one && !has_one).then(|| "{parent}: no list for this type has a parent_link".to_string())
+}
+
+/// What is wrong with the template of an ARN, or of another text to look for. A wrong one never leads
+/// anywhere.
+fn wrong_arn(arn: &str, is_arn: bool, is_global: bool) -> Option<String> {
     for part in arn.split('{').skip(1) {
         let name = part.split('}').next().unwrap_or_default();
-        if !["", "region", "account", "with"].contains(&name) {
+        if !["", "region", "account", "with", "name", "parent"].contains(&name) {
             return Some(format!("nothing gives a value for {{{name}}}"));
         }
+    }
+    if !is_arn {
+        return None;
     }
     let parts: Vec<&str> = arn.splitn(6, ':').collect();
     let ["arn", "aws", _, region, account, _] = parts.as_slice() else {

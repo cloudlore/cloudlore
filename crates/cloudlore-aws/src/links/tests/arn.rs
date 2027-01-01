@@ -3,7 +3,7 @@
 use cloudlore_core::glob;
 
 use super::*;
-use crate::links::arn::plain_host;
+use crate::links::arn::{innermost, only_host, plain_host};
 
 #[test]
 fn base64_with_every_kind_of_character_is_read() {
@@ -83,5 +83,21 @@ fn only_a_wildcard_in_the_name_covers_a_resource() {
         ),
     ] {
         assert_eq!(is_wildcard_for(text, id), wanted, "{text}");
+    }
+}
+
+#[test]
+fn only_an_address_without_a_path_gives_its_host() {
+    for (text, host) in [
+        (
+            "https://Abc.lambda-url.us-east-1.on.aws/",
+            Some("abc.lambda-url.us-east-1.on.aws"),
+        ),
+        ("https://abc.example.com", Some("abc.example.com")),
+        ("https://sqs.us-east-1.amazonaws.com/1/jobs", None),
+        ("https://user:secret@example.com/", None),
+        ("abc.example.com", None),
+    ] {
+        assert_eq!(only_host(text).as_deref(), host, "{text}");
     }
 }

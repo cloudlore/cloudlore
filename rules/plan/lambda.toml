@@ -18,7 +18,7 @@ per_second = 15
 
 [[limit]]
 call = "ListFunctions"
-reason = "Published versions of a function are not read. They can have a role, a network, keys, a dead-letter queue or topic, an image, a file system and a log group of their own."
+reason = "Published versions of a function are not read. They can have a role, a network, keys, a dead-letter queue or topic, an image, a file system and a log group of their own. Those that CloudFront runs write to groups called /aws/lambda/us-east-1.NAME in the regions of the visitors."
 hides_use = ["iam/role", "ec2/subnet", "ec2/security-group", "kms/key", "sqs/queue", "sns/topic", "logs/log-group", "ecr/repository", "efs/file-system", "efs/access-point"]
 about = ["lambda/function"]
 
@@ -40,6 +40,8 @@ name = "FunctionName"
 arn = "FunctionArn"
 arn_like = "arn:aws:lambda:{region}:{account}:function:{name}"
 has_parts = true
+# What CloudFront calls it in the metrics of other regions, if it runs there
+refs = ["{region}.{name}"]
 # Lambda returns this instead of the environment variables when it cannot decrypt them.
 gaps = ["Environment.Error", "ImageConfigResponse.Error", "RuntimeVersionConfig.Error"]
 
@@ -73,6 +75,7 @@ about = ["lambda/function"]
 call = "ListFunctionUrlConfigs"
 list = "FunctionUrlConfigs"
 http = "GET /2021-10-31/functions/{FunctionName}/urls"
+refs = ["FunctionUrlConfigs.FunctionUrl"]
 type = "function"
 bind = { FunctionName = "FunctionName" }
 paging = { input = "Marker", output = "NextMarker" }
@@ -233,6 +236,6 @@ reason = "Not collected yet. The provisioned concurrency of a function is not sh
 
 [[skip]]
 call = "ListVersionsByFunction"
-reason = "Published versions of a function are not read. They can have a role, a network, keys, a dead-letter queue or topic, an image, a file system and a log group of their own."
+reason = "Published versions of a function are not read. They can have a role, a network, keys, a dead-letter queue or topic, an image, a file system and a log group of their own. Those that CloudFront runs write to groups called /aws/lambda/us-east-1.NAME in the regions of the visitors."
 hides_use = ["iam/role", "ec2/subnet", "ec2/security-group", "kms/key", "sqs/queue", "sns/topic", "logs/log-group", "ecr/repository", "efs/file-system", "efs/access-point"]
 about = ["lambda/function"]

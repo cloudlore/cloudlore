@@ -84,6 +84,8 @@ call = "DescribeUserPoolDomain"
 type = "user-pool"
 after = "DescribeUserPool"
 bind = { Domain = "UserPool.CustomDomain" }
+# A DNS record for the domain leads there.
+refs = ["DomainDescription.CloudFrontDistribution"]
 
 [[detail]]
 call = "GetUserPoolMfaConfig"

@@ -73,6 +73,8 @@ fn values_that_name_nothing_are_ignored() {
         when: None,
         or_names: Vec::new(),
         with: None,
+        named_by: None,
+        below: false,
     };
     let rules = HashMap::from([("sqs", std::slice::from_ref(&rule))]);
     let hider = Hider::new(Vec::new()).unwrap();
@@ -168,6 +170,8 @@ fn a_link_says_what_every_statement_allows() {
         when: None,
         or_names: Vec::new(),
         with: None,
+        named_by: None,
+        below: false,
     };
     let rules = HashMap::from([("sqs", std::slice::from_ref(&rule))]);
     let hider = Hider::new(Vec::new()).unwrap();
@@ -366,4 +370,137 @@ fn a_name_that_two_have_is_not_one_that_is_gone() {
 fn a_wildcard_that_fits_nothing_is_one_link() {
     let config = json!({"Get": {"Dead": arn("zz*")}});
     assert_eq!(targets(config, &[("a", &[])]), [arn("zz*")]);
+}
+
+/// The name of a log group says which database writes to it, and no setting does.
+#[test]
+fn an_arn_can_have_the_name_of_the_resource_and_of_its_parent() {
+    let text = format!("arn = '{}'\nif_found = true", arn("logs-{parent}-{name}"));
+    let rule: LinkRule = toml::from_str(&format!(
+        "type = 'queue'\nfield = 'Get.Level'\nkind = 'logs_to'\nignore = ['OFF']\n{text}"
+    ))
+    .unwrap();
+    let run = |level: &str, parent: Option<&str>| {
+        let mut own = queue("prod", json!({"Get": {"Level": level}}), &[]);
+        own.parent = parent.map(|parent| FoundLink {
+            kind: "member_of".into(),
+            to_ref: parent.into(),
+            source_field: String::new(),
+            detail: String::new(),
+            by_wildcard: false,
+        });
+        let others = ["logs-abc-prod", "logs-abc-prod2", "logs-abcd-prod", "INFO"];
+        let others = others.iter().map(|name| queue(name, json!({}), &[]));
+        by_rule(&rule, std::iter::once(own).chain(others).collect())
+    };
+    let api = "arn:aws:apigateway:us-east-1::/restapis/abc";
+    let found: Vec<String> = run("INFO", Some(api))
+        .into_iter()
+        .map(|link| link.1)
+        .collect();
+    assert_eq!(found, [api.to_owned(), arn("logs-abc-prod")]);
+    assert_eq!(run("OFF", Some(api)).len(), 1, "the setting is off");
+    assert!(run("INFO", None).is_empty());
+}
+
+/// Such as an image that is pulled through a rule for everything below `hub/`.
+#[test]
+fn the_longest_start_of_a_path_wins() {
+    let rule: LinkRule = toml::from_str(
+        "type = 'queue'\nfield = 'Get.Image'\nkind = 'reads_from'\nbelow = true\nif_found = true",
+    )
+    .unwrap();
+    for (image, wanted) in [
+        ("1.ecr/hub/library/nginx:1.27", Some("hub")),
+        ("1.ecr/hub/team/app@sha256:0f", Some("hub-team")),
+        ("1.ecr/hub", None),
+        ("1.ecr/hub2/app", None),
+        ("1.ecr/my/hub/app", None),
+        ("2.ecr/hub/app", None),
+        ("hub/app", None),
+    ] {
+        let found = by_rule(
+            &rule,
+            vec![
+                queue("own", json!({"Get": {"Image": image}}), &[]),
+                queue("hub", json!({}), &["1.ecr/hub/"]),
+                queue("hub-team", json!({}), &["1.ecr/hub/team/"]),
+            ],
+        );
+        let found: Vec<String> = found.into_iter().map(|link| link.1).collect();
+        assert_eq!(found, Vec::from_iter(wanted.map(arn)), "{image}");
+    }
+}
+
+/// An alarm names a metric, and the metric is only in the settings of what makes it.
+#[test]
+fn a_rule_can_find_a_resource_by_one_of_its_settings() {
+    let rule: LinkRule = toml::from_str(
+        "type = 'queue'\nfield = 'Get.Metrics.Name'\nkind = 'watches'\nnames = 'queue'\n\
+         arn = '{with}:{}'\nwith = { at = 'Get.Metrics', field = 'Space' }\n\
+         named_by = { at = 'Get.Filters', key = '{Space}:{Name}' }\nif_found = true",
+    )
+    .unwrap();
+    let writer = |name: &str, region: &str, filters: Value| {
+        let mut one = queue(name, json!({"Get": {"Filters": filters}}), &[]);
+        one.resource.region = region.into();
+        one
+    };
+    let errors = json!({"Space": "Shop", "Name": "errors"});
+    let run = |metrics: Value| {
+        let all = vec![
+            queue("own", json!({"Get": {"Metrics": metrics}}), &[]),
+            writer(
+                "a",
+                "us-east-1",
+                json!([errors, {"Space": "Shop", "Name": "calls"}]),
+            ),
+            writer("b", "us-east-1", json!([errors, errors])),
+            writer("far", "eu-west-1", json!([errors])),
+            writer(
+                "other",
+                "us-east-1",
+                json!([{"Space": "Other", "Name": "errors"}]),
+            ),
+            queue("errors", json!({}), &[]),
+        ];
+        by_rule(&rule, all)
+            .into_iter()
+            .map(|link| link.1)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(run(errors.clone()), [arn("a"), arn("b")]);
+    assert_eq!(run(json!([{"Space": "Shop", "Name": "calls"}])), [arn("a")]);
+    // Each name goes with the one next to it.
+    let crossed = json!([{"Space": "Shop", "Name": "x"}, {"Space": "New", "Name": "errors"}]);
+    assert!(run(crossed).is_empty());
+    assert!(run(json!({"Name": "errors"})).is_empty());
+}
+
+/// A name can also be one of the other ways to write this type.
+#[test]
+fn a_field_for_names_takes_other_ways_to_write_them() {
+    let rule = LinkRule {
+        names: Some("queue".into()),
+        if_found: true,
+        ..rule("Get.Group", "watches")
+    };
+    let run = |text: &str| {
+        let mut other = queue("bucket", json!({}), &["us-east-1.b"]);
+        other.resource.kind = "bucket".into();
+        let all = vec![
+            queue("own", json!({"Get": {"Group": text}}), &[]),
+            queue("login", json!({}), &["us-east-1.login"]),
+            other,
+        ];
+        by_rule(&rule, all)
+            .into_iter()
+            .map(|link| link.1)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(run("login"), [arn("login")]);
+    assert_eq!(run("us-east-1.login"), [arn("login")]);
+    assert_eq!(run(&(arn("login") + ":*")), [arn("login")]);
+    assert!(run("us-east-1.b").iter().all(|to| *to != arn("login")));
+    assert!(run("us-west-2.login").is_empty());
 }

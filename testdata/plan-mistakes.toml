@@ -1245,3 +1245,17 @@ file = "links/cloudwatch.toml"
 old = "arn:aws:ecs:{region}:{account}:service/"
 new = "arn:aws:ecs:us-east-1:{account}:service/"
 expected = "an ARN needs {region}"
+
+[[mistake]]
+name = "the setting that an alarm finds a log group by is gone"
+file = "links/cloudwatch.toml"
+old = "{metricNamespace}:{metricName}"
+new = "{metricNamespace}:{metric}"
+expected = "[[named_by]] DescribeMetricFilters.metricTransformations.metric"
+
+[[mistake]]
+name = "the address of a function is not in the answer"
+file = "plan/lambda.toml"
+old = "refs = [\"FunctionUrlConfigs.FunctionUrl\"]"
+new = "refs = [\"FunctionUrlConfigs.Url\"]"
+expected = "ListFunctionUrlConfigs: refs"

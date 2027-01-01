@@ -292,6 +292,9 @@ pub(crate) struct DetailCall {
     pub(crate) save_as: Option<String>,
     /// The field with the list, if the answer is one. Every call with pages has it.
     pub(crate) list: Option<String>,
+    /// As in [`Find`], but only paths, from the start of the answer.
+    #[serde(default)]
+    pub(crate) refs: Vec<String>,
 }
 
 impl DetailCall {

@@ -48,6 +48,8 @@ items = "Connections"
 name = "Name"
 arn = "ConnectionArn"
 arn_like = "arn:aws:events:{region}:{account}:connection/{name}/{id}"
+# EventBridge keeps the login in a secret that is called like this and then has a random ID.
+refs = ["events!connection/{name}/"]
 
 [[list]]
 call = "ListApiDestinations"
@@ -102,7 +104,7 @@ hides_use = ["events/event-bus", "kms/key"]
 
 [[skip]]
 call = "DescribeConnection"
-reason = "Not collected yet. The secret and the KMS key of a connection are not shown. ListConnections shows that it exists and how it logs in. The answer can hold headers and parameters of the login, so they must be hidden first."
+reason = "Not collected yet. The secret and the KMS key of a connection are not shown, except for a secret that EventBridge named after it. ListConnections shows that it exists and how it logs in. The answer can hold headers and parameters of the login, so they must be hidden first."
 hides_use = ["secretsmanager/secret", "kms/key"]
 about = ["events/connection"]
 often = true

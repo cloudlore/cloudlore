@@ -23,7 +23,18 @@ kind = "reads_from"
 # Where they go, also those that could not be delivered.
 [[link]]
 type = "delivery-stream"
-field = "DescribeDeliveryStream.DeliveryStreamDescription.**.BucketARN"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.S3DestinationDescription.BucketARN"
+kind = "sends_to"
+
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.ExtendedS3DestinationDescription.BucketARN"
+kind = "sends_to"
+
+# A second copy, before the data are changed
+[[link]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**[S3BackupMode=Enabled].S3BackupDescription.BucketARN"
 kind = "sends_to"
 
 [[link]]
@@ -34,7 +45,7 @@ kind = "sends_to"
 # The function that changes them on the way.
 [[link]]
 type = "delivery-stream"
-field = "DescribeDeliveryStream.DeliveryStreamDescription.**.Parameters[ParameterName=LambdaArn].ParameterValue"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.ProcessingConfiguration[Enabled=true].Processors.Parameters[ParameterName=LambdaArn].ParameterValue"
 kind = "invokes"
 
 [[link]]
@@ -50,7 +61,7 @@ note = "what it writes to the bucket"
 
 [[link]]
 type = "delivery-stream"
-field = "DescribeDeliveryStream.DeliveryStreamDescription.**.CloudWatchLoggingOptions.LogGroupName"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.CloudWatchLoggingOptions[Enabled=true].LogGroupName"
 kind = "logs_to"
 names = "logs/log-group"
 if_found = true

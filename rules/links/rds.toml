@@ -141,3 +141,33 @@ names = "iam/role"
 type = "subnet-group"
 field = "DescribeDBSubnetGroups.Subnets.SubnetIdentifier"
 kind = "in_network"
+
+# AWS names these log groups after the database and the kind of log.
+[[link]]
+type = "db-instance"
+field = "DescribeDBInstances.EnabledCloudwatchLogsExports"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:/aws/rds/instance/{name}/{}"
+if_found = true
+
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.EnabledCloudwatchLogsExports"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:/aws/rds/cluster/{name}/{}"
+if_found = true
+
+# RDS also lists the clusters of DocumentDB and Neptune. Two clusters never have the same name.
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.EnabledCloudwatchLogsExports"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:/aws/docdb/{name}/{}"
+if_found = true
+
+[[link]]
+type = "db-cluster"
+field = "DescribeDBClusters.EnabledCloudwatchLogsExports"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:/aws/neptune/{name}/{}"
+if_found = true

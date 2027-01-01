@@ -33,7 +33,7 @@ use crate::regions::{self, LookError, Regions};
 use crate::rules::{ArnFix, Plan, RuleError, arn_fixes, field_rules};
 
 pub(crate) use answer::{next_page, no_list};
-pub(crate) use paths::{items, text_at};
+pub(crate) use paths::{fill, items, text_at};
 pub(crate) use planned::tag_call;
 pub use planned::{asked_once, planned_calls};
 pub use progress::Progress;

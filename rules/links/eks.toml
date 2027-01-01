@@ -140,3 +140,11 @@ kind = "assumes_role"
 type = "pod-identity"
 field = "DescribePodIdentityAssociation.association.targetRoleArn"
 kind = "assumes_role"
+
+# The logs of the control plane. All kinds go to one log group, which AWS names after the cluster.
+[[link]]
+type = "cluster"
+field = "DescribeCluster.cluster.logging.clusterLogging[enabled=true].types"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:/aws/eks/{name}/cluster"
+if_found = true

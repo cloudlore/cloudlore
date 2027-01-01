@@ -82,6 +82,7 @@ const FIELDS: [(&str, &[&str]); 3] = [
             "title",
             "tags",
             "bulk_tags",
+            "refs",
             "save_as",
             "list",
         ],

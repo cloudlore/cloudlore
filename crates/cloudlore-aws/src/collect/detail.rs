@@ -4,7 +4,7 @@ use cloudlore_core::{BULK_TAGS, RawResource, Reach, Status};
 use serde_json::json;
 
 use super::answer::{Answer, GONE};
-use super::paths::{text_at, title};
+use super::paths::{text_at, texts_at, title};
 use super::run::{Ask, Entry, Run};
 use super::{CollectError, TAG_CALL};
 use crate::rules::{DetailCall, Plan, Service};
@@ -155,6 +155,10 @@ impl Run<'_> {
             if let Some(path) = &detail.tags {
                 resource.tags_path = Some(format!("{stored_as}.{path}"));
             }
+            entry
+                .found
+                .refs
+                .extend(texts_at(&answer.value, &detail.refs));
             resource.config.insert(stored_as.to_owned(), answer.value);
         }
         if status.is_complete() {

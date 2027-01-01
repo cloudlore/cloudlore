@@ -54,7 +54,7 @@ pub(super) fn with_parent(arn: &str, parent: &str) -> Option<String> {
 
 /// Fills in each `{name}` once, so that a value with braces in it cannot add another one.
 /// Returns nothing if one has no value.
-pub(super) fn fill<'a>(template: &str, value: impl Fn(&str) -> Option<&'a str>) -> Option<String> {
+pub(crate) fn fill<'a>(template: &str, value: impl Fn(&str) -> Option<&'a str>) -> Option<String> {
     let mut parts = template.split('{');
     let mut filled = parts.next()?.to_owned();
     for part in parts {
