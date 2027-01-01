@@ -1,5 +1,7 @@
 //! Lists of which a part is missing, odd or there twice.
 
+use std::fs;
+
 use super::{error, gaps, names, rows, xml};
 use crate::common::{FakeAws, TempDir, sync_only};
 use serde_json::{Value, json};
@@ -462,6 +464,34 @@ fn a_different_item_with_the_same_id_is_a_gap() {
     assert_eq!(run(["read", "write"]), ["- table/orders partial"]);
     // AWS only said the same thing twice.
     assert_eq!(run(["read", "read"]), [""; 0]);
+}
+
+/// AWS does not promise an ARN for each scaling target. What has none is left out, and the gap says which.
+#[test]
+fn an_item_without_an_id_is_named() {
+    let aws = FakeAws::start(|call, input| {
+        let without = |count: usize| {
+            let items = (0..count).map(|n| json!({ "ResourceId": format!("table/t{n}") }));
+            json!({ "ScalableTargets": items.collect::<Vec<_>>() })
+        };
+        let body = match (call, input["ServiceNamespace"].as_str()) {
+            ("DescribeScalableTargets", Some("dynamodb")) => without(2),
+            ("DescribeScalableTargets", Some("ecs")) => without(5),
+            ("DescribeScalableTargets", Some("lambda")) => json!({ "ScalableTargets": [{}] }),
+            _ => json!({}),
+        };
+        (200, body.to_string())
+    });
+    let home = TempDir::new();
+    sync_only("application-autoscaling", home.path(), &aws.url);
+    let coverage = fs::read_to_string(home.path().join("out/COVERAGE.md")).unwrap();
+    for expected in [
+        "could not be read: table/t0, table/t1 (asked with",
+        "could not be read: table/t0, table/t1, table/t2 and 2 more (asked with",
+        "could not be read (asked with",
+    ] {
+        assert!(coverage.contains(expected), "{expected}: {coverage}");
+    }
 }
 
 /// A later page with an odd list must not remove what the pages before it had.

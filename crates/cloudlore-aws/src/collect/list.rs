@@ -13,6 +13,9 @@ use crate::client::{CallError, is_region};
 use crate::links::Found;
 use crate::rules::{DetailCall, Find, ListCall, Plan, Service};
 
+/// How many items a gap names.
+const NAMED: usize = 3;
+
 /// The ID of the parent that a request is about, and the inputs that came from it. None and empty for
 /// a list call without a parent.
 type Parent = (Option<String>, Map<String, Value>);
@@ -45,6 +48,8 @@ struct Seen {
 struct Added {
     readable: usize,
     unreadable: usize,
+    /// The first names of those, if they have one.
+    unreadable_names: Vec<String>,
     /// Of the readable ones, those that were not known yet.
     new: usize,
 }
@@ -188,11 +193,19 @@ impl Run<'_> {
             let Added {
                 readable,
                 unreadable,
+                unreadable_names,
                 new,
             } = self.add_items(plan, list, find, &items, &asked, listed);
             if unreadable > 0 {
                 status = Status::Partial;
                 reason = format!("some items of type {} could not be read", find.kind);
+                let others = unreadable - unreadable_names.len();
+                if !unreadable_names.is_empty() {
+                    reason = format!("{reason}: {}", unreadable_names.join(", "));
+                    if others > 0 {
+                        reason = format!("{reason} and {others} more");
+                    }
+                }
             }
             count += new;
             // What is in it is not asked for either.
@@ -246,6 +259,10 @@ impl Run<'_> {
             let new = self.new_resource(plan, find, item, region, bound);
             let Some((mut found, name)) = new else {
                 added.unreadable += 1;
+                let name = title(self.hider, item, find.name.as_deref());
+                if let Some(name) = name.filter(|_| added.unreadable_names.len() < NAMED) {
+                    added.unreadable_names.push(name.to_owned());
+                }
                 continue;
             };
             added.readable += 1;
