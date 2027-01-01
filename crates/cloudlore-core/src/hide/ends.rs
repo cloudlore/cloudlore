@@ -30,6 +30,10 @@ const LABEL: &str =
     r#"^(?:<[^<>]{1,40}>|[\s>*+#/|"'`{(\[-])*(?:[\pL\pN_./()-]+ ){0,5}[\pL\pN_./*`"'-]*$"#;
 const ASSIGNED: &str =
     r#"(?i)^[\s>*+"'`-]*(?:(?:export|set|env|arg|declare -x|local)[ \t]+)?["'a-z0-9_.-]*$"#;
+/// An option in front of a quote, as in `-e "NAME=x y"`. All in the quotes is one argument of it.
+const BEFORE_QUOTE: &str = r"(?:^|\s)--?[a-zA-Z][a-zA-Z-]*(?:[ \t]+|=)$";
+/// More words of a password between two `;`, as in `Server=h;Password=x y;Database=d`.
+const MORE_WORDS: &str = r#"^((?: +[^\s;=:"'`$./~-][^\s;=:"'`]*)+)(?:[;"'`\r\n]|$)"#;
 /// A text that only explains the name, as in `password: must have 12 characters`.
 const EXPLAINS: &str = "(?i)^(?:must|should|see|same|stored|required|optional|used|if|when|for|is|are|can|cannot|will|from|in|at)$";
 /// One more name and its value behind a sign, and the same again up to the end. The last value can be in
@@ -62,6 +66,8 @@ pub(super) struct Ends {
     phrase_name: Regex,
     label: Regex,
     assigned: Regex,
+    before_quote: Regex,
+    more_words: Regex,
     explains: Regex,
     settings: Regex,
     next: Regex,
@@ -200,6 +206,8 @@ impl Ends {
             phrase_name: compile(PHRASE_NAME)?,
             label: compile(LABEL)?,
             assigned: compile(ASSIGNED)?,
+            before_quote: compile(BEFORE_QUOTE)?,
+            more_words: compile(MORE_WORDS)?,
             explains: compile(EXPLAINS)?,
             settings: compile(SETTINGS)?,
             next: compile(NEXT)?,
@@ -380,6 +388,18 @@ impl Ends {
         }
     }
 
+    /// What stands behind the quote that an argument of an option starts with. Nothing if it has none.
+    fn argument_in<'a>(&self, front: &'a str, quotes: &Quotes) -> Option<&'a str> {
+        let at = front.rfind(['"', '\'', '`'])?;
+        let quote = Quote {
+            sign: front.as_bytes()[at],
+            escapes: escapes(front, 0, at),
+        };
+        let before = &front[..at - quote.escapes];
+        let is_argument = quotes.is_open(quote) && self.before_quote.is_match(before);
+        is_argument.then(|| &front[at + 1..])
+    }
+
     /// Where a password of several words ends, if nothing else is on its line.
     fn end_of_phrase(&self, found: &Found<'_>, end: usize, quotes: &Quotes) -> usize {
         let (text, line) = (found.text, quotes.line);
@@ -398,7 +418,8 @@ impl Ends {
             return end;
         };
         let is_label = if name.contains('=') {
-            self.assigned.is_match(front)
+            self.assigned
+                .is_match(self.argument_in(front, quotes).unwrap_or(front))
         } else {
             self.label.is_match(front)
         };
@@ -408,7 +429,15 @@ impl Ends {
             None => rest,
         };
         if !is_label {
-            return end;
+            let more = self
+                .more_words
+                .captures(rest)
+                .and_then(|found| found.get(1));
+            let more = more.filter(|more| {
+                let next = more.as_str().split_whitespace().next().unwrap_or_default();
+                front.ends_with(';') && !self.command.is_match(next) && !is_program(next)
+            });
+            return end + more.map_or(0, |more| more.end());
         }
         let rest = rest.split(['\r', '\n']).next().unwrap_or_default();
         let mut last = end;
@@ -432,6 +461,12 @@ impl Ends {
             }
             if let Some(stop) = stop_in(text, start..start + word.len(), quotes) {
                 return if stop > start { stop } else { last };
+            }
+            if let Some(at) = word
+                .find(';')
+                .filter(|at| self.settings.is_match(&word[*at..]))
+            {
+                return start + at;
             }
             last = start + word.len();
             // The end of an element in XML. One word would go on up to here too.

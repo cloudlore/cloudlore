@@ -223,6 +223,24 @@ fn a_password_of_several_words_is_hidden_as_a_whole() {
         ("password: @ | port: 1", "password: [hidden] | port: 1"),
         ("<p>Password: @ </p>", "<p>Password: [hidden] </p>"),
         ("Passwort: @", "Passwort: [hidden]"),
+        // One argument of a command, and one of several settings
+        (
+            "docker run -e 'DB_PASSWORD=@' -e A=b nginx",
+            "docker run -e 'DB_PASSWORD=[hidden]' -e A=b nginx",
+        ),
+        (
+            "terraform apply -var \"db_password=@\" -var a=b",
+            "terraform apply -var \"db_password=[hidden]\" -var a=b",
+        ),
+        (
+            "Server=h;Password=@;Database=d",
+            "Server=h;Password=[hidden];Database=d",
+        ),
+        (
+            "c=\"Server=h;Password=@\" run",
+            "c=\"Server=h;Password=[hidden]\" run",
+        ),
+        ("Password=@;Server=h", "Password=[hidden];Server=h"),
         ("hasło: @", "hasło: [hidden]"),
     ] {
         let text = text.replace('@', "correct horse battery staple");
@@ -257,6 +275,14 @@ fn a_command_or_a_sentence_behind_a_password_stays() {
         (
             "app --password=Zq7mRk2Lp9Xw start the app",
             "app --password=[hidden] start the app",
+        ),
+        (
+            "A=1;DB_PASSWORD=Zq7mRk2Lp9Xw ./run.sh all; ls",
+            "A=1;DB_PASSWORD=[hidden] ./run.sh all; ls",
+        ),
+        (
+            "bash -c \"DB_PASSWORD=Zq7mRk2Lp9Xw npm start\"",
+            "bash -c \"DB_PASSWORD=[hidden] npm start\"",
         ),
         // A key in base64 ends in a `=`, and is no name with a value behind it.
         (
