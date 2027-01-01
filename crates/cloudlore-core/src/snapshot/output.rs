@@ -97,7 +97,13 @@ pub fn is_copy(folder: &Path) -> bool {
     folder.join(MARKER).is_file()
 }
 
-/// The same, but not for a link to such a folder. Following that would delete what it points to.
+/// Where the copy of this folder is while a sync replaces it, or after one that was killed there.
+pub(crate) fn moved_away(folder: &Path) -> Option<PathBuf> {
+    let old = sibling(&clean(folder).ok()?, "old").ok()?;
+    (is_own(&old) && old.join(DATABASE).is_file()).then_some(old)
+}
+
+/// The same as `is_copy`, but not for a link to such a folder. Following that would delete what it points to.
 fn is_own(folder: &Path) -> bool {
     fs::symlink_metadata(folder).is_ok_and(|info| info.is_dir()) && is_copy(folder)
 }

@@ -23,6 +23,7 @@ pub use error::WriteError;
 use error::at;
 use notes::{gone_note, shrunk_note};
 pub(crate) use notes::{not_found_in, not_found_note, not_read_in, places, strings_in};
+pub(crate) use output::moved_away;
 pub use output::{Output, check_output_folder, is_copy, is_home, is_inside_copy};
 use output::{check, flush, make_file, swap};
 use place::{config_text, connect, make_resource_folder, place, write_links};
