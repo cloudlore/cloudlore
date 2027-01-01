@@ -466,6 +466,32 @@ fn a_different_item_with_the_same_id_is_a_gap() {
     assert_eq!(run(["read", "read"]), [""; 0]);
 }
 
+/// Only the last one is in the copy, so the other must not get lost in silence.
+#[test]
+fn two_different_answers_about_one_resource_are_a_gap() {
+    let run = |statuses: [&'static str; 2]| {
+        let aws = FakeAws::start(move |call, _| {
+            let arn = "arn:aws:ecs:us-east-1:111122223333:cluster/main";
+            let clusters = statuses
+                .map(|status| json!({"clusterArn": arn, "clusterName": "main", "status": status}));
+            let body = match call {
+                "ListClusters" => json!({ "clusterArns": [arn] }),
+                "DescribeClusters" => json!({ "clusters": clusters }),
+                _ => json!({}),
+            };
+            (200, body.to_string())
+        });
+        let home = TempDir::new();
+        let output = sync_only("ecs", home.path(), &aws.url);
+        assert!(output.status.success(), "{output:?}");
+        let sql = "SELECT reason FROM coverage WHERE call = 'DescribeClusters' AND parent != ''";
+        rows(home.path(), sql)
+    };
+    let reason = "AWS said two different things about it, and only the last one is here";
+    assert_eq!(run(["ACTIVE", "INACTIVE"]), [reason]);
+    assert_eq!(run(["ACTIVE", "ACTIVE"]), [""; 0]);
+}
+
 /// AWS does not promise an ARN for each scaling target. What has none is left out, and the gap says which.
 #[test]
 fn an_item_without_an_id_is_named() {
