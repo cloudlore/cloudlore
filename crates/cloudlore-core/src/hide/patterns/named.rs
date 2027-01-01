@@ -73,6 +73,21 @@ pub(super) const NAMED: &[(&str, &str)] = &[
         ),
         "${1}[hidden]",
     ),
+    // <DBPass>x</DBPass>, <ServiceKey>x</ServiceKey>
+    (
+        r"(?i)(?P<start><(?:[a-z0-9_.:-]*[_.:-])?(?:(?:db|user|admin|root|old|new)?(?:pass|pw)|(?-i:[A-Za-z0-9]*[a-z0-9](?:Pass|Pw)))(?:\s[^<>]*)?>\s*)(?P<unsure>[^<\s]+)",
+        "${start}[hidden]",
+    ),
+    (
+        concat!(
+            "(?i)(?P<keep><[a-z0-9_.:-]*",
+            public_key!(),
+            r"(?:\s[^<>]*)?>)|(?P<start><",
+            any_key!(),
+            r"(?:\s[^<>]*)?>\s*)(?P<odd>[^<\s]+)"
+        ),
+        "${start}[hidden]",
+    ),
     (
         concat!(
             "(?i)(<[^<>]*",

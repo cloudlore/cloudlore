@@ -51,8 +51,21 @@ pub(super) const SENTENCES: &[(&str, &str)] = &[
             "|",
             short!(),
             r"|\b(?:pass|pw|psk|(?:pre-?shared|activation|product|recovery|unseal)[ _-]key))",
-            r#"(?:[ \t]+(?:keys?|value)\b){0,2}(?:\\*["'`])?(?:[ \t]+(?:is|was|are|were|ist|es|est|jest)(?:[ \t]*[:=])?[ \t]+|[ \t]+(?:--?>?|=>|[–—])[ \t]+|[ \t]*;[ \t]+|\[[^\[\]\r\n]{1,20}\][ \t]*[:=][ \t]*)(?:\\*["'`]|[“‘„«]|\*{1,3})?)"#,
+            r#"(?:[ \t]+(?:keys?|value)\b){0,2}(?:\\*["'`])?(?:[ \t]+(?:(?:has|have|was|were|is|are)[ \t]+(?:now[ \t]+|been[ \t]+)?)?(?:set|changed|reset|updated|rotated)[ \t]+to[ \t]+|[ \t]+(?:is|was|are|were|ist|es|est|jest)(?:[ \t]*[:=])?[ \t]+|[ \t]+(?:--?>?|=>|[–—→])[ \t]+|[ \t]*;[ \t]+|\[[^\[\]\r\n]{1,20}\][ \t]*[:=][ \t]*)(?:\\*["'`]|[“‘„«]|\*{1,3})?)"#,
             r#"(?P<unsure>[^\s"'`\\()\[\]{}<>=#*“”‘’„«»][^\s"'`\\()\[\]{}<>=“”‘’„«»]*)"#
+        ),
+        "${start}[hidden]",
+    ),
+    // | password | x |
+    (
+        concat!(
+            r"(?im)(?P<start>^[ \t]*\|[^\r\n]*?(?:",
+            word!(),
+            "|",
+            short!(),
+            "|",
+            any_key!(),
+            r#")[*_`]{0,3}[ \t]*\|[ \t]*[*_`"']{0,3})(?P<unsure>[^\s|*`"'\\]+)"#
         ),
         "${start}[hidden]",
     ),
@@ -118,7 +131,7 @@ pub(super) const SENTENCES: &[(&str, &str)] = &[
     ),
     // Labels and options that mostly have no secret
     (
-        r#"(?i)(?P<start>(?:\b(?:wi-?fi|codes?|licen[sc]e|serial|seed|mnemonic|keys?(?:[ \t]+(?:for|of)[ \t]+[^\r\n:="'(){}\[\]<>|]{1,40})?|psk[ \t]+(?:for|of)[ \t]+[^\r\n:="'(){}\[\]<>|]{1,40})|(?-i:\b[A-Z][A-Z0-9_]*_KEYS?))\\*["']?[ \t]*[:=：][ \t]*\\*["'`]?|(?:^|[\s"'])(?:--?(?:key|licen[sc]e)[ \t]+|-D[a-z0-9_.-]*(?:key|pass|pw)=)\\*["']?)(?P<odd>[^\s"'`\\,;&}:=]+)(?P<code>::|\()?"#,
+        r#"(?i)(?P<start>(?:\b(?:wi-?fi|hmac|codes?|licen[sc]e|serial|seed|mnemonic|keys?(?:[ \t]+(?:for|of)[ \t]+[^\r\n:="'(){}\[\]<>|]{1,40})?|psk[ \t]+(?:for|of)[ \t]+[^\r\n:="'(){}\[\]<>|]{1,40})|(?-i:\b[A-Z][A-Z0-9_]*_KEYS?))\\*["']?[ \t]*[:=：][ \t]*\\*["'`]?|(?:^|[\s"'])(?:--?(?:key|licen[sc]e)[ \t]+|-D[a-z0-9_.-]*(?:key|pass|pw)=)\\*["']?)(?P<odd>[^\s"'`\\,;&}:=]+)(?P<code>::|\()?"#,
         "${start}[hidden]",
     ),
     (

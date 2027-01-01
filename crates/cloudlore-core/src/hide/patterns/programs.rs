@@ -249,6 +249,62 @@ pub(super) const PROGRAMS: &[(&str, &str)] = &[
         r"(?P<keep>\br[ow]community6?[ \t]+(?:public|private)\b)|(?P<start>\bsnmp-server[ \t]+community[ \t]+|\br[ow]community6?[ \t]+)\S+",
         "${start}[hidden]",
     ),
+    (
+        concat!(
+            r"(\b",
+            snmp!(),
+            words!(),
+            r"[ \t]-c[ \t]*)",
+            plain_argument!()
+        ),
+        "${1}[hidden]",
+    ),
+    (
+        concat!(
+            r"(\b",
+            snmp!(),
+            words!(),
+            r"[ \t]-A[ \t]*)",
+            plain_argument!()
+        ),
+        "${1}[hidden]",
+    ),
+    (
+        concat!(
+            r"(\b",
+            snmp!(),
+            words!(),
+            r"[ \t]-X[ \t]*)",
+            plain_argument!()
+        ),
+        "${1}[hidden]",
+    ),
+    // Remote desktops and tasks of Windows
+    (
+        concat!(
+            r"(?i)(\b(?:[a-z]{0,3}freerdp[0-9]?",
+            words!(),
+            r"[ \t]/p:|schtasks(?:\.exe)?",
+            words!(),
+            r"[ \t]/rp[ \t]+))",
+            plain_argument!()
+        ),
+        "${1}[hidden]",
+    ),
+    // What stores secrets for a server. One command can have several, so all of the rest goes.
+    (
+        r"(\b(?:fly|flyctl|supabase|doppler)[ \t]+secrets[ \t]+set[ \t]+(?:--?[a-z-]+(?:=|[ \t]+)[^\s=]+[ \t]+)*[A-Za-z0-9_]+=)[^\r\n|;&]+",
+        "${1}[hidden]",
+    ),
+    (
+        concat!(
+            r"(\bgh[ \t]+secret[ \t]+set\b",
+            words!(),
+            r"[ \t](?:-b|--body)(?:=|[ \t]+))",
+            plain_argument!()
+        ),
+        "${1}[hidden]",
+    ),
     // jq --arg password x
     (
         concat!(
@@ -279,6 +335,16 @@ pub(super) const PROGRAMS: &[(&str, &str)] = &[
             r#"(?i)(?P<start>\bvariable\s+"[a-z0-9_-]*"#,
             word!(),
             r#""\s*\{[^{}]*?\bdefault\s*=\s*")[^"]+"#
+        ),
+        "${start}[hidden]",
+    ),
+    (
+        concat!(
+            r#"(?i)(?P<keep>\bvariable\s+"[a-z0-9_.-]*"#,
+            public_key!(),
+            r#"")|(?P<start>\bvariable\s+""#,
+            any_key!(),
+            r#""\s*\{[^{}]*?\bdefault\s*=\s*")(?P<unsure>[^"\s]+)"#
         ),
         "${start}[hidden]",
     ),

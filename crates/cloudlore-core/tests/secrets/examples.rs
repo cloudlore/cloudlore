@@ -8,7 +8,7 @@ mod sentences;
 mod third_audit;
 
 pub(crate) use first_audit::{MORE_SECRETS, REVIEWED, SECRETS};
-pub(crate) use fourth_audit::{AUDITED_THRICE, ORDINARY_THRICE};
+pub(crate) use fourth_audit::{AUDITED_THRICE, NOT_ORDINARY_THRICE, ORDINARY_THRICE};
 pub(crate) use ordinary::{NOT_ORDINARY, ORDINARY, ORDINARY_TWICE};
 pub(crate) use second_audit::{AUDITED, AUDITED_TWICE, REVIEWED_TWICE};
 pub(crate) use sentences::{IN_SENTENCES, ORDINARY_SENTENCES};

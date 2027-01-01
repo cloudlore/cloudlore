@@ -4,7 +4,8 @@ use cloudlore_core::Hider;
 use serde_json::json;
 
 use crate::examples::{
-    NOT_ORDINARY, ORDINARY, ORDINARY_SENTENCES, ORDINARY_THRICE, ORDINARY_TWICE, every_secret,
+    NOT_ORDINARY, NOT_ORDINARY_THRICE, ORDINARY, ORDINARY_SENTENCES, ORDINARY_THRICE,
+    ORDINARY_TWICE, every_secret,
 };
 use crate::tokens::tokens;
 use crate::{SECRET, filled};
@@ -196,7 +197,7 @@ fn settings_about_secrets_are_shown_and_secrets_are_not() {
             wrong.push(format!("{text}\n    {}", clean.as_str()));
         }
     }
-    for text in NOT_ORDINARY {
+    for text in NOT_ORDINARY.iter().chain(NOT_ORDINARY_THRICE) {
         let clean = hider.text(&filled(text));
         if clean.as_str().contains(SECRET) {
             wrong.push(format!("{text}\n    {}", clean.as_str()));

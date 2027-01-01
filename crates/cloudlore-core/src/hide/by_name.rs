@@ -137,6 +137,15 @@ impl Hider {
                         hide_inside(value);
                     }
                 }
+                // A key as JSON (RFC 7517) says with `kty` what it is, and its secret parts have one or
+                // two letters.
+                if map.contains_key("kty") {
+                    for name in ["d", "p", "q", "dp", "dq", "qi", "k"] {
+                        if let Some(part) = map.get_mut(name) {
+                            hide_inside(part);
+                        }
+                    }
+                }
                 for (name, item) in map {
                     let lower = name.to_lowercase();
                     let kind = item.get("Type").and_then(Value::as_str);

@@ -52,6 +52,8 @@ const COMMAND: &str = concat!(
 
 /// How far a line is looked at. Without a limit, a long text on one line takes very long.
 const MAX_REST: usize = 1000;
+/// The same for a value without spaces. Its quotes and commas are looked at one by one.
+const MAX_WORD: usize = 256;
 
 pub(super) struct Ends {
     named: Regex,
@@ -139,17 +141,17 @@ impl Quotes {
 
     /// Where the word ends that starts here: at a space, or at a quote that is open.
     pub(super) fn end_of_word(&self, text: &str, from: usize) -> usize {
-        self.end(text, from, |byte| byte.is_ascii_whitespace())
+        self.end(text, from, MAX_WORD, |byte| byte.is_ascii_whitespace())
     }
 
     /// The same for the line.
     fn end_of_line(&self, text: &str, from: usize) -> usize {
-        self.end(text, from, |byte| matches!(byte, b'\r' | b'\n'))
+        self.end(text, from, MAX_REST, |byte| matches!(byte, b'\r' | b'\n'))
     }
 
-    fn end(&self, text: &str, from: usize, is_end: fn(u8) -> bool) -> usize {
+    fn end(&self, text: &str, from: usize, limit: usize, is_end: fn(u8) -> bool) -> usize {
         let bytes = text.as_bytes();
-        let last = (from + MAX_REST).min(bytes.len());
+        let last = (from + limit).min(bytes.len());
         let mut at = from;
         while at < last && !is_end(bytes[at]) {
             let slashes = slashes(&bytes[at..]);
@@ -282,12 +284,14 @@ impl Ends {
     /// Where a value without quotes ends that goes on behind a quote or a sign at `from`.
     fn end_of_run(&self, text: &str, from: usize, is_named: bool, quotes: &Quotes) -> usize {
         let bytes = text.as_bytes();
-        let last = (from + MAX_REST).min(bytes.len());
+        let last = (from + MAX_WORD).min(bytes.len());
         let run = |from: usize| {
             let run = bytes[from..last].iter();
             from + run.take_while(|byte| !byte.is_ascii_whitespace()).count()
         };
         let mut at = from;
+        // Behind the last quote
+        let mut part = from;
         while at < last {
             let byte = bytes[at];
             let slashes = slashes(&bytes[at..last]);
@@ -307,17 +311,25 @@ impl Ends {
                 if quotes.is_open(quote) || is_list {
                     break;
                 }
+                // One more name in quotes, and its value behind it
+                let name = text.get(part..at).unwrap_or_default();
+                let name = name.trim_start_matches(['\\', '"', '\'', '`']);
+                if behind.trim_ascii_start().starts_with(b":") && is_name(name) {
+                    at = part;
+                    break;
+                }
+                part = at;
                 at += slashes + 1;
             } else if slashes > 0 {
                 let behind = at + slashes + 1;
-                let part = text.get(behind..).unwrap_or_default();
-                let part = part
+                let rest = text.get(behind..).unwrap_or_default();
+                let rest = rest
                     .split(|c: char| c.is_whitespace() || "\\\"'".contains(c))
                     .next();
                 // A new line, or a sign as `\u0026`
                 let hex = bytes[behind.min(last)..last].iter().take(4);
                 let is_sign = match next {
-                    b'n' | b'r' | b't' => !part.is_some_and(is_more),
+                    b'n' | b'r' | b't' => !rest.is_some_and(is_more),
                     b'u' => hex.filter(|byte| byte.is_ascii_hexdigit()).count() == 4,
                     _ => next.is_ascii_whitespace(),
                 };
@@ -426,6 +438,12 @@ impl Ends {
         }
         last
     }
+}
+
+/// Whether this is a word that can name a value.
+fn is_name(word: &str) -> bool {
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || "_.-".contains(c);
+    word.len() > 1 && word.chars().all(is_plain) && !is_mixed(word)
 }
 
 /// Whether what stands behind `\n` goes on with a password that has these two signs in it.

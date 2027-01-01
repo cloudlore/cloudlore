@@ -39,8 +39,12 @@ impl Hider {
         // Then its value is a secret.
         let mut named = None;
         let mut item = Item::default();
-        // The same for `stringData`, which is how Kubernetes calls the values of a secret.
+        // The same for `stringData`, which is how Kubernetes calls the values of a secret, and for
+        // `data`, where they are in base64.
         let mut data = None;
+        let mut is_code = false;
+        let mut kinds = text.split("\n---").map(is_kubernetes_secret);
+        let mut is_kubernetes = kinds.next().unwrap_or_default();
         while let Some(line) = lines.next() {
             clean.push_str(line);
             let line = line.trim_end_matches(['\r', '\n']);
@@ -50,7 +54,12 @@ impl Hider {
                 is_changed = true;
                 continue;
             }
-            if let Some(rest) = string_data(line) {
+            if line.starts_with("---") && clean.len() > line.len() + 1 {
+                is_kubernetes = kinds.next().unwrap_or_default();
+            }
+            let code = string_data(line, "data").filter(|_| is_kubernetes);
+            if let Some(rest) = code.or_else(|| string_data(line, "stringData")) {
+                is_code = code.is_some();
                 data = Some(depth);
                 // All in one line, as in `stringData: {name: x}`
                 let mut words = rest.split([' ', ',', '{', '}', '"', '\'']);
@@ -75,7 +84,7 @@ impl Hider {
             let Some(parts) = self.yaml_name.captures(line) else {
                 if let Some((start, value)) = line.split_once(": ").filter(|_| {
                     data.is_some_and(|data| depth > data) && !line.trim_start().starts_with('#')
-                }) && is_made_up(value.trim().trim_matches(['"', '\'']))
+                }) && (is_code || is_made_up(value.trim().trim_matches(['"', '\''])))
                 {
                     let end = clean.trim_end_matches(['\r', '\n']).len();
                     let start = end - line.len() + start.len() + 2;
@@ -160,11 +169,20 @@ impl Hider {
     }
 }
 
-/// What stands behind `stringData:` on its line, without a comment. Nothing for any other line.
-fn string_data(line: &str) -> Option<&str> {
+/// Whether this is a secret of Kubernetes.
+fn is_kubernetes_secret(text: &str) -> bool {
+    let is_kind = |line: &str| {
+        let value = line.trim().strip_prefix("kind:");
+        value.is_some_and(|value| value.trim().trim_matches(['"', '\'']) == "Secret")
+    };
+    text.lines().any(is_kind)
+}
+
+/// What stands behind this name on its line, without a comment. Nothing for any other line.
+fn string_data<'a>(line: &'a str, name: &str) -> Option<&'a str> {
     let line = line.trim_start().trim_start_matches("- ").trim_start();
     let line = line.trim_start_matches(['"', '\'']);
-    let rest = line.strip_prefix("stringData")?;
+    let rest = line.strip_prefix(name)?;
     let rest = rest.trim_start_matches(['"', '\'']).strip_prefix(':')?;
     let rest = rest.trim_start();
     (rest.is_empty() || rest.starts_with(['#', '{'])).then_some(rest)

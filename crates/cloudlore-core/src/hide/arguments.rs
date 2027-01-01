@@ -425,6 +425,9 @@ fn short_option(command: &str) -> Option<ShortOption> {
         "ldapsearch" | "ldapadd" | "ldapmodify" | "ldapdelete" | "ldapwhoami" | "ldapcompare"
         | "ldapmodrdn" => ("w", true),
         "openssl" => ("kK", true),
+        "snmpget" | "snmpgetnext" | "snmpbulkget" | "snmpwalk" | "snmpbulkwalk" | "snmpset"
+        | "snmptable" | "snmptrap" | "snmpinform" | "snmpstatus" | "snmpdf" | "snmpnetstat"
+        | "snmpdelta" | "snmptest" => ("AXc", true),
         _ if name.starts_with("mysql") || name.starts_with("mariadb") => ("p", false),
         _ => return None,
     };
