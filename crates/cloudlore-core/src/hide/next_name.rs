@@ -26,6 +26,8 @@ const SIGN: &str = r#"^\\*["']?[ \t]*[:=]"#;
 
 /// Longer names are not looked at.
 const MAX_NAME: usize = 100;
+/// Neither is more of a command, or a long line with many of them takes very long.
+const MAX_COMMAND: usize = 1000;
 
 /// See [`NextName::is_in`].
 pub(super) struct NextName {
@@ -69,8 +71,7 @@ impl NextName {
 
 /// Whether there is an option in the rest of the line.
 fn has_option(behind: &str) -> bool {
-    behind
-        .lines()
-        .next()
-        .is_some_and(|line| line.contains(" -"))
+    let line = behind.bytes().take(MAX_COMMAND).take_while(|b| *b != b'\n');
+    let line: Vec<u8> = line.collect();
+    line.windows(2).any(|signs| signs == b" -")
 }

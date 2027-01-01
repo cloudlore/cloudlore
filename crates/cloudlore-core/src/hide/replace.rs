@@ -161,8 +161,17 @@ fn rest_of_value(text: &str, end: usize) -> usize {
     end + rest[..length].trim_end_matches(is_end).len()
 }
 
+/// A word with more signs is hidden, however it looks. If the search went on inside of it, a long text
+/// without a space would take very long.
+const MAX_LOOK: usize = 1000;
+
 /// Whether a match has a value that must look like a secret, and does not.
 fn is_only_a_word(text: &str, found: &regex::Captures<'_>) -> bool {
+    let mut looks = ["unsure", "odd", "made", "long"].iter();
+    let value = looks.find_map(|group| found.name(group));
+    if value.is_some_and(|value| value.len() > MAX_LOOK) {
+        return false;
+    }
     // Up to the sign at which the pattern stops, and with all behind it. A bracket that opens can also
     // be a call in some code.
     let has_look = |value: regex::Match<'_>, looks: fn(&str) -> bool| {

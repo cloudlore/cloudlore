@@ -54,6 +54,8 @@ const COMMAND: &str = concat!(
 const MAX_REST: usize = 1000;
 /// The same for a value without spaces. Its quotes and commas are looked at one by one.
 const MAX_WORD: usize = 256;
+/// The same for what stands in front of a name.
+const MAX_LABEL: usize = 400;
 
 pub(super) struct Ends {
     named: Regex,
@@ -392,22 +394,23 @@ impl Ends {
         }
         // `NAME=x y` can also be a variable in front of a command.
         let is_assigned = !name.contains([':', '：', ' ']);
-        let front = &text[line..found.start.max(line)];
-        // A line can also end with `\n` as two signs.
-        let front = front.rsplit("\\n").next().unwrap_or(front);
+        let Some(front) = front_of(text, line, found.start.max(line)) else {
+            return end;
+        };
         let is_label = if name.contains('=') {
             self.assigned.is_match(front)
         } else {
             self.label.is_match(front)
         };
-        if !is_label {
-            return end;
-        }
-        let rest = text[end..].split(['\r', '\n']).next().unwrap_or_default();
+        let rest = &text[end..];
         let rest = match rest.char_indices().nth(MAX_REST) {
             Some((limit, _)) => &rest[..limit],
             None => rest,
         };
+        if !is_label {
+            return end;
+        }
+        let rest = rest.split(['\r', '\n']).next().unwrap_or_default();
         let mut last = end;
         let mut at = end;
         for word in rest.split_inclusive(' ') {
@@ -437,6 +440,18 @@ impl Ends {
             }
         }
         last
+    }
+}
+
+/// What stands on a line that starts at `line`, up to `to`. Nothing if that is more than a label has.
+fn front_of(text: &str, line: usize, to: usize) -> Option<&str> {
+    let from =
+        (to.saturating_sub(MAX_LABEL).max(line)..=to).find(|at| text.is_char_boundary(*at))?;
+    let front = &text[from..to];
+    // A line can also end with `\n` as two signs.
+    match front.rfind("\\n") {
+        Some(end) => front.get(end + 2..),
+        None => (from == line).then_some(front),
     }
 }
 
