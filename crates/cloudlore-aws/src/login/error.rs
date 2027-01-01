@@ -1,19 +1,20 @@
 //! Why a login failed, in words that help the user.
 
+use std::error::Error;
 use std::fs;
 
 use aws_credential_types::provider::error::CredentialsError;
 use thiserror::Error;
 
-use super::{CREDENTIAL_SOURCE, DEFAULT, Profile, START_REGION, set};
+use super::{CONFIG_FILES, CREDENTIAL_SOURCE, DEFAULT, Profile, START_REGION, set};
 use crate::client::{EndpointError, RegionError};
 
 /// Why a login did not work. Never holds a part of a key or the text of an answer.
 #[derive(Debug, Error)]
 pub enum LoginError {
     /// One of them can be there and still have a mistake in it.
-    #[error("your AWS config files cannot be read. Check ~/.aws/config and ~/.aws/credentials.")]
-    Files,
+    #[error("your AWS config files cannot be read. {}", where_to_look(.0.as_ref()))]
+    Files(Option<Mistake>),
     /// The name that the user gave, or that a variable has.
     #[error("there is no AWS profile called {0:?}{why}", why = why_unknown(.0))]
     NoProfile(String),
@@ -130,8 +131,9 @@ pub enum LoginError {
     /// Holds the profile, if one was named.
     #[error(
         "the settings for the login{} do not work. Something is missing, or two of them contradict \
-         each other. Check ~/.aws/config and ~/.aws/credentials.",
-        with(.0.as_deref())
+         each other. Check {}.",
+        with(.0.as_deref()),
+        config_files()
     )]
     Settings(Option<String>),
     /// The two can be of different accounts, so cloudlore does not guess.
@@ -147,6 +149,12 @@ pub enum LoginError {
         /// The setting that the AWS library goes by.
         ours: &'static str,
     },
+    /// Other tools stop here too. Another login could be of another account.
+    #[error(
+        "AWS_ACCESS_KEY_ID is set, but AWS_SECRET_ACCESS_KEY is not. Set both or none of them, or \
+         choose a profile with --profile."
+    )]
+    HalfKeys,
     /// Holds the name of the profile.
     #[error(
         "there are two logins, the role in AWS_ROLE_ARN and the profile {0:?}. The AWS CLI takes the \
@@ -190,6 +198,51 @@ pub enum LoginError {
     /// The name of the region is checked before anything is sent.
     #[error(transparent)]
     Region(#[from] RegionError),
+    /// The same for the region of the portal that gives the login.
+    #[error("sso_region of the profile {name:?} is wrong: {error}")]
+    SsoRegion {
+        /// The profile, which can have it from its `sso-session`.
+        name: String,
+        /// What is wrong with the name.
+        error: RegionError,
+    },
+}
+
+/// A line that the AWS library cannot read.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Mistake {
+    file: String,
+    line: u32,
+}
+
+impl Mistake {
+    /// Nothing if the library does not say where it is. Its text also says what is wrong, and this
+    /// leaves that out.
+    pub(super) fn of(error: &dyn Error) -> Option<Self> {
+        let text = error.source()?.to_string();
+        let place = text.lines().next()?.strip_prefix("error parsing ")?;
+        let (file, line) = place.strip_suffix(':')?.rsplit_once(" on line ")?;
+        Some(Self {
+            file: file.to_owned(),
+            line: line.parse().ok()?,
+        })
+    }
+}
+
+fn where_to_look(mistake: Option<&Mistake>) -> String {
+    match mistake {
+        Some(Mistake { file, line }) => format!("There is a mistake in line {line} of {file}."),
+        None => format!("Check {}.", config_files()),
+    }
+}
+
+/// The files that the AWS library reads, as the user knows them.
+fn config_files() -> String {
+    let [config, credentials] = CONFIG_FILES.map(|(variable, usual)| match set(variable) {
+        Some(_) => format!("the file in {variable}"),
+        None => usual.to_owned(),
+    });
+    format!("{config} and {credentials}")
 }
 
 fn with(name: Option<&str>) -> String {
@@ -208,13 +261,17 @@ fn why_unknown(name: &str) -> String {
     if is_usual(name) {
         String::new()
     } else {
-        format!(". {UNUSUAL}")
+        format!(". {}", unusual())
     }
 }
 
-pub(super) const UNUSUAL: &str = "\
-    cloudlore cannot use a profile with a space or another unusual character in \
-    its name. Give it another name in ~/.aws/config and ~/.aws/credentials.";
+pub(super) fn unusual() -> String {
+    format!(
+        "cloudlore cannot use a profile with a space or another unusual character in its name. \
+         Give it another name in {}.",
+        config_files()
+    )
+}
 
 pub(super) fn is_usual(name: &str) -> bool {
     let is_usual = |c: char| c.is_ascii_alphanumeric() || "_-/.%@:+".contains(c);

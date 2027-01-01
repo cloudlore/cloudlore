@@ -423,3 +423,41 @@ fn an_address_of_an_emulator_has_no_path() {
         );
     }
 }
+
+/// The login took only the part of the password before the `@`.
+#[test]
+fn the_login_and_the_calls_send_the_same_password_to_a_proxy() {
+    let (proxy, asked) = recorder();
+    let keys = [
+        ("AWS_ACCESS_KEY_ID", "TESTKEY"),
+        ("AWS_SECRET_ACCESS_KEY", "TEST"),
+    ];
+    for password in ["p@ss", "p%40ss"] {
+        let proxy = proxy.replace("http://", &format!("http://user:{password}@"));
+        // Keys need no login, so the second one is our own request.
+        for more in [&[("AWS_PROFILE", "role")][..], &keys] {
+            asked.lock().unwrap().clear();
+            let home = TempDir::new();
+            fs::create_dir(home.path().join(".aws")).unwrap();
+            fs::write(home.path().join(".aws/config"), ROLE).unwrap();
+            let mut command = cloudlore(home.path(), "");
+            for name in [
+                "AWS_ENDPOINT_URL",
+                "AWS_ACCESS_KEY_ID",
+                "AWS_SECRET_ACCESS_KEY",
+            ] {
+                command.env_remove(name);
+            }
+            // There is no such region, so nothing can reach AWS if the proxy is not used.
+            command.envs([("AWS_REGION", "us-nowhere-9"), ("HTTPS_PROXY", &*proxy)]);
+            command.args(["sync", "--only", "sqs", "--region", "us-nowhere-9"]);
+            let output = command.envs(more.iter().copied()).output().unwrap();
+            assert!(!output.status.success(), "{output:?}");
+            assert!(!contains(&output.stderr, "ss@"), "{output:?}");
+            // This is user:p@ss.
+            let sent = "proxy-authorization: basic dXNlcjpwQHNz\r\n".to_lowercase();
+            let asked = asked.lock().unwrap().to_lowercase();
+            assert!(asked.contains(&sent), "{more:?}: {asked} {output:?}");
+        }
+    }
+}

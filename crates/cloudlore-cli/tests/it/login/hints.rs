@@ -394,6 +394,71 @@ fn settings_that_are_missing_are_not_an_ended_login() {
     }
 }
 
+/// `sso_region` says where AWS's portal is.
+#[test]
+fn a_wrong_region_of_sso_is_named_before_anything_is_sent() {
+    let (proxy, seen) = stranger();
+    let account = "sso_account_id = 111122223333\nsso_role_name = reader\n";
+    let portal = "sso_start_url = https://x.example/start\n";
+    for region in ["us_east_1", "eu-west-1x", "cn-north-1"] {
+        let portal = format!("sso_region = {region}\n{portal}");
+        for config in [
+            format!("[default]\nregion = us-east-1\n{portal}{account}"),
+            format!(
+                "[default]\nregion = us-east-1\nsso_session = s\n{account}[sso-session s]\n{portal}"
+            ),
+        ] {
+            let error = refused(&config, &[("HTTPS_PROXY", &proxy)]);
+            let expected = format!("sso_region of the profile \"default\" is wrong: {region:?}");
+            assert!(error.contains(&expected), "{error}");
+        }
+    }
+    assert_eq!(seen.load(Ordering::SeqCst), 0);
+}
+
+/// The AWS CLI stops here too. Another login could be of another account.
+#[test]
+fn half_a_login_in_variables_is_refused() {
+    let aws = super::aws();
+    let url = ("AWS_ENDPOINT_URL", &*aws.url);
+    let config = format!("[default]\n{KEYS}");
+    let half = ("AWS_ACCESS_KEY_ID", "canary-text");
+    for secret in [&[][..], &[("AWS_SECRET_ACCESS_KEY", "")]] {
+        let error = refused(&config, &[&[url, half][..], secret].concat());
+        let expected = "AWS_ACCESS_KEY_ID is set, but AWS_SECRET_ACCESS_KEY is not";
+        assert!(error.contains(expected), "{error}");
+        assert!(!error.contains("canary-text"), "{error}");
+    }
+    assert!(aws.calls().is_empty(), "{:?}", aws.calls());
+    // The user picked this one, so the variables do not count.
+    synced(&config, &[url, half], &["--profile", "default"]);
+    synced(&config, &[url, ("AWS_ACCESS_KEY_ID", "")], &[]);
+}
+
+#[test]
+fn a_config_file_that_cannot_be_read_is_named_with_its_line() {
+    let broken = "[default]\nregion = us-east-1\ncanary-text\n";
+    let error = refused(broken, &[]);
+    assert!(error.contains("a mistake in line 3 of /"), "{error}");
+    assert!(error.contains("/.aws/config."), "{error}");
+    assert!(!error.contains("canary-text"), "{error}");
+    let home = TempDir::new();
+    let file = home.path().join("credentials");
+    fs::write(&file, broken).unwrap();
+    let file = file.to_str().unwrap();
+    let error = refused(
+        &format!("[default]\n{KEYS}"),
+        &[("AWS_SHARED_CREDENTIALS_FILE", file)],
+    );
+    assert!(error.contains(&format!("line 3 of {file}")), "{error}");
+    assert!(!error.contains("canary-text"), "{error}");
+    // Here the line is not known.
+    let half = "[default]\nregion = us-east-1\naws_access_key_id = canary-text\n";
+    let error = refused(half, &[("AWS_SHARED_CREDENTIALS_FILE", "/nowhere/file")]);
+    let expected = "Check ~/.aws/config and the file in AWS_SHARED_CREDENTIALS_FILE.";
+    assert!(error.contains(expected), "{error}");
+}
+
 /// The AWS library leaves these out without a word.
 #[test]
 fn a_profile_with_an_unusual_name_says_why_it_does_not_work() {
