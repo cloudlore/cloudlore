@@ -113,6 +113,53 @@ fn a_path_below_a_log_group_is_not_inside_it() {
     }
 }
 
+/// The stages are in the copy too, so the pattern fits them. It is about the API all the same.
+#[test]
+fn a_path_below_an_api_is_about_the_api_and_its_stages() {
+    let arn_of = |rest: &str| format!("arn:aws:apigateway:us-east-1::/{rest}");
+    for (text, stages, expected) in [
+        ("restapis/abc/*", vec![], vec!["restapis/abc"]),
+        (
+            "restapis/abc/*",
+            vec!["prod"],
+            vec!["restapis/abc", "restapis/abc/stages/prod"],
+        ),
+        (
+            "restapis/*/*",
+            vec!["prod"],
+            vec!["restapis/abc", "restapis/abc/stages/prod", "restapis/xyz"],
+        ),
+        (
+            "restapis/abc/resources/*",
+            vec!["prod"],
+            vec!["restapis/abc"],
+        ),
+        // Only the stages.
+        (
+            "restapis/abc/stages/*",
+            vec!["prod"],
+            vec!["restapis/abc/stages/prod"],
+        ),
+    ] {
+        let found = |rest: &str| {
+            let mut one = queue(rest, json!({}), &[]);
+            one.resource.arn = Some(arn_of(rest));
+            one
+        };
+        let mut all = vec![queue("own", json!({ "Get": arn_of(text) }), &[])];
+        all.extend([found("restapis/abc"), found("restapis/xyz")]);
+        all.extend(
+            stages
+                .iter()
+                .map(|stage| found(&format!("restapis/abc/stages/{stage}"))),
+        );
+        let mut found: Vec<String> = links(all).into_iter().map(|(_, to, _)| to).collect();
+        found.sort();
+        let expected: Vec<String> = expected.into_iter().map(arn_of).collect();
+        assert_eq!(found, expected, "{text} {stages:?}");
+    }
+}
+
 #[test]
 fn a_wildcard_can_end_inside_a_resource() {
     let others: &[(&str, &[&str])] = &[("jobs", &[]), ("audit", &[])];

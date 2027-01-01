@@ -126,6 +126,15 @@ pub(super) fn forms(pattern: &str) -> Vec<String> {
             ["", kind @ ("restapis" | "apis"), id, _, ..] => {
                 add("apigateway", region, account, &format!("/{kind}/{id}"));
             }
+            // The paths of a custom domain lead to APIs.
+            ["", "domainnames", name, _, ..] => {
+                add(
+                    "apigateway",
+                    region,
+                    account,
+                    &format!("/domainnames/{name}"),
+                );
+            }
             _ => {}
         }
     }

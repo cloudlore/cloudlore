@@ -264,6 +264,16 @@ impl<'a> Lookup<'a, '_> {
             }
             matches = self.matching(rest, true);
         }
+        // What is below an API is about it, also if the pattern fits its stages, which are in the copy.
+        if !matches.is_empty()
+            && let Some(api) = api_above(text)
+        {
+            for id in self.matching(&api, true) {
+                if !matches.contains(&id) {
+                    matches.push(id);
+                }
+            }
+        }
         if matches.len() > MAX_MATCHES {
             matches.clear();
         }
@@ -312,4 +322,15 @@ impl<'a> Lookup<'a, '_> {
             .take(MAX_MATCHES + 1)
             .collect()
     }
+}
+
+/// The ARN of the API that `text` is below, unless it only names stages.
+fn api_above(text: &str) -> Option<String> {
+    let (start, path) = text.split_once("::/")?;
+    let mut names = path.split('/');
+    let (kind, id, part) = (names.next()?, names.next()?, names.next()?);
+    let is_api = start.split(':').nth(2) == Some("apigateway")
+        && ["restapis", "apis"].contains(&kind)
+        && part != "stages";
+    is_api.then(|| format!("{start}::/{kind}/{id}"))
 }
