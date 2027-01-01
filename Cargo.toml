@@ -60,13 +60,15 @@ allow_attributes_without_reason = "deny"
 cognitive_complexity = "deny"
 redundant_clone = "deny"
 
-# The tests hide secrets in long texts. Without this, the patterns for that are 20 times slower.
+# The tests hide secrets in long texts. Without this, the patterns for that are 20 times slower, and JSON
+# is 3 times slower.
 [profile.dev.package]
 regex.opt-level = 3
 regex-automata.opt-level = 3
 regex-syntax.opt-level = 3
 aho-corasick.opt-level = 3
 memchr.opt-level = 3
+serde_json.opt-level = 3
 
 # A number that does not fit stops the program, and never ends up in a copy.
 [profile.release]
