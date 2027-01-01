@@ -70,7 +70,9 @@ pub enum EndpointError {
     #[error("{0} is not a valid address. It has to look like http://127.0.0.1:9297")]
     Invalid(String),
     /// The host that was refused.
-    #[error("cloudlore only talks to AWS or to this machine, not to {0}")]
+    #[error(
+        "cloudlore only talks to AWS, or to this machine as 127.0.0.1 or localhost, not to {0}"
+    )]
     NotLocal(String),
     /// The file is missing, has none, or has one that does not work.
     #[error("the certificates in AWS_CA_BUNDLE cannot be read")]
@@ -112,8 +114,10 @@ impl Endpoint {
         certificates: Certificates,
     ) -> Result<Self, EndpointError> {
         let invalid = || EndpointError::Invalid(setting.to_owned());
-        let url = Url::parse(address).map_err(|_| invalid())?;
-        if !matches!(url.scheme(), "http" | "https") {
+        let url = plain_url(address).ok_or_else(invalid)?;
+        // The login would use a path, and the calls would not.
+        let is_bare = url.path() == "/" && url.query().is_none() && url.fragment().is_none();
+        if !matches!(url.scheme(), "http" | "https") || !is_bare {
             return Err(invalid());
         }
         let local = match url.host() {
@@ -127,6 +131,21 @@ impl Endpoint {
         }
         Ok(Self::Local { url, certificates })
     }
+}
+
+/// Reads an address, but only if nobody can read its host in another way. The AWS library gets the text
+/// and not what was read here, and for macOS 0177.0.0.1 is 177.0.0.1, somewhere in the internet. So
+/// the scheme and the host must be written as they were read, without a user or a password, and only
+/// a port may come behind them.
+pub(crate) fn plain_url(address: &str) -> Option<Url> {
+    let url = Url::parse(address).ok()?;
+    let start = format!("{}://{}", url.scheme(), url.host_str()?);
+    let (found, rest) = address.split_at_checked(start.len())?;
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let port = rest.get(..end)?;
+    let is_port = |text: &str| text.bytes().all(|b| b.is_ascii_digit());
+    let is_plain = port.is_empty() || port.strip_prefix(':').is_some_and(is_port);
+    (is_plain && found.eq_ignore_ascii_case(&start)).then_some(url)
 }
 
 /// Why a call did not give an answer. Never holds response data.

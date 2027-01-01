@@ -6,9 +6,12 @@ use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::net::IpAddr;
+use std::time::Duration;
 
 use aws_config::profile::{self, ProfileFileCredentialsProvider};
 use aws_config::provider_config::ProviderConfig;
+use aws_config::retry::RetryConfig;
+use aws_config::timeout::TimeoutConfig;
 use aws_config::{BehaviorVersion, Region, SdkConfig};
 use aws_credential_types::Credentials;
 use aws_credential_types::credential_feature::AwsCredentialFeature;
@@ -21,9 +24,9 @@ use aws_smithy_http_client::tls::{Provider, TlsContext, TrustStore, rustls_provi
 use aws_smithy_runtime_api::client::http::{SharedHttpClient, SharedHttpConnector, http_client_fn};
 use aws_types::os_shim_internal::{Env, Fs};
 use hyper_util::client::proxy::matcher::Matcher;
-use url::{Host, Url};
+use url::Host;
 
-use crate::client::{Certificates, Endpoint, EndpointError, check_region_name};
+use crate::client::{Certificates, Endpoint, EndpointError, check_region_name, plain_url};
 
 use error::{UNUSUAL, is_usual, why};
 
@@ -261,6 +264,10 @@ impl Login {
         let load = |region: Option<String>| {
             let mut loader = aws_config::defaults(BehaviorVersion::latest())
                 .http_client(http.clone())
+                .timeout_config(time_limits())
+                // Otherwise the library reads the settings for it, and panics if it does not know a
+                // value, such as `legacy`.
+                .retry_config(RetryConfig::standard())
                 .profile_name(&current);
             if let Some(region) = region {
                 loader = loader.region(Region::new(region));
@@ -290,6 +297,16 @@ impl Login {
             endpoint,
         })
     }
+}
+
+/// For each try of a request to AWS that the login makes. There are three. The AWS library sets no limit
+/// for an answer. None of this is about the program in `credential_process`, which can wait for a
+/// person.
+fn time_limits() -> TimeoutConfig {
+    TimeoutConfig::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .operation_attempt_timeout(Duration::from_secs(20))
+        .build()
 }
 
 /// The region that the user or their setup names.
@@ -324,7 +341,9 @@ async fn credentials(
         Some(name) => {
             let settings = ProviderConfig::without_region()
                 .with_region(Some(region.clone()))
-                .with_http_client(http);
+                .with_http_client(http)
+                .with_timeout_config(time_limits())
+                .with_retry_config(RetryConfig::standard());
             ProfileFileCredentialsProvider::builder()
                 .configure(&settings)
                 .profile_name(name)
@@ -631,7 +650,7 @@ fn http_client(
 
 /// Whether an address is on this machine, or one of `own`.
 fn is_here_or(address: &str, own: &[&str]) -> bool {
-    let Ok(url) = Url::parse(address) else {
+    let Some(url) = plain_url(address) else {
         return false;
     };
     let ip = match url.host() {

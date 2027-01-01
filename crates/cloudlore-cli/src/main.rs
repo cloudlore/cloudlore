@@ -501,7 +501,9 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
             .map(String::as_str),
         _ => None,
     };
-    let login = Login::start(profile, first).await?;
+    let note =
+        "Still waiting for the AWS login. If it comes from a program, that may be waiting for you.";
+    let login = progress::with_note(note, Login::start(profile, first)).await?;
     let mut client = Client::new(
         work.allowlist,
         login.endpoint,
@@ -512,7 +514,8 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
         let start = Instant::now();
         client = client.watched(move |sent| progress::show_request(sent, start.elapsed()));
     }
-    let account = Sync::start(&client, &work.plans, work.strict).await;
+    let account = Sync::start(&client, &work.plans, work.strict);
+    let account = progress::with_note("Still waiting for AWS to answer.", account).await;
     if let Err(CollectError::NotReadOnly(_)) = account {
         let [allow, deny] = read_only_policies();
         println!("A role with only these two policies works. The first one:\n\n{allow}");

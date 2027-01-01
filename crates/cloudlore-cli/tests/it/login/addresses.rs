@@ -353,3 +353,73 @@ fn the_login_and_the_calls_take_the_same_way() {
     assert!(error.contains("the proxy in ALL_PROXY"), "{error}");
     assert!(!asked.lock().unwrap().is_empty());
 }
+
+/// The AWS library gets the text of an address and not what the check read in it. macOS takes 0177.0.0.1
+/// for 177.0.0.1, which is somewhere in the internet, and the check took it for this machine. A name
+/// with a dot at the end is asked from the name server.
+#[test]
+fn an_address_that_others_read_in_another_way_is_refused() {
+    let keyless = "[default]\nregion = us-east-1\n";
+    let on = ("AWS_EC2_METADATA_DISABLED", "false");
+    for host in [
+        "0177.0.0.1",
+        "127.0.0.1.",
+        "0x7f.1",
+        "127.1",
+        "2130706433",
+        "%3127.0.0.1",
+        "127.0.0.1:9\\@127.0.0.1",
+        "user:canary@127.0.0.1",
+    ] {
+        // A dead proxy, so that nothing can leave this machine if the check fails.
+        let address = format!("https://{host}:9");
+        let dead = ("HTTPS_PROXY", "http://127.0.0.1:1");
+        let role = ("AWS_PROFILE", "role");
+        let error = refused(ROLE, &[role, dead, ("AWS_ENDPOINT_URL", &address)]);
+        assert!(
+            error.contains("AWS_ENDPOINT_URL is not a valid address"),
+            "{host}: {error}"
+        );
+        let config = format!("{ROLE}endpoint_url = {address}\n");
+        let error = refused(&config, &[role, dead]);
+        assert!(
+            error.contains("endpoint_url in the profile \"role\" is not a valid address"),
+            "{host}: {error}"
+        );
+        for name in [
+            "AWS_CONTAINER_CREDENTIALS_FULL_URI",
+            "AWS_EC2_METADATA_SERVICE_ENDPOINT",
+        ] {
+            let error = refused(keyless, &[(name, &address), dead, on]);
+            assert!(error.contains(&format!("({name})")), "{host}: {error}");
+        }
+        let config = format!("{keyless}ec2_metadata_service_endpoint = {address}\n");
+        let error = refused(&config, &[dead, on]);
+        assert!(
+            error.contains("(ec2_metadata_service_endpoint in profile default)"),
+            "{host}: {error}"
+        );
+    }
+}
+
+/// The login would use the path, and the calls would not.
+#[test]
+fn an_address_of_an_emulator_has_no_path() {
+    let aws = aws();
+    let config = format!("[default]\n{KEYS}");
+    synced(
+        &config,
+        &[("AWS_ENDPOINT_URL", &format!("{}/", aws.url))],
+        &[],
+    );
+    for end in ["/base", "/?a", "/#a"] {
+        let error = refused(
+            &config,
+            &[("AWS_ENDPOINT_URL", &format!("{}{end}", aws.url))],
+        );
+        assert!(
+            error.contains("AWS_ENDPOINT_URL is not a valid address"),
+            "{error}"
+        );
+    }
+}

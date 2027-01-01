@@ -1,9 +1,12 @@
 //! What the error says when a login or a setting does not work.
 
-use std::fs;
+use std::net::TcpListener;
+use std::process::Stdio;
 use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+use std::{fs, thread};
 
-use super::{KEYS, ROLE, refused, refused_with, stranger};
+use super::{KEYS, ROLE, command, refused, refused_with, stranger, synced};
 use crate::common::{FakeAws, TempDir};
 
 #[test]
@@ -275,4 +278,64 @@ fn a_profile_with_an_unusual_name_says_why_it_does_not_work() {
     );
     let error = refused_with(&config, &[], &["--profile", "team"]);
     assert!(!error.contains("unusual"), "{error}");
+}
+
+/// The AWS library knows fewer values than the AWS CLI, and panics if it finds another one.
+#[test]
+fn settings_for_retries_never_stop_a_sync() {
+    let aws = FakeAws::start(|_, _| (200, super::NO_QUEUES.to_owned()));
+    let url = ("AWS_ENDPOINT_URL", &*aws.url);
+    for (name, value) in [
+        ("retry_mode", "legacy"),
+        ("retry_mode", "nonsense"),
+        ("max_attempts", "0"),
+        ("max_attempts", "-1"),
+        ("max_attempts", "x"),
+        ("max_attempts", " 3"),
+    ] {
+        let config = format!("[default]\n{KEYS}{name} = {value}\n");
+        synced(&config, &[url], &[]);
+        let variable = format!("AWS_{}", name.to_uppercase());
+        synced(
+            &format!("[default]\n{KEYS}"),
+            &[url, (&variable, value)],
+            &[],
+        );
+    }
+}
+
+/// A connection can stay open although nothing comes back, such as after a change of the network.
+#[test]
+fn a_login_that_gets_no_answer_says_so_and_ends() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    // Takes every connection and never says a word.
+    thread::spawn(move || listener.incoming().collect::<Vec<_>>());
+    let url = ("AWS_ENDPOINT_URL", &*url);
+    let named = [("AWS_PROFILE", "role"), url];
+    let start = Instant::now();
+    // Both at once, because it takes a minute.
+    let children = [(&named[..], &[][..]), (&[url], &["--profile", "role"])];
+    let children = children.map(|(variables, arguments)| {
+        let home = TempDir::new();
+        let mut command = command(home.path(), ROLE, variables);
+        let command = command.args(arguments).stderr(Stdio::piped());
+        (command.spawn().unwrap(), home)
+    });
+    for (mut child, _home) in children {
+        while child.try_wait().unwrap().is_none() {
+            if start.elapsed() > Duration::from_secs(100) {
+                child.kill().unwrap();
+                panic!("still waiting after 100 seconds");
+            }
+            thread::sleep(Duration::from_millis(200));
+        }
+        let output = child.wait_with_output().unwrap();
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            error.starts_with("Still waiting for the AWS login"),
+            "{error}"
+        );
+        assert!(error.contains("could not reach AWS to log in"), "{error}");
+    }
 }

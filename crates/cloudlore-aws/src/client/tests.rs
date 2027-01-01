@@ -12,7 +12,11 @@ fn only_the_region_that_was_chosen_is_shown() {
 
 #[test]
 fn only_this_machine_can_replace_aws() {
-    for address in ["http://127.0.0.1:9297", "https://localhost:1"] {
+    for address in [
+        "http://127.0.0.1:9297",
+        "https://localhost:1",
+        "HTTP://LocalHost/",
+    ] {
         assert!(local(address).is_ok(), "{address}");
     }
     for address in [
@@ -21,6 +25,19 @@ fn only_this_machine_can_replace_aws() {
         "https://localhost.example.com",
         "https://127.0.0.1@example.com",
         "http://0.0.0.0:1",
+        // The system can read these as another machine, or ask a name server.
+        "http://0177.0.0.1:1",
+        "http://127.0.0.1.:1",
+        "http://127.1:1",
+        "http://2130706433",
+        "http://%6cocalhost",
+        "http://localhost\\@example.com",
+        "http://localhost:80\\@example.com",
+        "http://local\thost",
+        "http:localhost",
+        "http://user@localhost",
+        " http://localhost",
+        "http://localhost:1 ",
         "ftp://localhost",
         "localhost:9297",
         "",

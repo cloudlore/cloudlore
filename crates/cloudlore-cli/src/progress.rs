@@ -14,6 +14,21 @@ const REDRAW: Duration = Duration::from_millis(100);
 /// Shorter waits say nothing.
 const WORTH_SHOWING: Duration = Duration::from_millis(100);
 
+/// After this long, people start to wonder whether anything happens.
+const LONG: Duration = Duration::from_secs(5);
+
+/// Waits for `work`, and says `note` on stderr if that takes long.
+pub async fn with_note<T>(note: &str, work: impl Future<Output = T>) -> T {
+    let mut work = std::pin::pin!(work);
+    tokio::select! {
+        result = &mut work => return result,
+        () = tokio::time::sleep(LONG) => {}
+    }
+    // A note is not worth an error.
+    let _ = writeln!(io::stderr(), "{note}");
+    work.await
+}
+
 /// Written to stderr, and only if a person is looking. A log or a script gets nothing.
 pub struct Bar {
     start: Instant,
