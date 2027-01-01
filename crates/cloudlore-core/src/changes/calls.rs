@@ -124,6 +124,20 @@ impl Calls {
         })
     }
 
+    /// Whether one resource can be here twice, with the name from a list and with the one from a resource
+    /// that uses it, because the call that gives its ARN did not work. Each has only a part of the
+    /// settings.
+    pub(super) fn may_have_two_of(&self, resource: &SafeResource, rules: &FieldRules) -> bool {
+        let calls = rules.kind(resource).into_iter().flat_map(|k| &k.arn_calls);
+        let places = self.places(resource);
+        calls.into_iter().any(|call| {
+            places.iter().any(|region| {
+                let key = [resource.service(), region, call].map(str::to_owned);
+                self.gaps.contains_key(&key)
+            })
+        })
+    }
+
     /// Whether this copy can lack the resource only because a call did not work, or was not made.
     /// `others` are the resources of this copy.
     pub(super) fn may_hide(

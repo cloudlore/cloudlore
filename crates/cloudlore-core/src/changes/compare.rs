@@ -302,6 +302,9 @@ impl Compare<'_> {
             skips_hidden: self.is_other_version,
             hidden_count: 0,
         };
+        let may_be_two = [&self.before, &self.now]
+            .iter()
+            .any(|calls| calls.may_have_two_of(now, self.rules));
         // An earlier version may have used a secret as a name.
         let (old, new) = (self.hidden(before.name()), self.hidden(shown.name()));
         if old != new {
@@ -311,7 +314,9 @@ impl Compare<'_> {
                 .into_iter()
                 .flat_map(|kind| &kind.name_calls);
             // Without the call that gives the name, the ID takes its place.
-            if calls.all(|call| self.before.worked(before, call) && self.now.worked(now, call)) {
+            if !may_be_two
+                && calls.all(|call| self.before.worked(before, call) && self.now.worked(now, call))
+            {
                 fields.add("name", Some(&old.into()), Some(&new.into()));
             } else {
                 self.skip("name", now);
@@ -341,7 +346,8 @@ impl Compare<'_> {
             if old == new {
                 continue;
             }
-            if self.before.worked(before, &call) && self.now.worked(now, &call) {
+            let is_from_other = may_be_two && (old.is_none() || new.is_none());
+            if !is_from_other && self.before.worked(before, &call) && self.now.worked(now, &call) {
                 fields.compare(&call, old, new);
             } else {
                 self.skip(&call, now);
