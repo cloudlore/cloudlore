@@ -12,14 +12,19 @@ set -eu
 repo=cloudlore/cloudlore
 base=https://github.com/$repo/releases
 only='=https'
+patience=60
 # For scripts/check-install.sh, which serves a release from this machine.
 if [ -n "${CLOUDLORE_TEST_PORT:-}" ]; then
   base=http://127.0.0.1:$CLOUDLORE_TEST_PORT
   only='=http'
+  patience=2
 fi
 
 fail() { echo "Error: $1" >&2; exit 1; }
-get() { curl --proto "$only" --tlsv1.2 -fsSL "$@"; }
+# Gives up if nothing arrives for a while. A slow download may take as long as it needs.
+get() {
+  curl --proto "$only" --tlsv1.2 --connect-timeout 20 --speed-limit 1 --speed-time "$patience" -fsSL "$@"
+}
 
 # In a function, so that a download that stops halfway runs nothing.
 main() {
