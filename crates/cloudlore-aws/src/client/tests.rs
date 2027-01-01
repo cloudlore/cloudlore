@@ -2,7 +2,6 @@
 
 use super::*;
 
-/// The region of a bucket comes from an answer.
 #[test]
 fn only_the_region_that_was_chosen_is_shown() {
     let own = "eu-west-1";
@@ -317,6 +316,7 @@ async fn a_server_that_never_answers_does_not_stop_the_sync() {
     assert!(result.unwrap_err().is_timeout());
 }
 
+/// The region of a bucket comes from an answer.
 #[tokio::test]
 async fn a_region_from_an_answer_cannot_change_the_host() {
     let local = local("http://127.0.0.1:1").unwrap();
