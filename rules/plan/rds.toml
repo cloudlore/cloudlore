@@ -186,15 +186,15 @@ reason = "Not collected yet. Engine settings, such as whether TLS is required, a
 
 [[skip]]
 call = "DescribeDBProxies"
-reason = "Not collected yet. RDS proxies are not shown, so a path that goes through one stops there. A proxy uses secrets, a role, security groups and subnets, and leads to databases."
-hides_use = ["secretsmanager/secret", "iam/role", "ec2/security-group", "ec2/subnet", "ec2/vpc", "rds/db-instance", "rds/db-cluster"]
+reason = "Not collected yet. RDS proxies are not shown, so a path that goes through one stops there. A proxy uses secrets, a role, security groups and subnets, writes to a log group, and leads to databases."
+hides_use = ["secretsmanager/secret", "iam/role", "ec2/security-group", "ec2/subnet", "ec2/vpc", "rds/db-instance", "rds/db-cluster", "logs/log-group"]
 about = ["rds/db-proxy"]
 often = true
 
 [[skip]]
 call = "DescribeDBProxyEndpoints"
-reason = "Not collected yet. RDS proxies are not shown, so a path that goes through one stops there. A proxy uses secrets, a role, security groups and subnets, and leads to databases."
-hides_use = ["secretsmanager/secret", "iam/role", "ec2/security-group", "ec2/subnet", "ec2/vpc", "rds/db-instance", "rds/db-cluster"]
+reason = "Not collected yet. RDS proxies are not shown, so a path that goes through one stops there. A proxy uses secrets, a role, security groups and subnets, writes to a log group, and leads to databases."
+hides_use = ["secretsmanager/secret", "iam/role", "ec2/security-group", "ec2/subnet", "ec2/vpc", "rds/db-instance", "rds/db-cluster", "logs/log-group"]
 about = ["rds/db-proxy"]
 often = true
 
@@ -204,8 +204,8 @@ reason = "Not collected yet. RDS proxies are not shown, so a path that goes thro
 
 [[skip]]
 call = "DescribeDBProxyTargets"
-reason = "Not collected yet. RDS proxies are not shown, so a path that goes through one stops there. A proxy uses secrets, a role, security groups and subnets, and leads to databases."
-hides_use = ["secretsmanager/secret", "iam/role", "ec2/security-group", "ec2/subnet", "ec2/vpc", "rds/db-instance", "rds/db-cluster"]
+reason = "Not collected yet. RDS proxies are not shown, so a path that goes through one stops there. A proxy uses secrets, a role, security groups and subnets, writes to a log group, and leads to databases."
+hides_use = ["secretsmanager/secret", "iam/role", "ec2/security-group", "ec2/subnet", "ec2/vpc", "rds/db-instance", "rds/db-cluster", "logs/log-group"]
 about = ["rds/db-proxy"]
 often = true
 

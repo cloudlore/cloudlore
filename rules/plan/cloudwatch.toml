@@ -65,7 +65,7 @@ arn_like = "arn:aws:cloudwatch:{region}:{account}:metric-stream/{name}"
 
 [[limit]]
 call = "DescribeAlarms"
-reason = "An alarm with a query instead of a metric, such as SELECT or PromQL, does not show what it watches. Neither does one that watches another account."
+reason = "Only alarms on metrics that say which resource they are about show what they watch. Those on numbers that a program sends, with a query such as SELECT or PromQL, on the sum of a whole service or on another account do not. Neither do those of services that cloudlore does not read."
 
 # The alarms that a composite one is made of. Its own rule names them inside a text.
 [[detail]]

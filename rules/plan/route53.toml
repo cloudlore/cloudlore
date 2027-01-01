@@ -63,6 +63,12 @@ output = "NextRecordName"
 more = "IsTruncated"
 also = { type = "NextRecordType", identifier = "NextRecordIdentifier" }
 
+[[limit]]
+call = "ListResourceRecordSets"
+reason = "A record with a private IP address does not show whose it is, because each network can have the same ones."
+hides_use = ["ec2/instance", "ec2/network-interface"]
+about = ["route53/hosted-zone"]
+
 [[detail]]
 call = "ListTagsForResource"
 http = "GET /2013-04-01/tags/{ResourceType}/{ResourceId}"
@@ -96,7 +102,9 @@ reason = "Returns facts about Route 53 itself, not configuration."
 
 [[skip]]
 call = "GetHealthCheck"
-reason = "Not collected yet. Health checks are not shown. Records show the ID of theirs. The path and the text they look for can hold a secret, so they must be hidden first."
+reason = "Not collected yet. Health checks are not shown. Records show the ID of theirs. One can follow an alarm. The path and the text they look for can hold a secret, so they must be hidden first."
+hides_use = ["cloudwatch/alarm"]
+about = ["route53/health-check"]
 
 [[skip]]
 call = "GetHealthCheckCount"
@@ -176,7 +184,9 @@ hides_use = ["ec2/vpc", "ec2/subnet", "ec2/security-group"]
 
 [[skip]]
 call = "ListHealthChecks"
-reason = "Not collected yet. Health checks are not shown. Records show the ID of theirs. The path and the text they look for can hold a secret, so they must be hidden first."
+reason = "Not collected yet. Health checks are not shown. Records show the ID of theirs. One can follow an alarm. The path and the text they look for can hold a secret, so they must be hidden first."
+hides_use = ["cloudwatch/alarm"]
+about = ["route53/health-check"]
 
 [[skip]]
 call = "ListHealthChecksBySource"

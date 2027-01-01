@@ -84,8 +84,8 @@ about = ["logs/log-group"]
 
 [[skip]]
 call = "DescribeAccountPolicies"
-reason = "Not collected yet. Settings for all log groups at once are not shown. A shared subscription filter can use a function and a role, and rules about personal data can write to a log group or a bucket."
-hides_use = ["lambda/function", "iam/role", "logs/log-group", "s3/bucket"]
+reason = "Not collected yet. Settings for all log groups at once are not shown. A shared subscription filter can use a function, a Kinesis or Firehose stream and a role, and rules about personal data can write to a log group, a bucket or a Firehose stream."
+hides_use = ["lambda/function", "kinesis/stream", "firehose/delivery-stream", "iam/role", "logs/log-group", "s3/bucket"]
 
 [[skip]]
 call = "DescribeConfigurationTemplates"
@@ -155,8 +155,8 @@ reason = "Blocked. It returns log messages."
 
 [[skip]]
 call = "GetDataProtectionPolicy"
-reason = "Not collected yet. Rules that mask personal data in a log group are not shown. They can write what they find to another log group or a bucket. DescribeLogGroups says whether there are any."
-hides_use = ["logs/log-group", "s3/bucket"]
+reason = "Not collected yet. Rules that mask personal data in a log group are not shown. They can write what they find to another log group, a bucket or a Firehose stream. DescribeLogGroups says whether there are any."
+hides_use = ["logs/log-group", "s3/bucket", "firehose/delivery-stream"]
 about = ["logs/log-group"]
 
 [[skip]]
