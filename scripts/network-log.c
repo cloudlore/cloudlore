@@ -60,6 +60,27 @@ ssize_t NAME(sendto)(int s, const void *data, size_t size, int flags, const stru
 }
 REPLACE(logged_sendto, sendto)
 
+ssize_t NAME(sendmsg)(int s, const struct msghdr *message, int flags) {
+  if (message && message->msg_name) note_address("sendmsg", message->msg_name);
+  return REAL(sendmsg)(s, message, flags);
+}
+REPLACE(logged_sendmsg, sendmsg)
+
+#ifdef __APPLE__
+int NAME(connectx)(int s, const sa_endpoints_t *ends, sae_associd_t id, unsigned flags,
+                   const struct iovec *data, unsigned count, size_t *sent, sae_connid_t *made) {
+  note_address("connectx", ends ? ends->sae_dstaddr : NULL);
+  return REAL(connectx)(s, ends, id, flags, data, count, sent, made);
+}
+REPLACE(logged_connectx, connectx)
+#else
+int NAME(sendmmsg)(int s, struct mmsghdr *messages, unsigned count, int flags) {
+  for (unsigned i = 0; i < count; i++)
+    if (messages[i].msg_hdr.msg_name) note_address("sendmmsg", messages[i].msg_hdr.msg_name);
+  return REAL(sendmmsg)(s, messages, count, flags);
+}
+#endif
+
 int NAME(getaddrinfo)(const char *name, const char *service, const struct addrinfo *hints,
                       struct addrinfo **found) {
   note("lookup", name, 0);
