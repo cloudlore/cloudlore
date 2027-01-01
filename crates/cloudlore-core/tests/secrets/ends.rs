@@ -313,3 +313,38 @@ fn a_secret_that_ends_like_a_name_is_hidden() {
         }
     }
 }
+
+/// The ways of code to write a name and its value.
+#[test]
+fn a_header_in_code_is_hidden() {
+    let hider = Hider::new(Vec::new()).unwrap();
+    for (text, wanted) in [
+        (
+            "'Authorization' => 'ApiKey Zq7mRk2Lp9Xw', 'a' => 'b'",
+            "'Authorization' => 'ApiKey [hidden]', 'a' => 'b'",
+        ),
+        (
+            "\"Authorization\" => \"Zq7mRk2Lp9Xw\"",
+            "\"Authorization\" => \"[hidden]\"",
+        ),
+        (
+            "authorization := \"Basic Zq7mRk2Lp9Xw\"",
+            "authorization := \"Basic [hidden]\"",
+        ),
+        (
+            "if (authorization === \"Basic Zq7mRk2Lp9Xw\") {",
+            "if (authorization === \"Basic [hidden]\") {",
+        ),
+        ("Authorization:=Zq7mRk2Lp9Xw", "Authorization:=[hidden]"),
+        (
+            "if authorization == nil { return }",
+            "if authorization == nil { return }",
+        ),
+        (
+            "if (authorization == \"\") {",
+            "if (authorization == \"\") {",
+        ),
+    ] {
+        assert_eq!(hider.text(text).as_str(), wanted);
+    }
+}
