@@ -6,10 +6,9 @@ use std::fmt::Write as _;
 use super::network::Network;
 use super::text::Groups;
 use super::{AskError, Copy, MAX_DETAIL, POLICY_KINDS, Resource};
-use crate::database::{
-    BY_ADDRESS, FROM_USED, MAY_KNOW, MAY_LOG_IN, STARTS, USER, is_own_part, not_used,
-};
-use crate::markdown::{cut, value};
+use crate::database::{FROM_USED, is_own_part, not_used};
+use crate::markdown::{cut, shown, value};
+use crate::on_its_own::{OUTSIDE, OnItsOwn};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Direction {
@@ -17,32 +16,72 @@ pub(super) enum Direction {
     UsedBy,
 }
 
+/// Why no link to a resource does not mean that nothing uses it.
+pub(super) struct Doubts {
+    /// It runs or is needed on its own.
+    pub(super) own: Vec<String>,
+    /// Something that can use it is not in the copy.
+    pub(super) missing: Vec<String>,
+}
+
+/// What to say besides the links.
+#[derive(Default)]
+pub(super) struct NoLinks {
+    /// If there are none.
+    pub(super) none: String,
+    /// If there are some. Can be empty.
+    pub(super) besides: String,
+    /// Whether `none` already says that there can be more.
+    pub(super) is_doubtful: bool,
+}
+
 impl Copy {
-    /// Why no link to a resource does not mean that nothing uses it.
-    pub(super) fn doubts(
+    fn doubts(
         &self,
         resource: &Resource,
         network: &Network,
-    ) -> rusqlite::Result<Vec<&'static str>> {
-        let kind = resource.full_kind();
-        let mut doubts = Vec::new();
-        if BY_ADDRESS.contains(&kind.as_str()) && network.text.is_empty() {
-            doubts.push(MAY_KNOW);
-        } else if kind == USER {
-            doubts.push(MAY_LOG_IN);
-        } else if self.is_self_started(resource)? {
-            doubts.push(STARTS);
-        }
+        reasons: &[OnItsOwn],
+    ) -> rusqlite::Result<Doubts> {
+        // With security groups, the answer says who may connect.
+        let is_new = |reason: &&OnItsOwn| **reason != OnItsOwn::Address || network.text.is_empty();
+        let own = reasons.iter().filter(is_new);
+        let mut doubts = Doubts {
+            own: own.map(|reason| reason.doubt(shown)).collect(),
+            missing: Vec::new(),
+        };
         if self.is_incomplete()? {
-            doubts.push("this copy is INCOMPLETE");
+            doubts.missing.push("this copy is INCOMPLETE".to_owned());
         }
         if !self.left_out_services()?.is_empty() {
-            doubts.push("some services were not read");
+            let why = "some services were not read";
+            doubts.missing.push(why.to_owned());
         }
-        if !self.unseen.about(&kind).is_empty() {
-            doubts.push("not all use of this type is read");
+        if !self.unseen.about(&resource.full_kind()).is_empty() {
+            let why = "not all use of this type is read";
+            doubts.missing.push(why.to_owned());
         }
         Ok(doubts)
+    }
+
+    /// What to say about who uses a resource, besides the links. `more` says where the rest is.
+    pub(super) fn no_links(
+        &self,
+        resource: &Resource,
+        network: &Network,
+        more: &str,
+    ) -> Result<NoLinks, AskError> {
+        let reasons = self.on_its_own(resource)?;
+        let doubts = self.doubts(resource, network, &reasons)?;
+        let arrives = reasons
+            .iter()
+            .find(|reason| matches!(reason, OnItsOwn::Arrives(_)));
+        let besides = arrives.map(|reason| format!("Besides, {}.\n", reason.doubt(shown)));
+        Ok(NoLinks {
+            none: network.hint(&doubts, more),
+            besides: besides.unwrap_or_default(),
+            is_doubtful: network.has_others
+                || !(doubts.own.is_empty() && doubts.missing.is_empty()),
+        })
     }
 
     /// Whether `unused` has it in one of its lists, and not only because what uses it is not in this
@@ -58,13 +97,12 @@ impl Copy {
     }
 
     /// Follows the links of a resource, and then those of what it finds. Policies are left out.
-    /// `none` is what to say if there are no links.
     pub(super) fn links(
         &self,
         text: &mut String,
         resource: &Resource,
         direction: Direction,
-        none: &str,
+        no_links: &NoLinks,
     ) -> Result<(), AskError> {
         let (this, other) = match direction {
             Direction::Uses => ("from_id", "to_id"),
@@ -156,7 +194,7 @@ impl Copy {
             indirect,
             is_unused: direction == Direction::UsedBy && self.is_unused(resource)?,
         };
-        found.write(text, direction, none);
+        found.write(text, direction, no_links);
         Ok(())
     }
 }
@@ -171,7 +209,7 @@ struct Found {
 }
 
 impl Found {
-    fn write(self, text: &mut String, direction: Direction, none: &str) {
+    fn write(self, text: &mut String, direction: Direction, no_links: &NoLinks) {
         let Self {
             direct,
             indirect,
@@ -181,6 +219,7 @@ impl Found {
             Direction::Uses => "Uses",
             Direction::UsedBy => "Used by",
         };
+        let none = &no_links.none;
         if direct.is_empty() {
             let _ = writeln!(text, "{title}: {none}");
         } else {
@@ -189,6 +228,12 @@ impl Found {
         }
         if is_unused && !direct.is_empty() {
             let _ = writeln!(text, "None of these is a use. Other than that: {none}");
+        }
+        if is_unused && !no_links.is_doubtful {
+            let _ = writeln!(text, "{OUTSIDE}");
+        }
+        if !is_unused && !direct.is_empty() {
+            text.push_str(&no_links.besides);
         }
         if !indirect.is_empty() {
             let _ = writeln!(text, "{title}, through those:");

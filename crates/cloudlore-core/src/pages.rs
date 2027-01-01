@@ -11,8 +11,8 @@ use serde_json::Value;
 
 use crate::ask::Listed;
 use crate::coverage::{FOUND_BY, Gap, Gaps, TYPES_READ, USE_NOT_READ, Unseen};
-use crate::database::{BY_ADDRESS, MAY_KNOW, MAY_LOG_IN, STARTS, USER, is_self_started};
 use crate::hide::SafeText;
+use crate::on_its_own::OnItsOwn;
 use crate::snapshot::{PlacedLink, PlacedResource, not_found_note};
 use crate::{Reach, SafeResource, Snapshot, markdown};
 
@@ -207,17 +207,16 @@ impl Missing {
     fn more_users(&self, resource: &SafeResource, is_none: bool) -> String {
         let kind = kind(resource);
         let is_unseen = !self.unseen.about(&kind).is_empty();
-        let doubts: Vec<&str> = [
-            (BY_ADDRESS.contains(&kind.as_str()), MAY_KNOW),
-            (kind == USER, MAY_LOG_IN),
-            (is_self_started(&kind, resource.config()), STARTS),
+        let own = OnItsOwn::of(&kind, resource.config(), false).into_iter();
+        let own = own.filter(|reason| is_none || reason.adds_users());
+        let mut doubts: Vec<String> = own.map(|reason| reason.doubt(short)).collect();
+        let others = [
             (!self.is_complete, "this copy is incomplete"),
             (!self.left_out.is_empty(), "some services were not read"),
             (is_unseen, "not all use of this type is read"),
-        ]
-        .into_iter()
-        .filter_map(|(is_so, doubt)| is_so.then_some(doubt))
-        .collect();
+        ];
+        let others = others.iter().filter(|(is_so, _)| *is_so);
+        doubts.extend(others.map(|(_, doubt)| (*doubt).to_owned()));
         if doubts.is_empty() && !is_none {
             return String::new();
         }

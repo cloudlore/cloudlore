@@ -487,7 +487,7 @@ fn what_a_wildcard_allows_may_be_used() {
             "third",
             "app",
             "mail",
-            "main"
+            "main unknown, because deleting it also deletes what it made"
         ]
     );
     let sql = "SELECT count(*) FROM access WHERE to_ref GLOB 'arn:*'";

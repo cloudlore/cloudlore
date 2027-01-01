@@ -3,6 +3,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 
+use rusqlite::OptionalExtension;
 use serde_json::{Map, Value};
 
 use super::by_name::short_name;
@@ -11,8 +12,9 @@ use super::maybe_users::MaybeUsers;
 use super::text::{Groups, list, write_lines};
 use super::types::{is_only_type, service_in};
 use super::{AskError, Copy, MAX_NAMES, Resource, Watch, is_aws_own};
-use crate::database::{BY_ADDRESS, FROM_USED, SELF_STARTED, USER, is_self_started, not_used};
-use crate::markdown::value;
+use crate::database::{FROM_USED, not_used};
+use crate::markdown::{shown, value};
+use crate::on_its_own::{OUTSIDE, OnItsOwn, Source, names, needs_settings};
 
 const LEFT_BEHIND: &str = "Left behind by something that no longer exists:";
 
@@ -25,8 +27,10 @@ struct Unused {
     /// Their own settings let others use these.
     by_own: Groups,
     by_address: Groups,
-    /// Rules and schedules that are on, and what fetches its data by itself.
+    /// Rules and schedules that are on, and what fetches its data or its work by itself.
     by_event: Groups,
+    running: Groups,
+    stacks: Groups,
     users: Groups,
     /// One line for each that is only attached to things that are not in the copy.
     gone: Vec<String>,
@@ -41,11 +45,13 @@ impl Unused {
             && self.by_own.is_empty()
             && self.by_address.is_empty()
             && self.by_event.is_empty()
+            && self.running.is_empty()
+            && self.stacks.is_empty()
             && self.users.is_empty()
             && self.gone.is_empty()
         {
             out.push_str("Nothing. Each is used by or attached to something, or is not there to be used, such as \
-                 a setting of the account or a key that AWS manages.\n");
+                 a setting of the account, a part of a cluster or a key that AWS manages.\n");
         }
         if !self.free.is_empty() {
             out.push_str("Nothing in this copy uses these:\n");
@@ -75,6 +81,19 @@ impl Unused {
         if !self.by_event.is_empty() {
             out.push_str("Events or a schedule start these, so do not call them unused:\n");
             self.by_event.write(out);
+        }
+        if !self.running.is_empty() {
+            out.push_str(
+                "These are running, or scaling can start them, so do not call them unused:\n",
+            );
+            self.running.write(out);
+        }
+        if !self.stacks.is_empty() {
+            out.push_str(
+                "Nothing uses a stack, but deleting one also deletes what it made, so do not call \
+                 these unused:\n",
+            );
+            self.stacks.write(out);
         }
         if !self.users.is_empty() {
             out.push_str(
@@ -125,9 +144,9 @@ impl Copy {
         if !kind.is_empty() {
             self.unread(&mut out, kind, true)?;
         }
-        out.push_str(
-            "Things that run by themselves, such as services and functions, are here too. Use from \
-             outside this copy is not known, and policies that allow every action do not count.\n",
+        let _ = writeln!(
+            out,
+            "{OUTSIDE} Policies that allow every action do not count."
         );
         out.push_str(&self.footer()?);
         Ok(out)
@@ -161,21 +180,27 @@ impl Copy {
         statements.retain(|statement| !is_aws_own(&statement.holder));
         let mut users_of = MaybeUsers::new(&statements, self.by_wildcard()?);
         let mut last_used = self.last_used()?;
-        let self_started = self.self_started()?;
         let mut found = Unused::default();
         for resource in all {
             let kind = resource.full_kind();
             found.kinds.insert(kind.clone());
-            if is_by_address(&kind, missing.contains_key(&resource.id)) {
-                found.by_address.add(value(&kind), short_name(resource));
-                continue;
-            }
-            if self_started.contains(&resource.id) {
-                found.by_event.add(value(&kind), short_name(resource));
-                continue;
-            }
-            if kind == USER {
-                found.users.add(value(&kind), short_name(resource));
+            let mut reasons = self.on_its_own(resource)?;
+            reasons.retain(|one| !is_gone(one, &kind, missing.contains_key(&resource.id)));
+            if let Some(reason) = reasons.first() {
+                let mut name = short_name(resource);
+                let group = match reason {
+                    OnItsOwn::Address => &mut found.by_address,
+                    OnItsOwn::Login => &mut found.users,
+                    OnItsOwn::Event => &mut found.by_event,
+                    OnItsOwn::Arrives(from) => {
+                        let from = names(from, shown);
+                        let _ = write!(name, " (from {from})");
+                        &mut found.by_event
+                    }
+                    OnItsOwn::Running | OnItsOwn::Scaled | OnItsOwn::Part => &mut found.running,
+                    OnItsOwn::Stack => &mut found.stacks,
+                };
+                group.add(value(&kind), name);
                 continue;
             }
             let last_used = last_used.remove(&resource.id);
@@ -241,30 +266,49 @@ impl Copy {
         Ok(all)
     }
 
-    /// The IDs of what events or a schedule start.
-    pub(super) fn self_started(&self) -> rusqlite::Result<BTreeSet<String>> {
-        let mut ids = BTreeSet::new();
-        let can_be = format!("?1 = '' AND service || '/' || type IN {SELF_STARTED}");
-        for one in self.resources(&can_be, "")? {
-            if self.is_self_started(&one)? {
-                ids.insert(one.id);
+    /// Why a resource can be in use without a link to it.
+    pub(super) fn on_its_own(&self, resource: &Resource) -> rusqlite::Result<Vec<OnItsOwn>> {
+        let kind = resource.full_kind();
+        if !needs_settings(&kind) {
+            return Ok(OnItsOwn::of(&kind, &Map::new(), false));
+        }
+        let mut query = self.db.prepare_cached(
+            "SELECT config, EXISTS (SELECT 1 FROM links WHERE to_id = ?1 AND kind = 'scales')
+             FROM resources WHERE id = ?1",
+        )?;
+        let (config, is_scaled): (String, bool) =
+            query.query_row([&resource.id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let config: Map<String, Value> = serde_json::from_str(&config).unwrap_or_default();
+        let mut reasons = OnItsOwn::of(&kind, &config, is_scaled);
+        for reason in &mut reasons {
+            if let OnItsOwn::Arrives(sources) = reason {
+                for source in sources {
+                    self.name_source(resource, source)?;
+                }
             }
         }
-        Ok(ids)
+        Ok(reasons)
     }
 
-    pub(super) fn is_self_started(&self, resource: &Resource) -> rusqlite::Result<bool> {
-        let kind = resource.full_kind();
-        if !SELF_STARTED.contains(&format!("'{kind}'")) {
-            return Ok(false);
-        }
-        let config: String = self.db.query_row(
-            "SELECT config FROM resources WHERE id = ?1",
-            [&resource.id],
-            |row| row.get(0),
+    /// Puts the type and name in place of the ARN if the source is here. The ARN can be that of a part,
+    /// such as the stream of a table.
+    fn name_source(&self, function: &Resource, source: &mut Source) -> rusqlite::Result<()> {
+        let Source::Arn(arn) = source else {
+            return Ok(());
+        };
+        let mut query = self.db.prepare_cached(
+            "SELECT to_id FROM links WHERE from_id = ?1 AND kind = 'reads_from'
+             AND (to_id = ?2 OR substr(?2, 1, length(to_id) + 1) IN (to_id || '/', to_id || ':'))",
         )?;
-        let config: Map<String, Value> = serde_json::from_str(&config).unwrap_or_default();
-        Ok(is_self_started(&kind, &config))
+        let id = query.query_row([&function.id, arn.as_str()], |row| row.get::<_, String>(0));
+        // Two in different regions can share a name.
+        if let Some(id) = id.optional()?
+            && let Some(one) = self.resources("id = ?1", &id)?.pop()
+            && one.own_id.is_none()
+        {
+            *arn = format!("{}/{}", one.full_kind(), one.name);
+        }
+        Ok(())
     }
 
     /// One line for each thing whose owner is gone, in these services. Without any, in all.
@@ -289,10 +333,9 @@ impl Copy {
     }
 }
 
-/// Whether people and programs can use it without a link. Only the networks that a private zone is
-/// attached to can see it, so if all are gone, nobody does.
-pub(super) fn is_by_address(kind: &str, is_left_behind: bool) -> bool {
-    BY_ADDRESS.contains(&kind) && !(is_left_behind && kind == "route53/hosted-zone")
+/// Only the networks that a private zone is attached to can see it, so if all are gone, nobody does.
+pub(super) fn is_gone(reason: &OnItsOwn, kind: &str, is_left_behind: bool) -> bool {
+    *reason == OnItsOwn::Address && is_left_behind && kind == "route53/hosted-zone"
 }
 
 /// One line for each role that nobody used for long, with `last_used` by ID.

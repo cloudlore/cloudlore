@@ -12,6 +12,7 @@ mod folder;
 mod hide;
 mod markdown;
 mod names;
+mod on_its_own;
 mod pages;
 mod path;
 mod report;

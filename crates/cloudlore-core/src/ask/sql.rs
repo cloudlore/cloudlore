@@ -14,6 +14,7 @@ use super::text::{cell, json, list};
 use super::types::service_in;
 use super::{AskError, Copy, MAX_FEW, MAX_TIME, MAX_WHO, POLICY_KINDS, Watch};
 use crate::markdown::{cut, value};
+use crate::on_its_own::OUTSIDE;
 use crate::pages;
 
 const MAX_ROWS: usize = 200;
@@ -160,8 +161,12 @@ impl Copy {
         if is_about_links {
             text.push_str(&self.named_indirectly()?);
         }
+        let is_about_use = has(&["unused", "not_used"]);
+        if is_about_use {
+            let _ = writeln!(text, "{OUTSIDE}");
+        }
         let kinds: BTreeSet<&str> = self.unseen.rows().map(|(kind, _)| kind).collect();
-        if !is_about_links && !has(&["unused", "not_used"]) || kinds.is_empty() {
+        if !is_about_links && !is_about_use || kinds.is_empty() {
             return Ok(text);
         }
         let kinds = if kinds.contains("*") {

@@ -11,6 +11,11 @@ pub(crate) fn value(text: &str) -> String {
     escape(text, "-_.:/+%")
 }
 
+/// The same for a text of any length.
+pub(crate) fn shown(text: &str) -> String {
+    value(&cut(text, 300))
+}
+
 /// For sentences, such as the reason why a call was skipped.
 pub(crate) fn sentence(text: &str) -> String {
     escape(text, "-_.:/+% ,;=()'\"?")

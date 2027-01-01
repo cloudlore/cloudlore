@@ -202,7 +202,7 @@ fn unused_leaves_out_what_is_not_there_to_be_used() {
         text.starts_with(
             "Nothing in this copy uses these:\n- kms/key: mine\n- rds/subnet-group: old\nNothing \
              here says who uses these, but programs connect to them by address, so do not call them \
-             unused:\n- elasticache/serverless-cache: fast\n- rds/db-instance: main\nThings"
+             unused:\n- elasticache/serverless-cache: fast\n- rds/db-instance: main\nUse from outside"
         ),
         "{text}"
     );
@@ -252,7 +252,7 @@ fn unused_says_when_roles_were_last_used() {
     let expected = format!(
         "Nothing in this copy uses these:\n- iam/role: free (no use recorded)\nRoles that \
          something here names, but that nobody used in the 90 days before this copy:\n\
-         - iam/role/never: no use recorded\n- iam/role/old: last used {}\nThings",
+         - iam/role/never: no use recorded\n- iam/role/old: last used {}\nUse from outside",
         old_day.unwrap()
     );
     let text = open(&copy).unused(Some("role")).unwrap();
@@ -419,7 +419,7 @@ fn unused_shows_what_is_attached_only_to_missing_things() {
     let line = "- route53/hosted-zone/gone (policies with a wildcard or an exception cover it too): `vpc x y`, \
          vpc-gone, vpc-old";
     assert!(
-        text.starts_with(&format!("{GONE}\n{line}\nThings")),
+        text.starts_with(&format!("{GONE}\n{line}\nUse from outside")),
         "{text}"
     );
 }
