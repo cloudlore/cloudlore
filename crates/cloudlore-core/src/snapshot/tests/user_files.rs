@@ -97,7 +97,8 @@ fn a_copy_that_nobody_touched_is_replaced_also_without_its_database() {
     fs::remove_dir_all(out.join("aws/0/r/sqs/topic")).unwrap();
     let links = used_by.join(folder).join("links");
     symlink("/tmp", links.join("mine")).unwrap();
-    assert!(foreign(linked()).ends_with("/links/mine"));
+    let found = foreign(linked());
+    assert!(found.ends_with("/links/mine`"), "{found}");
     fs::remove_dir_all(&home).unwrap();
 }
 

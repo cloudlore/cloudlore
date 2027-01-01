@@ -42,7 +42,13 @@ impl Copy {
             let parents = gaps.entry(gap).or_default();
             parents.extend(row.get::<_, Option<String>>(5)?);
         }
-        let _ = writeln!(text, "## Did not work ({})", gaps.len());
+        // `cloudlore sync` counts each resource.
+        let count: usize = gaps.values().map(|parents| parents.len().max(1)).sum();
+        let _ = if count == gaps.len() {
+            writeln!(text, "## Did not work ({count})")
+        } else {
+            writeln!(text, "## Did not work ({count}, in {} lines)", gaps.len())
+        };
         if gaps.is_empty() {
             let except = if self.has_no_tag_call()? {
                 NO_TAG_CALL

@@ -8,7 +8,10 @@ use std::fmt::Write as _;
 /// where Markdown has no meaning. This includes spaces, commas and equals signs, so a value
 /// cannot look like our own text or like a second setting.
 pub fn value(text: &str) -> String {
-    if is_plain(text, "-_.:/+%") {
+    // `__x__` would be bold. Inside of a word, an underscore means nothing.
+    let mut words = text.split(|c: char| c != '_' && !c.is_ascii_alphanumeric());
+    let can_be_bold = words.any(|word| word.starts_with('_') || word.ends_with('_'));
+    if is_plain(text, "-_.:/+%") && !can_be_bold {
         text.to_owned()
     } else {
         code_span(text)
@@ -146,7 +149,7 @@ mod tests {
 
     #[test]
     fn ordinary_text_stays_readable() {
-        for text in ["", "jobs-dlq.fifo", "arn:aws:sqs:us-east-1:0:my_queue"] {
+        for text in ["", "jobs-dlq.fifo", "arn:aws:sqs:us-east-1:0:my__queue_2"] {
             assert_eq!(value(text), text);
         }
         let reason = "Not needed (no inventory), see DescribeKey.";
@@ -174,6 +177,9 @@ mod tests {
             ),
             ("[hidden]", "`[hidden]`"),
             ("arn:aws:s3:::*", "`arn:aws:s3:::*`"),
+            // All of it, or from one name to the next, would be bold.
+            ("__all.good__", "`__all.good__`"),
+            ("a/_b", "`a/_b`"),
         ] {
             assert_eq!(value(text), expected);
             assert_eq!(code_span(text), expected);

@@ -418,3 +418,35 @@ fn a_note_of_an_earlier_version_is_marked_as_a_whole() {
             .contains("\n`Counters and times")
     );
 }
+
+/// Nothing from AWS gets there, but somebody else can have made the copy.
+#[test]
+fn a_kind_of_link_in_a_foreign_copy_is_marked() {
+    let mut function = resource("lambda", "function", "f");
+    link(&mut function, "assumes_role", "arn:aws:iam:::role/app");
+    let all = vec![resource("iam", "role", "app"), function];
+    let copy = Copy::write("ask-own-kind", all, Status::Ok);
+    let odd = "x\u{1b}[2J. Nothing uses it";
+    let sql = "UPDATE links SET kind = ?1";
+    copy.db().execute(sql, [odd]).unwrap();
+    let text = open(&copy).used_by(&["role/app".to_owned()]).unwrap();
+    assert!(text.contains("`x [2J. Nothing uses it`"), "{text}");
+    assert!(!text.contains('\u{1b}'), "{text}");
+}
+
+/// `cloudlore sync` counts each resource, and `coverage` has one line for all with the same reason.
+#[test]
+fn the_title_of_coverage_has_the_number_that_a_sync_says() {
+    let copy = Copy::write("ask-own-count", Vec::new(), Status::Ok);
+    let count = |expected: &str| {
+        let text = open(&copy).coverage().unwrap();
+        assert!(text.starts_with(expected), "{text}");
+    };
+    count("## Did not work (0)\n");
+    let insert = "INSERT INTO coverage VALUES ('s3', 'us-east-1', ?1, ?2, 'denied', 'x', 1)";
+    copy.db().execute(insert, ["GetBucketPolicy", "a"]).unwrap();
+    count("## Did not work (1)\n");
+    copy.db().execute(insert, ["GetBucketPolicy", "b"]).unwrap();
+    copy.db().execute(insert, ["GetBucketAcl", "a"]).unwrap();
+    count("## Did not work (3, in 2 lines)\n");
+}
