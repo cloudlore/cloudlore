@@ -1065,7 +1065,8 @@ def cloudwatch(s):
             for x in answer.get(field) or []:
                 s.add(kind, x["AlarmArn"], x["AlarmName"], "describe-alarms", x)
                 for topic in x.get("AlarmActions") or []:
-                    if ":sns:" in topic:
+                    # If its actions are off, the copy only mentions them.
+                    if ":sns:" in topic and x.get("ActionsEnabled"):
                         s.link(f"cloudwatch/{kind}", x["AlarmArn"], "invokes", "sns/topic", topic)
     for x in s.items("metric-stream", "list-metric-streams", "Entries") or []:
         s.add("metric-stream", x["Arn"], x["Name"], "list-metric-streams", x)

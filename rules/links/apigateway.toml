@@ -60,3 +60,12 @@ note = "to sign people in"
 type = "stage"
 field = "GetStages.webAclArn"
 kind = "filtered_by"
+
+# What the stage writes about each request, if that is on for a method. AWS names the log group.
+[[link]]
+type = "stage"
+field = "GetStages.methodSettings.*.loggingLevel"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:API-Gateway-Execution-Logs_{parent}/{name}"
+ignore = ["OFF"]
+if_found = true

@@ -86,6 +86,9 @@ seed_alarms() {
     --metric-name GetRecords.IteratorAgeMilliseconds --dimensions Name=StreamName,Value=clicks --statistic Maximum --period 60 \
     --evaluation-periods 1 --threshold 60000 --comparison-operator GreaterThanThreshold --alarm-actions "$ON_CALL" \
     --alarm-description "Login ${AK}CANARY63A7Q2M9XK" --tags Key=team,Value=clicks
+  # On the filter of /tools/app. It tells nobody, because its actions are off.
+  run cloudwatch put-metric-alarm --alarm-name tools-errors --namespace tools --metric-name errors --statistic Sum --period 60 \
+    --evaluation-periods 1 --threshold 1 --comparison-operator GreaterThanThreshold --no-actions-enabled --alarm-actions "$ON_CALL"
   run cloudwatch put-composite-alarm --alarm-name something-is-wrong --alarm-rule 'ALARM("clicks-late")' --alarm-actions "$ON_CALL"
 }
 
@@ -153,11 +156,11 @@ seed_people() {
     --user-pool-tags note=${AK}CANARY71A7Q2M9XK --query UserPool.Id)
   pool_arn=arn:aws:cognito-idp:$ARN:userpool/$pool
   run cognito-idp create-user-pool-domain --user-pool-id "$pool" --domain login.example.com --custom-domain-config "CertificateArn=$cert"
-  app=$(get cognito-idp create-user-pool-client --user-pool-id "$pool" --client-name shop-web --client-secret CANARY72m4Rj7CANARY72m4Rj7 \
-    --allowed-o-auth-flows code --allowed-o-auth-scopes openid --allowed-o-auth-flows-user-pool-client \
-    --callback-urls https://login.example.com/oauth2/idpresponse --supported-identity-providers COGNITO --query UserPoolClient.ClientId)
   run cognito-idp create-identity-provider --user-pool-id "$pool" --provider-name Google --provider-type Google \
     --provider-details client_id=shop,client_secret=CANARY-73-v6Bd1,authorize_scopes=openid --attribute-mapping email=email
+  app=$(get cognito-idp create-user-pool-client --user-pool-id "$pool" --client-name shop-web --client-secret CANARY72m4Rj7CANARY72m4Rj7 \
+    --allowed-o-auth-flows code --allowed-o-auth-scopes openid --allowed-o-auth-flows-user-pool-client \
+    --callback-urls https://login.example.com/oauth2/idpresponse --supported-identity-providers COGNITO Google --query UserPoolClient.ClientId)
   run cognito-idp admin-create-user --user-pool-id "$pool" --username CANARY-74-s2Gx5 --message-action SUPPRESS
   run cognito-idp set-log-delivery-configuration --user-pool-id "$pool" --log-configurations \
     "LogLevel=ERROR,EventSource=userNotification,CloudWatchLogsConfiguration={LogGroupArn=arn:aws:logs:$ARN:log-group:/clicks/errors}"

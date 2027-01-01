@@ -16,8 +16,17 @@ pub(crate) struct LinkRule {
     /// in another service.
     pub(crate) names: Option<String>,
     /// The field holds only a part of the ARN. This is the whole one, with `{}` for the part, and
-    /// with `{region}` and `{account}` of the resource that has the field.
+    /// with `{region}`, `{account}` and `{name}` of the resource that has the field. `{parent}` is the
+    /// last part of the ID of the resource that it was listed for, such as the ID of an API.
+    ///
+    /// With `named_by`, this is the text to look for and not an ARN.
     pub(crate) arn: Option<String>,
+    /// Finds the resources of the type in `names` by one of their settings, and not by their name.
+    pub(crate) named_by: Option<NamedBy>,
+    /// The other resource has a ref that ends in `/`, and the field holds something below that, such
+    /// as an image in a registry. The longest one wins.
+    #[serde(default)]
+    pub(crate) below: bool,
     /// The link goes from the resource in the field to the one that has the field.
     #[serde(default)]
     pub(crate) reverse: bool,
@@ -40,7 +49,7 @@ pub(crate) struct LinkRule {
     /// No link if the other resource was not collected, because the field may mean nothing.
     #[serde(default)]
     pub(crate) if_found: bool,
-    /// Only counts if this path has a value too.
+    /// Only counts if this path has a value too. `{arn}` is the ARN of the resource itself.
     pub(crate) when: Option<String>,
     /// Other types that the name can be of, if none of the first has it.
     #[serde(default)]
@@ -59,6 +68,16 @@ pub(crate) struct With {
     pub(crate) field: String,
     /// The ARN if there is no other part. Without this, there is no link then.
     pub(crate) or_arn: Option<String>,
+}
+
+/// What a resource is called in a setting of its own, such as the metrics that it makes.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NamedBy {
+    /// Where it is, in the other resource
+    pub(crate) at: String,
+    /// The text to compare with. In braces, fields at that place, or `{region}` of that resource.
+    pub(crate) key: String,
 }
 
 #[derive(Deserialize)]

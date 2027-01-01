@@ -274,3 +274,136 @@ fn other_ways_to_write_an_arn() {
         assert_eq!(part_of(&text, &arn("api")), part, "{text}");
     }
 }
+
+/// Of a type whose names can have nearly any character, such as alarms.
+fn alarm(name: &str, config: Value) -> Found {
+    let mut alarm = queue(name, config, &[]);
+    alarm.resource.arn = Some(alarm_arn(name));
+    alarm.has_parts = false;
+    alarm
+}
+
+fn alarm_arn(name: &str) -> String {
+    format!("arn:aws:cloudwatch:us-east-1:000000000000:alarm:{name}")
+}
+
+#[test]
+fn a_space_in_a_name_does_not_lead_to_a_shorter_one() {
+    let known = ["CPU", "CPU (high)", "Übersicht", "/app", "/app#blue"];
+    for (text, wanted) in [
+        ("{CPU (high)}", Some("CPU (high)")),
+        ("ALARM(\"{CPU (high)}\") OR x", Some("CPU (high)")),
+        ("ALARM(\"{CPU}\")", Some("CPU")),
+        ("ALARM({CPU})", Some("CPU")),
+        ("{CPU} now", Some("CPU")),
+        ("{CPU}, {CPU}", Some("CPU")),
+        // Not the one that only starts the same
+        ("{CPU (high)er}", Some("CPU")),
+        ("see {Übersicht}.", Some("Übersicht")),
+        ("{/app#blue}", Some("/app#blue")),
+        ("{/app}", Some("/app")),
+        // Gone, and the other one is not what the alarm is about.
+        ("ALARM(\"{CPU (low)}\")", None),
+    ] {
+        let of = |name: &str| alarm_arn(name);
+        let text = text.split('{').map(|part| match part.split_once('}') {
+            Some((name, rest)) => of(name) + rest,
+            None => part.to_owned(),
+        });
+        let text: String = text.collect();
+        let mut all = vec![queue("own", json!({ "Get": text }), &[])];
+        all.extend(known.iter().map(|name| alarm(name, json!({}))));
+        let found: Vec<String> = links(all).into_iter().map(|(_, to, _)| to).collect();
+        let wanted = wanted.map_or_else(|| alarm_arn("CPU (low)"), alarm_arn);
+        assert_eq!(found, [wanted], "{text}");
+    }
+    // Its own ARN is not about another alarm either.
+    let own = alarm(
+        "CPU (high)",
+        json!({"Get": {"Arn": alarm_arn("CPU (high)")}}),
+    );
+    assert!(links(vec![own, alarm("CPU", json!({}))]).is_empty());
+    // A rule has read the whole name of one that is gone.
+    let user = queue("own", json!({"Get": {"Dead": alarm_arn("CPU (low)")}}), &[]);
+    let found = links(vec![user, alarm("CPU", json!({}))]);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].1, alarm_arn("CPU (low)"));
+    // In a secret, the rest of the name could be one.
+    let user = queue(
+        "own",
+        json!({"Get": {"Secret": format!("\"{}\"", alarm_arn("CPU CANARY"))}}),
+        &[],
+    );
+    assert!(links(vec![user, alarm("CPU", json!({}))]).is_empty());
+}
+
+/// A policy that scales a Kafka cluster has the ARN of the cluster in its own.
+#[test]
+fn an_arn_around_another_one_is_known_first() {
+    let kafka = "arn:aws:kafka:us-east-1:000000000000:cluster/events/1";
+    let id = format!(
+        "arn:aws:autoscaling:us-east-1:000000000000:scalingPolicy:1:resource/kafka/{kafka}:policyName/grow"
+    );
+    let mut policy = queue("grow", json!({"Get": {"Arn": id, "Cluster": kafka}}), &[]);
+    policy.resource.arn = Some(id.clone());
+    let own = Value::Object(policy.resource.config.clone());
+    let user = queue(
+        "own",
+        json!({"Get": {"Dead": id, "Text": format!("see {id}.")}}),
+        &[],
+    );
+    let found = links(vec![user, policy]);
+    let expected = ("sends_failures_to".into(), id.clone(), "Get.Dead".into());
+    assert_eq!(found, [expected]);
+    let mut policy = queue("grow", own, &[]);
+    policy.resource.arn = Some(id);
+    let found: Vec<String> = links(vec![policy])
+        .into_iter()
+        .map(|(_, to, _)| to)
+        .collect();
+    assert_eq!(found, [kafka]);
+}
+
+/// The index only looks at the regions that have something. The links must stay the same.
+#[test]
+fn a_wildcard_as_region_finds_what_a_search_of_everything_finds() {
+    let ids = [
+        "arn:aws:sqs:us-east-1:111111111111:jobs",
+        "arn:aws:sqs:eu-west-1:111111111111:jobs",
+        "arn:aws:sqs:eu-west-1:222222222222:jobs-2",
+        "arn:aws:sqs:eu-west-1:111111111111:x:jobs",
+        "arn:aws:sns:us-east-1:111111111111:jobs",
+        "arn:aws:iam::111111111111:role/jobs",
+        "arn:aws:s3:::jobs",
+        "arn:aws:lambda:us-east-1:111111111111:function:jobs",
+    ];
+    let all = ids.map(|id| {
+        let mut one = queue("jobs", json!({}), &[]);
+        one.resource.arn = Some(id.to_owned());
+        one
+    });
+    let index = Index::new(&all);
+    for pattern in [
+        "arn:aws:sqs:*:111111111111:jobs",
+        "arn:aws:sqs:*:111111111111:jobs*",
+        "arn:aws:sqs:*:*:jobs*",
+        "arn:aws:sqs:*:*:*",
+        "arn:aws:sqs:*:*:?obs",
+        "arn:aws:iam:*:*:role/*",
+        "arn:aws:s3:*:*:jobs",
+        "arn:aws:sqs:eu-*:111111111111:jobs",
+        "arn:aws:*:*:*:jobs",
+        "arn:aws:lambda:*:*:function:jobs",
+        // With fewer colons, one `*` stands for several parts.
+        "arn:aws:sqs:*:jobs",
+        "arn:aws:lambda:*:function:jobs",
+        "arn:aws:lambda:*",
+        "*",
+    ] {
+        let mut wanted: Vec<&str> = ids.to_vec();
+        wanted.retain(|id| cloudlore_core::glob(pattern.as_bytes(), id.as_bytes()));
+        wanted.sort_unstable();
+        let found = near(&index, "us-east-1").matching(pattern, false);
+        assert_eq!(found, wanted, "{pattern}");
+    }
+}

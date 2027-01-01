@@ -1303,3 +1303,17 @@ file = "allowlist/sqs.toml"
 old = 'returns = "The address of every queue. No settings and no messages."'
 new = 'returns = ""'
 expected = "sqs:ListQueues: `returns` is empty"
+
+[[mistake]]
+name = "the setting that an alarm finds a log group by is gone"
+file = "links/cloudwatch.toml"
+old = "{metricNamespace}:{metricName}"
+new = "{metricNamespace}:{metric}"
+expected = "[[named_by]] DescribeMetricFilters.metricTransformations.metric"
+
+[[mistake]]
+name = "the address of a function is not in the answer"
+file = "plan/lambda.toml"
+old = "refs = [\"FunctionUrlConfigs.FunctionUrl\"]"
+new = "refs = [\"FunctionUrlConfigs.Url\"]"
+expected = "ListFunctionUrlConfigs: refs"

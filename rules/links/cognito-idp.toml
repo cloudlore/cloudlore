@@ -103,3 +103,16 @@ type = "user-pool-client"
 field = "DescribeUserPoolClient.UserPoolClient.AnalyticsConfiguration.RoleArn"
 kind = "assumes_role"
 note = "to send numbers about its use"
+
+# Who people can sign in with. Two pools can each have a provider called Google. COGNITO is the pool itself.
+[[link]]
+type = "user-pool-client"
+field = "DescribeUserPoolClient.UserPoolClient.SupportedIdentityProviders"
+kind = "invokes"
+names = "identity-provider"
+named_by = { at = "DescribeIdentityProvider.IdentityProvider", key = "{UserPoolId}:{ProviderName}" }
+arn = "{with}:{}"
+with = { at = "DescribeUserPoolClient.UserPoolClient", field = "UserPoolId" }
+ignore = ["COGNITO"]
+if_found = true
+note = "to sign people in"

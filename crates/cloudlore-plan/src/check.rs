@@ -259,6 +259,12 @@ fn check_service(
             others.push(("version", other, kind, format!("{}.{name}", one.field)));
         }
     }
+    for link in &rules.links.link {
+        if let (Some(names), Some(by)) = (&link.names, &link.named_by) {
+            let (other, kind) = names.split_once('/').unwrap_or((service, names));
+            others.extend(by.fields().map(|field| ("named_by", other, kind, field)));
+        }
+    }
     for (section, other, kind, field) in others {
         let model = models.iter().find(|model| model.service == other);
         let plan: Option<Plan> = read(folder, "plan", other, problems)?;

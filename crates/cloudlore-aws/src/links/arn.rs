@@ -137,6 +137,13 @@ pub(super) fn aws_host(url: &str) -> Option<String> {
     (plain && host.ends_with(".amazonaws.com")).then(|| host.to_owned())
 }
 
+/// The host of an address that has nothing else, such as the one of a function. A host with a path can
+/// belong to many.
+pub(super) fn only_host(text: &str) -> Option<String> {
+    let host = text.strip_prefix("https://")?;
+    plain_host(host.strip_suffix('/').unwrap_or(host))
+}
+
 /// How a DNS record may write the address of something else: in lower case, with a dot at the end
 /// or with `dualstack.` in front. Returns nothing for text that is not an address.
 pub(super) fn plain_host(text: &str) -> Option<String> {

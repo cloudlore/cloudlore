@@ -10,6 +10,8 @@
 #   beside: other fields next to it. beside_list: another item of the list that it is in. detail: what the link says about itself.
 #   only_if: another field that has to be there. if_found: no link without the other resource.
 #   ignores: a value that means nothing.
+#   target: another resource than the one in [targets]. settings: what its own settings say.
+#   parent: what the resource was listed for. It is one of the others.
 #   others: how many other links come out of the same fields. Without this, there must be none.
 
 [targets]
@@ -50,7 +52,7 @@
 "elbv2/listener-rule" = { name = "r", arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:listener-rule/app/web-lb/1/2/3" }
 "elbv2/load-balancer" = { name = "web-lb", address = "web-lb-1.us-east-1.elb.amazonaws.com", arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/web-lb/1" }
 "elbv2/target-group" = { name = "web-targets", arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/web-targets/1" }
-"events/connection" = { name = "partner", arn = "arn:aws:events:us-east-1:111122223333:connection/partner/1111" }
+"events/connection" = { name = "partner", below = "events!connection/partner/", arn = "arn:aws:events:us-east-1:111122223333:connection/partner/1111" }
 "events/event-bus" = { name = "shop-bus", arn = "arn:aws:events:us-east-1:111122223333:event-bus/shop-bus" }
 "iam/group" = { name = "admins", arn = "arn:aws:iam::111122223333:group/admins" }
 "iam/instance-profile" = { name = "web-profile", arn = "arn:aws:iam::111122223333:instance-profile/web-profile" }
@@ -73,7 +75,7 @@
 "apigateway/stage" = { name = "live", arn = "arn:aws:apigateway:us-east-1::/restapis/a1b2c3/stages/live" }
 "apigatewayv2/stage" = { name = "beta", arn = "arn:aws:apigateway:us-east-1::/apis/h1b2c3/stages/beta" }
 "apigatewayv2/domain-name" = { name = "api.example.com", arn = "arn:aws:apigateway:us-east-1::/domainnames/api.example.com" }
-"ecr/pull-through-cache-rule" = { name = "docker-hub", arn = "ecr/pull-through-cache-rule/us-east-1/docker-hub" }
+"ecr/pull-through-cache-rule" = { name = "docker-hub", below = "111122223333.dkr.ecr.us-east-1.amazonaws.com/docker-hub/", arn = "ecr/pull-through-cache-rule/us-east-1/docker-hub" }
 "eks/access-entry" = { name = "e", arn = "arn:aws:eks:us-east-1:111122223333:access-entry/kube/role/111122223333/app-role/1111" }
 "eks/addon" = { name = "vpc-cni", path = "kube|vpc-cni", arn = "arn:aws:eks:us-east-1:111122223333:addon/kube/vpc-cni/1111" }
 "eks/fargate-profile" = { name = "small", path = "kube/small", arn = "arn:aws:eks:us-east-1:111122223333:fargateprofile/kube/small/1111" }
@@ -345,6 +347,7 @@
 
 [links."ecr/repository"]
 "DescribeRepositories.encryptionConfiguration.kmsKey" = "encrypted_by -> kms/key by arn"
+"DescribeRepositories.repositoryUri" = { link = "reads_from -> ecr/pull-through-cache-rule by below", value = "{}library/nginx", if_found = true }
 
 [links."ecr/pull-through-cache-rule"]
 "DescribePullThroughCacheRules.credentialArn" = "reads_from -> secretsmanager/secret by arn"
@@ -355,6 +358,9 @@
 "DescribeClusters.configuration.executeCommandConfiguration.kmsKeyId" = "encrypted_by -> kms/key by id"
 "DescribeClusters.configuration.managedStorageConfiguration.kmsKeyId" = "encrypted_by -> kms/key by arn"
 "DescribeClusters.configuration.managedStorageConfiguration.fargateEphemeralStorageKmsKeyId" = "encrypted_by -> kms/key by arn"
+"DescribeClusters.configuration.executeCommandConfiguration[logging=OVERRIDE].logConfiguration.cloudWatchLogGroupName" = { link = "logs_to -> logs/log-group by name", detail = "of ECS Exec" }
+"DescribeClusters.configuration.executeCommandConfiguration[logging=OVERRIDE].logConfiguration.s3BucketName" = { link = "logs_to -> s3/bucket by name", detail = "of ECS Exec" }
+"DescribeClusters.settings[name=containerInsights].value" = { link = "logs_to -> logs/log-group by name", value = "enhanced", target = { name = "/aws/ecs/containerinsights/own/performance", arn = "arn:aws:logs:us-east-1:111122223333:log-group:/aws/ecs/containerinsights/own/performance" }, if_found = true, ignores = "disabled" }
 
 [links."ecs/service"]
 "DescribeServices.clusterArn" = "runs_on -> ecs/cluster by arn"
@@ -382,11 +388,17 @@
 "DescribeServices.deployments.volumeConfigurations.managedEBSVolume.kmsKeyId" = "encrypted_by -> kms/key by alias"
 "DescribeServices.deployments.serviceConnectConfiguration.services.tls.kmsKey" = "encrypted_by -> kms/key by arn"
 "DescribeServices.deployments.fargateEphemeralStorage.kmsKeyId" = "encrypted_by -> kms/key by id"
+"DescribeServices.deployments.serviceConnectConfiguration.logConfiguration.secretOptions.valueFrom" = { link = "mentions -> ssm/parameter by name", if_found = true }
 
 [links."ecs/task-definition"]
 "DescribeTaskDefinition.taskDefinition.taskRoleArn" = { link = "assumes_role -> iam/role by arn", detail = "for the containers" }
 "DescribeTaskDefinition.taskDefinition.executionRoleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS, to start the containers" }
-"DescribeTaskDefinition.taskDefinition.containerDefinitions.image" = { link = "runs -> ecr/repository by address", value = "{}:1.2" }
+"DescribeTaskDefinition.taskDefinition.containerDefinitions.image" = [
+    { link = "runs -> ecr/repository by address", value = "{}:1.2" },
+    # Also if the repository is not there yet
+    { link = "reads_from -> ecr/pull-through-cache-rule by below", value = "{}library/nginx:1.27", if_found = true, others = 1 },
+]
+"DescribeTaskDefinition.taskDefinition.containerDefinitions.logConfiguration.secretOptions.valueFrom" = { link = "mentions -> ssm/parameter by name", if_found = true }
 "DescribeTaskDefinition.taskDefinition.containerDefinitions.secrets.valueFrom" = { link = "mentions -> ssm/parameter by name", if_found = true }
 "DescribeTaskDefinition.taskDefinition.volumes.efsVolumeConfiguration.fileSystemId" = "mounts -> efs/file-system by id"
 "DescribeTaskDefinition.taskDefinition.volumes.efsVolumeConfiguration.authorizationConfig.accessPointId" = "mounts -> efs/access-point by id"
@@ -400,6 +412,7 @@
 "DescribeCluster.cluster.resourcesVpcConfig.securityGroupIds" = "protected_by -> ec2/security-group by id"
 "DescribeCluster.cluster.resourcesVpcConfig.clusterSecurityGroupId" = "protected_by -> ec2/security-group by id"
 "DescribeCluster.cluster.encryptionConfig.provider.keyArn" = "encrypted_by -> kms/key by arn"
+"DescribeCluster.cluster.logging.clusterLogging[enabled=true].types" = { link = "logs_to -> logs/log-group by name", value = "audit", target = { name = "/aws/eks/own/cluster", arn = "arn:aws:logs:us-east-1:111122223333:log-group:/aws/eks/own/cluster" }, if_found = true }
 
 [links."eks/node-group"]
 "DescribeNodegroup.nodegroup.clusterName" = "member_of -> eks/cluster by name"
@@ -605,6 +618,7 @@
 "DescribeDBInstances.ReadReplicaSourceDBClusterIdentifier" = "reads_from -> rds/db-cluster by name"
 "DescribeDBInstances.DomainMemberships.IAMRoleName" = "assumes_role -> iam/role by name"
 "DescribeDBInstances.CustomIamInstanceProfile" = "assumes_role -> iam/instance-profile by name"
+"DescribeDBInstances.EnabledCloudwatchLogsExports" = { link = "logs_to -> logs/log-group by name", value = "postgresql", target = { name = "/aws/rds/instance/own/postgresql", arn = "arn:aws:logs:us-east-1:111122223333:log-group:/aws/rds/instance/own/postgresql" }, if_found = true }
 
 [links."rds/db-cluster"]
 "DescribeDBClusters.VpcSecurityGroups.VpcSecurityGroupId" = "protected_by -> ec2/security-group by id"
@@ -618,6 +632,11 @@
 "DescribeDBClusters.DBSubnetGroup" = "in_network -> rds/subnet-group by name"
 "DescribeDBClusters.ReplicationSourceIdentifier" = "reads_from -> rds/db-instance by arn"
 "DescribeDBClusters.DomainMemberships.IAMRoleName" = "assumes_role -> iam/role by name"
+"DescribeDBClusters.EnabledCloudwatchLogsExports" = [
+    { link = "logs_to -> logs/log-group by name", value = "audit", target = { name = "/aws/rds/cluster/own/audit", arn = "arn:aws:logs:us-east-1:111122223333:log-group:/aws/rds/cluster/own/audit" }, if_found = true },
+    { link = "logs_to -> logs/log-group by name", value = "profiler", target = { name = "/aws/docdb/own/profiler", arn = "arn:aws:logs:us-east-1:111122223333:log-group:/aws/docdb/own/profiler" }, if_found = true },
+    { link = "logs_to -> logs/log-group by name", value = "slowquery", target = { name = "/aws/neptune/own/slowquery", arn = "arn:aws:logs:us-east-1:111122223333:log-group:/aws/neptune/own/slowquery" }, if_found = true },
+]
 
 [links."rds/subnet-group"]
 "DescribeDBSubnetGroups.Subnets.SubnetIdentifier" = "in_network -> ec2/subnet by id"
@@ -637,6 +656,7 @@
 "ListSecrets.KmsKeyId" = "encrypted_by -> kms/key by alias"
 "ListSecrets.RotationLambdaARN" = "invokes -> lambda/function by arn"
 "ListSecrets.ExternalSecretRotationRoleArn" = "assumes_role -> iam/role by arn"
+"ListSecrets.Name" = { link = "reads_from <- events/connection by below", value = "{}1111-2222", if_found = true }
 
 [links."sfn/state-machine"]
 "DescribeStateMachine.roleArn" = "assumes_role -> iam/role by arn"
@@ -644,16 +664,46 @@
 
 [links."sns/topic"]
 "GetTopicAttributes.Attributes.KmsMasterKeyId" = "encrypted_by -> kms/key by alias"
-"GetTopicAttributes.Attributes.ApplicationSuccessFeedbackRoleArn" = "assumes_role -> iam/role by arn"
-"GetTopicAttributes.Attributes.ApplicationFailureFeedbackRoleArn" = "assumes_role -> iam/role by arn"
-"GetTopicAttributes.Attributes.FirehoseSuccessFeedbackRoleArn" = "assumes_role -> iam/role by arn"
-"GetTopicAttributes.Attributes.FirehoseFailureFeedbackRoleArn" = "assumes_role -> iam/role by arn"
-"GetTopicAttributes.Attributes.HTTPSuccessFeedbackRoleArn" = "assumes_role -> iam/role by arn"
-"GetTopicAttributes.Attributes.HTTPFailureFeedbackRoleArn" = "assumes_role -> iam/role by arn"
-"GetTopicAttributes.Attributes.LambdaSuccessFeedbackRoleArn" = "assumes_role -> iam/role by arn"
-"GetTopicAttributes.Attributes.LambdaFailureFeedbackRoleArn" = "assumes_role -> iam/role by arn"
-"GetTopicAttributes.Attributes.SQSSuccessFeedbackRoleArn" = "assumes_role -> iam/role by arn"
-"GetTopicAttributes.Attributes.SQSFailureFeedbackRoleArn" = "assumes_role -> iam/role by arn"
+"GetTopicAttributes.Attributes.ApplicationSuccessFeedbackRoleArn" = [
+    "assumes_role -> iam/role by arn",
+    { link = "logs_to -> logs/log-group by name", value = "arn:aws:iam::111122223333:role/app-role", target = { name = "sns/us-east-1/111122223333/own", arn = "arn:aws:logs:us-east-1:111122223333:log-group:sns/us-east-1/111122223333/own" }, if_found = true, others = 1 },
+]
+"GetTopicAttributes.Attributes.ApplicationFailureFeedbackRoleArn" = [
+    "assumes_role -> iam/role by arn",
+    { link = "logs_to -> logs/log-group by name", value = "arn:aws:iam::111122223333:role/app-role", target = { name = "sns/us-east-1/111122223333/own/Failure", arn = "arn:aws:logs:us-east-1:111122223333:log-group:sns/us-east-1/111122223333/own/Failure" }, if_found = true, others = 1 },
+]
+"GetTopicAttributes.Attributes.FirehoseSuccessFeedbackRoleArn" = [
+    "assumes_role -> iam/role by arn",
+    { link = "logs_to -> logs/log-group by name", value = "arn:aws:iam::111122223333:role/app-role", target = { name = "sns/us-east-1/111122223333/own", arn = "arn:aws:logs:us-east-1:111122223333:log-group:sns/us-east-1/111122223333/own" }, if_found = true, others = 1 },
+]
+"GetTopicAttributes.Attributes.FirehoseFailureFeedbackRoleArn" = [
+    "assumes_role -> iam/role by arn",
+    { link = "logs_to -> logs/log-group by name", value = "arn:aws:iam::111122223333:role/app-role", target = { name = "sns/us-east-1/111122223333/own/Failure", arn = "arn:aws:logs:us-east-1:111122223333:log-group:sns/us-east-1/111122223333/own/Failure" }, if_found = true, others = 1 },
+]
+"GetTopicAttributes.Attributes.HTTPSuccessFeedbackRoleArn" = [
+    "assumes_role -> iam/role by arn",
+    { link = "logs_to -> logs/log-group by name", value = "arn:aws:iam::111122223333:role/app-role", target = { name = "sns/us-east-1/111122223333/own", arn = "arn:aws:logs:us-east-1:111122223333:log-group:sns/us-east-1/111122223333/own" }, if_found = true, others = 1 },
+]
+"GetTopicAttributes.Attributes.HTTPFailureFeedbackRoleArn" = [
+    "assumes_role -> iam/role by arn",
+    { link = "logs_to -> logs/log-group by name", value = "arn:aws:iam::111122223333:role/app-role", target = { name = "sns/us-east-1/111122223333/own/Failure", arn = "arn:aws:logs:us-east-1:111122223333:log-group:sns/us-east-1/111122223333/own/Failure" }, if_found = true, others = 1 },
+]
+"GetTopicAttributes.Attributes.LambdaSuccessFeedbackRoleArn" = [
+    "assumes_role -> iam/role by arn",
+    { link = "logs_to -> logs/log-group by name", value = "arn:aws:iam::111122223333:role/app-role", target = { name = "sns/us-east-1/111122223333/own", arn = "arn:aws:logs:us-east-1:111122223333:log-group:sns/us-east-1/111122223333/own" }, if_found = true, others = 1 },
+]
+"GetTopicAttributes.Attributes.LambdaFailureFeedbackRoleArn" = [
+    "assumes_role -> iam/role by arn",
+    { link = "logs_to -> logs/log-group by name", value = "arn:aws:iam::111122223333:role/app-role", target = { name = "sns/us-east-1/111122223333/own/Failure", arn = "arn:aws:logs:us-east-1:111122223333:log-group:sns/us-east-1/111122223333/own/Failure" }, if_found = true, others = 1 },
+]
+"GetTopicAttributes.Attributes.SQSSuccessFeedbackRoleArn" = [
+    "assumes_role -> iam/role by arn",
+    { link = "logs_to -> logs/log-group by name", value = "arn:aws:iam::111122223333:role/app-role", target = { name = "sns/us-east-1/111122223333/own", arn = "arn:aws:logs:us-east-1:111122223333:log-group:sns/us-east-1/111122223333/own" }, if_found = true, others = 1 },
+]
+"GetTopicAttributes.Attributes.SQSFailureFeedbackRoleArn" = [
+    "assumes_role -> iam/role by arn",
+    { link = "logs_to -> logs/log-group by name", value = "arn:aws:iam::111122223333:role/app-role", target = { name = "sns/us-east-1/111122223333/own/Failure", arn = "arn:aws:logs:us-east-1:111122223333:log-group:sns/us-east-1/111122223333/own/Failure" }, if_found = true, others = 1 },
+]
 
 [links."sqs/queue"]
 "GetQueueAttributes.Attributes.RedrivePolicy.deadLetterTargetArn" = "sends_failures_to -> sqs/queue by arn"
@@ -752,7 +802,7 @@
 "DescribeAlarms.**[Namespace=AWS/CloudFront].Dimensions[Name=DistributionId].Value" = "watches -> cloudfront/distribution by id"
 "DescribeAlarms.**[Namespace=AWS/States].Dimensions[Name=StateMachineArn].Value" = "watches -> sfn/state-machine by arn"
 "DescribeAlarms.**[Namespace=AWS/States].Dimensions[Name=ActivityArn].Value" = "watches -> sfn/activity by arn"
-"DescribeAlarms.**[Namespace=AWS/Events].Dimensions[Name=RuleName].Value" = { link = "watches -> events/rule by name", beside_list = { Name = "EventBusName", Value = "shop-bus" } }
+"DescribeAlarms.**[Namespace=AWS/Events].Dimensions[Name=RuleName].Value" = { link = "watches -> events/rule by name", beside_list = { Name = "EventBusName", Value = "shop-bus" }, others = 1 }
 "DescribeAlarms.**[Namespace=AWS/Scheduler].Dimensions[Name=ScheduleGroup].Value" = "watches -> scheduler/schedule-group by name"
 "DescribeAlarms.**[Namespace=AWS/Logs].Dimensions[Name=LogGroupName].Value" = "watches -> logs/log-group by name"
 "DescribeAlarms.**[Namespace=AWS/CertificateManager].Dimensions[Name=CertificateArn].Value" = "watches -> acm/certificate by arn"
@@ -760,10 +810,25 @@
 "DescribeAlarms.**[Namespace=AWS/Firehose].Dimensions[Name=DeliveryStreamName].Value" = "watches -> firehose/delivery-stream by name"
 "DescribeAlarms.**[Namespace=AWS/EFS].Dimensions[Name=FileSystemId].Value" = "watches -> efs/file-system by id"
 "DescribeAlarms.**[Namespace=AWS/Cognito].Dimensions[Name=UserPool].Value" = "watches -> cognito-idp/user-pool by id"
-"DescribeAlarms.AlarmActions" = { link = "invokes -> sns/topic by arn", detail = "if it goes off" }
+"DescribeAlarms.**[Namespace=CWAgent].Dimensions[Name=AutoScalingGroupName].Value" = "watches -> autoscaling/group by name"
+"DescribeAlarms.**[Namespace=AWS/ElastiCache].Dimensions[Name=clusterId].Value" = "watches -> elasticache/serverless-cache by name"
+"DescribeAlarms.**[Namespace=AWS/ECS/ManagedScaling].Dimensions[Name=ClusterName].Value" = "watches -> ecs/cluster by name"
+"DescribeAlarms.**[Namespace=AWS/EKS].Dimensions[Name=ClusterName].Value" = "watches -> eks/cluster by name"
+"DescribeAlarms.**[Namespace=AWS/GatewayELB].Dimensions[Name=LoadBalancer].Value" = { link = "watches -> elbv2/load-balancer by name", value = "app/{}/1" }
+"DescribeAlarms.**[Namespace=AWS/GatewayELB].Dimensions[Name=TargetGroup].Value" = { link = "watches -> elbv2/target-group by name", value = "targetgroup/{}/1" }
+"DescribeAlarms.**[Namespace=AWS/Events].Dimensions[Name=EventBusName].Value" = "watches -> events/event-bus by name"
+"DescribeAlarms.**[Namespace=AWS/KMS].Dimensions[Name=KeyId].Value" = "watches -> kms/key by id"
+"DescribeAlarms.**[Namespace=AWS/PrivateLinkEndpoints].Dimensions[Name=VPC Endpoint Id].Value" = "watches -> ec2/vpc-endpoint by id"
+"DescribeAlarms.**[Namespace=AWS/Route53].Dimensions[Name=HostedZoneId].Value" = "watches -> route53/hosted-zone by id"
+"DescribeAlarms.**[Namespace=AWS/Cognito].Dimensions[Name=UserPoolClient].Value" = { link = "watches -> cognito-idp/user-pool-client by id", if_found = true, ignores = "Admin" }
+"DescribeAlarms.**[Namespace=AWS/CloudWatch/MetricStreams].Dimensions[Name=MetricStreamName].Value" = "watches -> cloudwatch/metric-stream by name"
+"DescribeAlarms.**[Namespace=AWS/WAFV2].Dimensions[Name=WebACL].Value" = { link = "watches -> wafv2/web-acl by name", value = "shop-metrics", beside_list = { Name = "Region", Value = "us-east-1" }, settings = { GetWebACL = { WebACL = { VisibilityConfig = { MetricName = "shop-metrics" } } } } }
+"DescribeAlarms.**.MetricName" = { link = "watches -> logs/log-group by name", value = "errors", beside = { Namespace = "Shop" }, settings = { DescribeMetricFilters = [{ metricTransformations = [{ metricNamespace = "Shop", metricName = "errors" }] }] }, if_found = true, detail = "through a metric filter" }
+"DescribeAlarms.AlarmActions" = { link = "invokes -> sns/topic by arn", detail = "if it goes off", only_if = "DescribeAlarms.**[ActionsEnabled=true]" }
 # AWS adds who made the alarm to the ARN of the policy.
-"DescribeAlarms.OKActions" = { link = "invokes -> application-autoscaling/scaling-policy by arn", value = "{}:createdBy/2222", detail = "if it is fine again" }
-"DescribeAlarms.InsufficientDataActions" = { link = "invokes -> sns/topic by arn", detail = "if there is not enough data" }
+"DescribeAlarms.OKActions" = { link = "invokes -> application-autoscaling/scaling-policy by arn", value = "{}:createdBy/2222", detail = "if it is fine again", only_if = "DescribeAlarms.**[ActionsEnabled=true]" }
+"DescribeAlarms.InsufficientDataActions" = { link = "invokes -> sns/topic by arn", detail = "if there is not enough data", only_if = "DescribeAlarms.**[ActionsEnabled=true]" }
+
 
 [links."cloudwatch/composite-alarm"]
 "ChildAlarms.MetricAlarms.AlarmArn" = "watches -> cloudwatch/alarm by arn"
@@ -774,17 +839,17 @@
     { link = "watches -> cloudwatch/composite-alarm by name", detail = "to keep its own actions silent" },
     { link = "watches -> cloudwatch/log-alarm by name", detail = "to keep its own actions silent" },
 ]
-"DescribeAlarms.AlarmActions" = { link = "invokes -> sns/topic by arn", detail = "if it goes off" }
-"DescribeAlarms.OKActions" = { link = "invokes -> sns/topic by arn", detail = "if it is fine again" }
-"DescribeAlarms.InsufficientDataActions" = { link = "invokes -> sns/topic by arn", detail = "if there is not enough data" }
+"DescribeAlarms.AlarmActions" = { link = "invokes -> sns/topic by arn", detail = "if it goes off", only_if = "DescribeAlarms.**[ActionsEnabled=true]" }
+"DescribeAlarms.OKActions" = { link = "invokes -> sns/topic by arn", detail = "if it is fine again", only_if = "DescribeAlarms.**[ActionsEnabled=true]" }
+"DescribeAlarms.InsufficientDataActions" = { link = "invokes -> sns/topic by arn", detail = "if there is not enough data", only_if = "DescribeAlarms.**[ActionsEnabled=true]" }
 
 [links."cloudwatch/log-alarm"]
 "DescribeAlarms.ScheduledQueryConfiguration.LogGroupIdentifiers" = "watches -> logs/log-group by name"
 "DescribeAlarms.ScheduledQueryConfiguration.ScheduledQueryRoleARN" = { link = "assumes_role -> iam/role by arn", detail = "to run the query" }
 "DescribeAlarms.ActionLogLineRoleArn" = { link = "assumes_role -> iam/role by arn", detail = "to add log lines to its messages" }
-"DescribeAlarms.AlarmActions" = { link = "invokes -> sns/topic by arn", detail = "if it goes off" }
-"DescribeAlarms.OKActions" = { link = "invokes -> sns/topic by arn", detail = "if it is fine again" }
-"DescribeAlarms.InsufficientDataActions" = { link = "invokes -> sns/topic by arn", detail = "if there is not enough data" }
+"DescribeAlarms.AlarmActions" = { link = "invokes -> sns/topic by arn", detail = "if it goes off", only_if = "DescribeAlarms.**[ActionsEnabled=true]" }
+"DescribeAlarms.OKActions" = { link = "invokes -> sns/topic by arn", detail = "if it is fine again", only_if = "DescribeAlarms.**[ActionsEnabled=true]" }
+"DescribeAlarms.InsufficientDataActions" = { link = "invokes -> sns/topic by arn", detail = "if there is not enough data", only_if = "DescribeAlarms.**[ActionsEnabled=true]" }
 
 [links."cloudwatch/metric-stream"]
 "GetMetricStream.FirehoseArn" = "sends_to -> firehose/delivery-stream by arn"
@@ -793,7 +858,8 @@
 [links."efs/file-system"]
 "DescribeFileSystems.KmsKeyId" = "encrypted_by -> kms/key by arn"
 "DescribeReplicationConfigurations.Replications.Destinations.FileSystemId" = { link = "sends_to -> efs/file-system by id", detail = "as its replica" }
-"DescribeReplicationConfigurations.Replications.Destinations.RoleArn" = { link = "assumes_role -> iam/role by arn", detail = "to copy its files" }
+"DescribeReplicationConfigurations.Replications.Destinations.RoleArn" = { link = "assumes_role -> iam/role by arn", detail = "to copy its files", only_if = "DescribeReplicationConfigurations.Replications[SourceFileSystemArn=arn:aws:own:us-east-1:111122223333:own/own]" }
+"DescribeReplicationConfigurations.Replications.SourceFileSystemArn" = { link = "sends_to <- efs/file-system by arn", detail = "as its replica" }
 
 [links."efs/access-point"]
 "DescribeAccessPoints.FileSystemId" = "member_of -> efs/file-system by id"
@@ -811,12 +877,14 @@
 "DescribeDeliveryStream.DeliveryStreamDescription.**.Parameters[ParameterName=RoleArn].ParameterValue" = "assumes_role -> iam/role by arn"
 "DescribeDeliveryStream.DeliveryStreamDescription.Source.KinesisStreamSourceDescription.KinesisStreamARN" = "reads_from -> kinesis/stream by arn"
 "DescribeDeliveryStream.DeliveryStreamDescription.Source.MSKSourceDescription.MSKClusterARN" = "reads_from -> arn:aws:kafka:us-east-1:111122223333:cluster/events/1111-1"
-"DescribeDeliveryStream.DeliveryStreamDescription.**.BucketARN" = "sends_to -> s3/bucket by arn"
+"DescribeDeliveryStream.DeliveryStreamDescription.**.S3DestinationDescription.BucketARN" = "sends_to -> s3/bucket by arn"
+"DescribeDeliveryStream.DeliveryStreamDescription.**.ExtendedS3DestinationDescription.BucketARN" = "sends_to -> s3/bucket by arn"
+"DescribeDeliveryStream.DeliveryStreamDescription.**[S3BackupMode=Enabled].S3BackupDescription.BucketARN" = "sends_to -> s3/bucket by arn"
 "DescribeDeliveryStream.DeliveryStreamDescription.**.DomainARN" = "sends_to -> arn:aws:es:us-east-1:111122223333:domain/search"
-"DescribeDeliveryStream.DeliveryStreamDescription.**.Parameters[ParameterName=LambdaArn].ParameterValue" = { link = "invokes -> lambda/function by arn", value = "{}:$LATEST" }
+"DescribeDeliveryStream.DeliveryStreamDescription.**.ProcessingConfiguration[Enabled=true].Processors.Parameters[ParameterName=LambdaArn].ParameterValue" = { link = "invokes -> lambda/function by arn", value = "{}:$LATEST" }
 "DescribeDeliveryStream.DeliveryStreamDescription.DeliveryStreamEncryptionConfiguration.KeyARN" = "encrypted_by -> kms/key by arn"
 "DescribeDeliveryStream.DeliveryStreamDescription.**.AWSKMSKeyARN" = { link = "encrypted_by -> kms/key by arn", detail = "what it writes to the bucket" }
-"DescribeDeliveryStream.DeliveryStreamDescription.**.CloudWatchLoggingOptions.LogGroupName" = { link = "logs_to -> logs/log-group by name", if_found = true }
+"DescribeDeliveryStream.DeliveryStreamDescription.**.CloudWatchLoggingOptions[Enabled=true].LogGroupName" = { link = "logs_to -> logs/log-group by name", if_found = true }
 "DescribeDeliveryStream.DeliveryStreamDescription.**.SubnetIds" = "in_network -> ec2/subnet by id"
 "DescribeDeliveryStream.DeliveryStreamDescription.**.SecurityGroupIds" = "protected_by -> ec2/security-group by id"
 
@@ -871,6 +939,7 @@
 
 [links."cognito-idp/user-pool-client"]
 "DescribeUserPoolClient.UserPoolClient.AnalyticsConfiguration.RoleArn" = { link = "assumes_role -> iam/role by arn", detail = "to send numbers about its use" }
+"DescribeUserPoolClient.UserPoolClient.SupportedIdentityProviders" = { link = "invokes -> cognito-idp/identity-provider by name", beside = { UserPoolId = "us-east-1_Ab1" }, settings = { DescribeIdentityProvider = { IdentityProvider = { UserPoolId = "us-east-1_Ab1", ProviderName = "Google" } } }, if_found = true, ignores = "COGNITO", detail = "to sign people in" }
 
 [links."cognito-identity/identity-pool"]
 "DescribeIdentityPool.CognitoIdentityProviders.ProviderName" = { link = "invokes -> cognito-idp/user-pool by provider", detail = "to sign people in" }
@@ -881,6 +950,11 @@
 
 [links."apigateway/stage"]
 "GetStages.webAclArn" = "filtered_by -> wafv2/web-acl by arn"
+"GetStages.methodSettings.*.loggingLevel" = { link = "logs_to -> logs/log-group by name", value = "INFO", target = { name = "API-Gateway-Execution-Logs_a1b2c3/own", arn = "arn:aws:logs:us-east-1:111122223333:log-group:API-Gateway-Execution-Logs_a1b2c3/own" }, if_found = true, parent = "arn:aws:apigateway:us-east-1::/restapis/a1b2c3", others = 1 }
+
+[links."apigatewayv2/stage"]
+"GetStages.defaultRouteSettings.loggingLevel" = { link = "logs_to -> logs/log-group by name", value = "ERROR", target = { name = "/aws/apigateway/h1b2c3/own", arn = "arn:aws:logs:us-east-1:111122223333:log-group:/aws/apigateway/h1b2c3/own" }, if_found = true, parent = "arn:aws:apigateway:us-east-1::/apis/h1b2c3", others = 1 }
+"GetStages.routeSettings.*.loggingLevel" = { link = "logs_to -> logs/log-group by name", value = "ERROR", target = { name = "/aws/apigateway/h1b2c3/own", arn = "arn:aws:logs:us-east-1:111122223333:log-group:/aws/apigateway/h1b2c3/own" }, if_found = true, parent = "arn:aws:apigateway:us-east-1::/apis/h1b2c3", others = 1 }
 
 # Other ways that AWS writes a resource of this type, next to its ARN. Without one of them, links
 # that use it lead nowhere. `{name}` stands for the name in the plan,
@@ -906,6 +980,7 @@
 "ec2/network-acl" = ["networkAclId"]
 "ec2/vpc-endpoint" = ["vpcEndpointId", "dnsEntrySet.dnsName"]
 "ecr/repository" = ["repositoryUri"]
+"ecr/pull-through-cache-rule" = ["{account}.dkr.ecr.{region}.amazonaws.com/{name}/"]
 "ecs/task-definition" = ["arn:aws:ecs:{region}:{account}:task-definition/{name}"]
 "elasticache/replication-group" = ["ConfigurationEndpoint.Address", "NodeGroups.PrimaryEndpoint.Address", "NodeGroups.ReaderEndpoint.Address"]
 "elasticache/cluster" = ["ConfigurationEndpoint.Address", "CacheNodes.Endpoint.Address"]
@@ -926,9 +1001,11 @@
     "{name}.s3-website.{region}.amazonaws.com",
 ]
 "sqs/queue" = ["."]
+"events/connection" = ["events!connection/{name}/"]
+"lambda/function" = ["{region}.{name}", "FunctionUrlConfigs.FunctionUrl"]
 "autoscaling/group" = ["PolicyARN"]
 "cognito-identity/identity-pool" = ["IdentityPoolId"]
-"cognito-idp/user-pool" = ["Id", "cognito-idp.{region}.amazonaws.com/{name}", "https://cognito-idp.{region}.amazonaws.com/{name}", "https://issuer-cognito-idp.{region}.amazonaws.com/{name}"]
+"cognito-idp/user-pool" = ["Id", "cognito-idp.{region}.amazonaws.com/{name}", "https://cognito-idp.{region}.amazonaws.com/{name}", "https://issuer-cognito-idp.{region}.amazonaws.com/{name}", "DomainDescription.CloudFrontDistribution"]
 "cognito-idp/user-pool-client" = ["ClientId"]
 "efs/access-point" = ["AccessPointId"]
 "efs/file-system" = ["FileSystemId", "{name}.efs.{region}.amazonaws.com"]

@@ -327,3 +327,84 @@ fn the_cluster_of_a_database_is_not_one_of_ecs() {
         assert!(found[0].contains(wanted), "{found:?}");
     }
 }
+
+/// Programs that check a login load the keys of the pool from below its address.
+#[test]
+fn an_address_below_a_user_pool_leads_to_the_pool() {
+    let host = "cognito-idp.us-east-1.amazonaws.com";
+    let (path, url) = (
+        format!("{host}/us-east-1_Ab1"),
+        format!("https://{host}/us-east-1_Ab1"),
+    );
+    let newer = format!("https://issuer-{host}/us-east-1_Ab1");
+    let others: &[(&str, &[&str])] = &[("pool", &[&path, &url, &newer])];
+    for text in [
+        format!("{url}/.well-known/jwks.json"),
+        format!("{url}/.well-known/openid-configuration"),
+        format!("{newer}/.well-known/jwks.json"),
+        format!("{path}/.well-known/jwks.json"),
+        url.clone(),
+    ] {
+        let config = json!({"Get": {"Secret": {"JWKS_URI": text}}});
+        assert_eq!(targets(config, others), [arn("pool")], "{text}");
+        assert_eq!(mentioned(&text, others), [arn("pool")], "{text}");
+    }
+    // Another pool, also one whose ID starts the same
+    for id in ["us-east-1_Ab12", "us-east-1_Ab", "eu-west-1_Ab1"] {
+        let text = format!("https://{host}/{id}/.well-known/jwks.json");
+        let config = json!({"Get": {"Secret": {"JWKS_URI": text}}});
+        assert_eq!(targets(config, others), [format!("https://{host}")], "{id}");
+    }
+}
+
+/// The table of a Snowflake account, or a word that WAF looks for.
+#[test]
+fn a_name_in_a_setting_about_data_is_no_mention() {
+    let secret = |field: &str, text: &str| json!({"Get": {"Secret": {field: {"A": text}}}});
+    let others: &[(&str, &[&str])] = &[("orders", &[])];
+    assert_eq!(targets(secret("Env", "orders"), others), [arn("orders")]);
+    for field in NOT_ABOUT_AWS {
+        assert!(
+            targets(secret(field, "orders"), others).is_empty(),
+            "{field}"
+        );
+        let whole = arn("orders");
+        assert_eq!(targets(secret(field, &whole), others), [whole]);
+    }
+}
+
+/// A schedule that stops a service at night. The task definition often has the same name.
+#[test]
+fn a_call_about_a_service_leads_to_the_one_in_its_cluster() {
+    let ecs = |kind: &str, name: &str, end: &str| {
+        let mut one = queue(name, json!({}), &[]);
+        one.resource.service = "ecs".into();
+        one.resource.kind = kind.into();
+        one.resource.arn = Some(format!("arn:aws:ecs:us-east-1:000000000000:{end}"));
+        one
+    };
+    let find = |input: &str| {
+        let user = queue("own", json!({"Get": {"Secret": {"Input": input}}}), &[]);
+        let all = vec![
+            user,
+            ecs("service", "web", "service/main/web"),
+            ecs("service", "web", "service/old-main/web"),
+            ecs("task-definition", "web", "task-definition/web:3"),
+        ];
+        let found = links(all).into_iter().map(|(_, to, _)| to);
+        found
+            .map(|to| to.rsplit_once("000000000000:").unwrap().1.to_owned())
+            .collect::<Vec<_>>()
+    };
+    for cluster in ["main", "arn:aws:ecs:us-east-1:000000000000:cluster/main"] {
+        let input = json!({"DesiredCount": 0, "Cluster": cluster, "Service": "web"}).to_string();
+        let mut found = find(&input);
+        found.retain(|to| !to.starts_with("cluster/"));
+        assert_eq!(found, ["service/main/web"], "{cluster}");
+    }
+    let input = r#"{"steps": [{"cluster": "main", "service": "web"}]}"#;
+    assert_eq!(find(input), ["service/main/web"]);
+    assert!(find(r#"{"Cluster": "other", "Service": "web"}"#).is_empty());
+    let input = r#"{"Cluster": "main", "TaskDefinition": "web"}"#;
+    assert_eq!(find(input), ["task-definition/web:3"]);
+}

@@ -253,6 +253,97 @@ type = "alarm"
 field = "DescribeAlarms.**[Namespace=AWS/Cognito].Dimensions[Name=UserPool].Value"
 kind = "watches"
 
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=CWAgent].Dimensions[Name=AutoScalingGroupName].Value"
+kind = "watches"
+names = "autoscaling/group"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/ElastiCache].Dimensions[Name=clusterId].Value"
+kind = "watches"
+names = "elasticache/serverless-cache"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/ECS/ManagedScaling].Dimensions[Name=ClusterName].Value"
+kind = "watches"
+names = "ecs/cluster"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/EKS].Dimensions[Name=ClusterName].Value"
+kind = "watches"
+names = "eks/cluster"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/GatewayELB].Dimensions[Name=LoadBalancer].Value"
+kind = "watches"
+arn = "arn:aws:elasticloadbalancing:{region}:{account}:loadbalancer/{}"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/GatewayELB].Dimensions[Name=TargetGroup].Value"
+kind = "watches"
+arn = "arn:aws:elasticloadbalancing:{region}:{account}:{}"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/Events].Dimensions[Name=EventBusName].Value"
+kind = "watches"
+names = "events/event-bus"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/KMS].Dimensions[Name=KeyId].Value"
+kind = "watches"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/PrivateLinkEndpoints].Dimensions[Name=VPC Endpoint Id].Value"
+kind = "watches"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/Route53].Dimensions[Name=HostedZoneId].Value"
+kind = "watches"
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/Cognito].Dimensions[Name=UserPoolClient].Value"
+kind = "watches"
+if_found = true
+
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/CloudWatch/MetricStreams].Dimensions[Name=MetricStreamName].Value"
+kind = "watches"
+names = "cloudwatch/metric-stream"
+
+# A web ACL has another name for its metrics. Only what WAF keeps for CloudFront has no region there.
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**[Namespace=AWS/WAFV2].Dimensions[Name=WebACL].Value"
+kind = "watches"
+names = "wafv2/web-acl"
+named_by = { at = "GetWebACL.WebACL.VisibilityConfig", key = "{region}:{MetricName}" }
+arn = "{with}:{}"
+with = { at = "DescribeAlarms.**[Namespace=AWS/WAFV2]", field = "Dimensions[Name=Region].Value", or_arn = "global:{}" }
+
+# The log groups with a filter that counts into this metric. The names of both are free, so this is for every alarm.
+[[link]]
+type = "alarm"
+field = "DescribeAlarms.**.MetricName"
+kind = "watches"
+names = "logs/log-group"
+named_by = { at = "DescribeMetricFilters.metricTransformations", key = "{metricNamespace}:{metricName}" }
+arn = "{with}:{}"
+with = { at = "DescribeAlarms.**", field = "Namespace" }
+if_found = true
+note = "through a metric filter"
+
 # Of a composite alarm, those that it is made of, and the one that keeps it silent.
 [[link]]
 type = "composite-alarm"
@@ -297,58 +388,68 @@ kind = "assumes_role"
 note = "to add log lines to its messages"
 
 # Topics, functions and policies that scale something. Actions of AWS itself have an ARN that says what they do.
+# If the actions are off, what is in there is only mentioned.
 [[link]]
 type = "alarm"
 field = "DescribeAlarms.AlarmActions"
 kind = "invokes"
+when = "DescribeAlarms.**[ActionsEnabled=true]"
 note = "if it goes off"
 
 [[link]]
 type = "alarm"
 field = "DescribeAlarms.OKActions"
 kind = "invokes"
+when = "DescribeAlarms.**[ActionsEnabled=true]"
 note = "if it is fine again"
 
 [[link]]
 type = "alarm"
 field = "DescribeAlarms.InsufficientDataActions"
 kind = "invokes"
+when = "DescribeAlarms.**[ActionsEnabled=true]"
 note = "if there is not enough data"
 
 [[link]]
 type = "log-alarm"
 field = "DescribeAlarms.AlarmActions"
 kind = "invokes"
+when = "DescribeAlarms.**[ActionsEnabled=true]"
 note = "if it goes off"
 
 [[link]]
 type = "log-alarm"
 field = "DescribeAlarms.OKActions"
 kind = "invokes"
+when = "DescribeAlarms.**[ActionsEnabled=true]"
 note = "if it is fine again"
 
 [[link]]
 type = "log-alarm"
 field = "DescribeAlarms.InsufficientDataActions"
 kind = "invokes"
+when = "DescribeAlarms.**[ActionsEnabled=true]"
 note = "if there is not enough data"
 
 [[link]]
 type = "composite-alarm"
 field = "DescribeAlarms.AlarmActions"
 kind = "invokes"
+when = "DescribeAlarms.**[ActionsEnabled=true]"
 note = "if it goes off"
 
 [[link]]
 type = "composite-alarm"
 field = "DescribeAlarms.OKActions"
 kind = "invokes"
+when = "DescribeAlarms.**[ActionsEnabled=true]"
 note = "if it is fine again"
 
 [[link]]
 type = "composite-alarm"
 field = "DescribeAlarms.InsufficientDataActions"
 kind = "invokes"
+when = "DescribeAlarms.**[ActionsEnabled=true]"
 note = "if there is not enough data"
 
 [[link]]

@@ -162,6 +162,7 @@ pub struct Entry {
     pub same: Vec<String>,
     pub batch: Option<Batch>,
     pub for_each: Option<String>,
+    pub parent_link: Option<String>,
     pub off: Option<SwitchedOff>,
     pub paging: Option<Paging>,
     /// The path of a field that says that the answer is not everything
@@ -290,6 +291,29 @@ pub struct TypedField {
     pub arn: Option<String>,
     /// Only links have this.
     pub with: Option<With>,
+    /// Only links have this.
+    pub named_by: Option<NamedBy>,
+    /// Only links have this.
+    #[serde(default)]
+    pub below: bool,
+}
+
+/// The setting of the other resource that a link finds it by.
+#[derive(Debug, Deserialize)]
+pub struct NamedBy {
+    pub at: String,
+    pub key: String,
+}
+
+impl NamedBy {
+    /// The fields that `key` needs, from the start of the settings.
+    pub fn fields(&self) -> impl Iterator<Item = String> {
+        let parts = self.key.split('{').skip(1);
+        let names = parts.map(|part| part.split('}').next().unwrap_or_default());
+        names
+            .filter(|name| *name != "region")
+            .map(|name| format!("{}.{name}", self.at))
+    }
 }
 
 /// Another part of the ARN, near the field.

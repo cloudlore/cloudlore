@@ -65,3 +65,20 @@ field = "GetAuthorizers.items.jwtConfiguration.audience"
 kind = "invokes"
 note = "to sign people in"
 if_found = true
+
+# What the stage of a WebSocket API writes about each message. AWS names the log group.
+[[link]]
+type = "stage"
+field = "GetStages.defaultRouteSettings.loggingLevel"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:/aws/apigateway/{parent}/{name}"
+ignore = ["OFF"]
+if_found = true
+
+[[link]]
+type = "stage"
+field = "GetStages.routeSettings.*.loggingLevel"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:/aws/apigateway/{parent}/{name}"
+ignore = ["OFF"]
+if_found = true

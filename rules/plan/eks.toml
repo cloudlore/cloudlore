@@ -8,8 +8,8 @@ format = "rest_json"
 
 [[limit]]
 call = "ListClusters"
-reason = "What runs inside an EKS cluster is not read. Pods can use images, disks, file systems, secrets, parameters, keys and target groups."
-hides_use = ["ecr/repository", "ec2/volume", "secretsmanager/secret", "ssm/parameter", "kms/key", "elbv2/target-group", "efs/file-system", "efs/access-point"]
+reason = "What runs inside an EKS cluster is not read. Pods can use images, disks, file systems, secrets, parameters, keys and target groups, and write to log groups."
+hides_use = ["ecr/repository", "logs/log-group", "ec2/volume", "secretsmanager/secret", "ssm/parameter", "kms/key", "elbv2/target-group", "efs/file-system", "efs/access-point"]
 about = ["eks/cluster"]
 
 [[limit]]

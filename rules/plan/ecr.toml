@@ -31,6 +31,13 @@ paging = { input = "nextToken", output = "nextToken" }
 type = "pull-through-cache-rule"
 items = "pullThroughCacheRules"
 name = "ecrRepositoryPrefix"
+# What is in front of every image that comes through it
+refs = ["{account}.dkr.ecr.{region}.amazonaws.com/{name}/"]
+
+[[limit]]
+call = "DescribePullThroughCacheRules"
+reason = "A pull-through cache rule is only linked to repositories below its prefix and to the task definitions that run their images. Functions, pods, other programs and a rule with the prefix ROOT are not linked. Without the rule, new images do not arrive."
+hides_use = ["ecr/pull-through-cache-rule"]
 
 [[detail]]
 call = "GetRepositoryPolicy"
