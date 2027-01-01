@@ -329,8 +329,9 @@ impl Unseen {
             let command = self.command(&all.into_iter().collect::<Vec<_>>());
             let _ = writeln!(
                 text,
-                "And {} more reasons for {}: {command}",
+                "And {} more {} for {}: {command}",
                 rest.len(),
+                if rest.len() == 1 { "reason" } else { "reasons" },
                 names(&types)
             );
         }

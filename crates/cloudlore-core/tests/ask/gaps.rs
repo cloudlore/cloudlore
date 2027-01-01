@@ -264,7 +264,7 @@ fn a_type_that_is_not_read_is_not_called_absent() {
     );
     let text = open(&copy).unused(Some("thing")).unwrap();
     assert!(
-        text.contains("This copy has no type called thing, so this copy does not say whether the account has any."),
+        text.contains("There is no type called thing here, so this copy does not say whether the account has any."),
         "{text}"
     );
     let text = open(&copy).find(None).unwrap();
