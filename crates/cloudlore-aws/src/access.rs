@@ -44,17 +44,25 @@ impl<'a> Details<'a> {
     /// Every policy document of the login with this ARN, or why they are not known.
     fn documents(&self, login: &str) -> Result<Vec<&'a Value>, &'static str> {
         const NOT_FOUND: &str = "its own policies could not be found";
+        // IAM leaves out the inline policies of a user who has none. Its own example shows that. It
+        // writes all other lists, also the empty ones.
+        const ROLE: &[&str] = &["RolePolicyList", "AttachedManagedPolicies"];
+        const USER: &[&str] = &["GroupList", "AttachedManagedPolicies"];
+        const GROUP: &[&str] = &["GroupPolicyList", "AttachedManagedPolicies"];
         let mut found = Vec::new();
         let name = login.splitn(6, ':').nth(5).unwrap_or_default();
         if let Some(name) = name.strip_prefix("assumed-role/") {
             let name = name.split('/').next().unwrap_or_default();
             let role = one(&self.roles, "RoleName", name).ok_or(NOT_FOUND)?;
+            has_all(role, ROLE)?;
             self.add(role, "RolePolicyList", &mut found)?;
         } else if name.starts_with("user/") {
             let user = one(&self.users, "Arn", login).ok_or(NOT_FOUND)?;
+            has_all(user, USER)?;
             self.add(user, "UserPolicyList", &mut found)?;
             for group in texts(user, "GroupList") {
                 let group = one(&self.groups, "GroupName", group).ok_or(NOT_FOUND)?;
+                has_all(group, GROUP)?;
                 self.add(group, "GroupPolicyList", &mut found)?;
             }
         } else {
@@ -89,6 +97,15 @@ impl<'a> Details<'a> {
         }
         Ok(())
     }
+}
+
+/// A list that is not there is not an empty one. It may hold anything.
+fn has_all(owner: &Value, lists: &[&str]) -> Result<(), &'static str> {
+    let is_missing = |list: &&str| owner.get(list).is_none_or(Value::is_null);
+    if lists.iter().any(is_missing) {
+        return Err("the answer does not say which policies it has");
+    }
+    Ok(())
 }
 
 fn one<'a>(all: &[&'a Value], field: &str, wanted: &str) -> Option<&'a Value> {
@@ -209,6 +226,12 @@ pub(crate) fn judge(login: &str, details: &Details<'_>) -> Access {
             allowed.push(action);
         }
     }
+    // Nobody knows whom such a role trusts. Every account has roles, if only those of AWS.
+    let trust = "AssumeRolePolicyDocument";
+    let others = details.roles.iter().filter(|role| !is_own(role, login));
+    if details.roles.is_empty() || others.clone().any(|role| has_all(role, &[trust]).is_err()) {
+        return Access::Unknown("the answer does not say whom each role trusts");
+    }
     if details.roles.iter().any(|role| trusts(role, login)) {
         return more(
             "another role lets it take over that role's rights. Look for a role whose trust policy \
@@ -256,18 +279,25 @@ fn shown(statement: &Map<String, Value>, action: &str) -> Option<String> {
     (name.len() <= 100 && name.chars().all(is_plain)).then(|| name.to_owned())
 }
 
+/// The role that this login is a session of, as in
+/// `arn:aws:sts::1:assumed-role/reader/someone`.
+fn own_role(login: &str) -> Option<&str> {
+    let name = login.splitn(6, ':').nth(5)?;
+    name.strip_prefix("assumed-role/")?.split('/').next()
+}
+
+fn is_own(role: &Value, login: &str) -> bool {
+    own_role(login).is_some_and(|own| role.get("RoleName").and_then(Value::as_str) == Some(own))
+}
+
 /// Whether the login can switch to this role without a policy of its own that allows it. Inside
 /// an account, it is enough if the role's trust policy names the login.
 fn trusts(role: &Value, login: &str) -> bool {
-    // `arn:aws:sts::1:assumed-role/reader/someone` is a session of the role `reader`.
     let account = login.split(':').nth(4).unwrap_or_default();
-    let name = login.splitn(6, ':').nth(5).unwrap_or_default();
-    let own_role = name
-        .strip_prefix("assumed-role/")
-        .and_then(|rest| rest.split('/').next());
-    if own_role.is_some() && role.get("RoleName").and_then(Value::as_str) == own_role {
+    if is_own(role, login) {
         return false;
     }
+    let own_role = own_role(login);
     let is_login = |principal: &str| {
         if principal == "*" || principal == login {
             return true;
@@ -374,7 +404,8 @@ mod tests {
     fn role(document: &Value) -> Access {
         let attached = json!({
             "RoleDetailList": [
-                {"RoleName": "other", "RolePolicyList": [{"PolicyDocument": {}}]},
+                {"RoleName": "other", "RolePolicyList": [{"PolicyDocument": {}}],
+                 "AssumeRolePolicyDocument": trusts_lambda()},
                 {"RoleName": "reader", "RolePolicyList": "",
                  "AttachedManagedPolicies": [{"PolicyArn": "arn:p"}]},
             ],
@@ -390,6 +421,10 @@ mod tests {
         let access = judge(ROLE, &Details::of(&attached));
         assert_eq!(access, judge(ROLE, &Details::of(&inline)));
         access
+    }
+
+    fn trusts_lambda() -> Value {
+        json!({"Statement": {"Effect": "Allow", "Principal": {"Service": "lambda.amazonaws.com"}}})
     }
 
     fn allow(action: &str) -> Value {
@@ -517,11 +552,12 @@ mod tests {
             let details = json!({
                 "RoleDetailList": [
                     {"RoleName": "reader", "RolePolicyList": policies,
-                     "AssumeRolePolicyDocument": {"Statement": {"Effect": "Allow",
+                     "AttachedManagedPolicies": "", "AssumeRolePolicyDocument": {"Statement": {"Effect": "Allow",
                         "Principal": {"AWS": "*"}}}},
                     {"RoleName": "admin", "AssumeRolePolicyDocument": trust},
                 ],
-                "UserDetailList": [{"Arn": USER, "UserName": "ann", "UserPolicyList": policies}],
+                "UserDetailList": [{"Arn": USER, "UserName": "ann", "UserPolicyList": policies,
+                    "GroupList": "", "AttachedManagedPolicies": ""}],
             });
             judge(login, &Details::of(&details))
         };
@@ -593,9 +629,10 @@ mod tests {
     fn users_have_the_rights_of_their_groups() {
         let details = |group: &str| {
             json!({
+                "RoleDetailList": [{"RoleName": "x", "AssumeRolePolicyDocument": trusts_lambda()}],
                 "UserDetailList": [{"Arn": USER, "UserName": "ann", "GroupList": ["dev"],
-                    "UserPolicyList": [{"PolicyDocument": allow("sqs:ListQueues")}]}],
-                "GroupDetailList": [{"GroupName": "dev",
+                    "AttachedManagedPolicies": "", "UserPolicyList": [{"PolicyDocument": allow("sqs:ListQueues")}]}],
+                "GroupDetailList": [{"GroupName": "dev", "AttachedManagedPolicies": "",
                     "GroupPolicyList": [{"PolicyDocument": allow(group)}]}],
             })
         };
@@ -605,6 +642,46 @@ mod tests {
         assert!(is_more(&judge(USER, &Details::of(&write))));
     }
 
+    /// Empty lists are written, so one that is missing can hold anything.
+    #[test]
+    fn an_answer_without_a_list_is_not_read_only() {
+        let policies = json!([{"PolicyDocument": allow("sqs:ListQueues")}]);
+        let whole = json!({
+            "RoleDetailList": [
+                {"RoleName": "reader", "RolePolicyList": policies, "AttachedManagedPolicies": "",
+                 "AssumeRolePolicyDocument": trusts_lambda()},
+                {"RoleName": "other", "AssumeRolePolicyDocument": trusts_lambda()},
+            ],
+            "UserDetailList": [{"Arn": USER, "UserName": "ann", "GroupList": ["dev"],
+                "AttachedManagedPolicies": ""}],
+            "GroupDetailList": [{"GroupName": "dev", "GroupPolicyList": policies,
+                "AttachedManagedPolicies": ""}],
+        });
+        for login in [ROLE, USER] {
+            // IAM leaves out the inline policies of a user without any.
+            let access = judge(login, &Details::of(&whole));
+            assert_eq!(access, Access::ReadOnly, "{login}");
+        }
+        for (login, path) in [
+            (ROLE, "/RoleDetailList/0/RolePolicyList"),
+            (ROLE, "/RoleDetailList/0/AttachedManagedPolicies"),
+            (ROLE, "/RoleDetailList/1/AssumeRolePolicyDocument"),
+            (USER, "/RoleDetailList/1/AssumeRolePolicyDocument"),
+            (USER, "/RoleDetailList"),
+            (USER, "/UserDetailList/0/GroupList"),
+            (USER, "/UserDetailList/0/AttachedManagedPolicies"),
+            (USER, "/GroupDetailList/0/GroupPolicyList"),
+            (USER, "/GroupDetailList/0/AttachedManagedPolicies"),
+        ] {
+            let mut answer = whole.clone();
+            let (owner, field) = path.rsplit_once('/').unwrap();
+            let owner = answer.pointer_mut(owner).unwrap().as_object_mut().unwrap();
+            assert!(owner.remove(field).is_some(), "{path}");
+            let access = judge(login, &Details::of(&answer));
+            assert!(matches!(access, Access::Unknown(_)), "{path}: {access:?}");
+        }
+    }
+
     #[test]
     fn what_cannot_be_told_is_not_read_only() {
         let nothing = json!({});
@@ -612,10 +689,11 @@ mod tests {
             "arn:aws:iam::111122223333:root",
             &Details::of(&nothing)
         )));
-        let missing_policy = json!({"RoleDetailList": [{"RoleName": "reader",
+        let missing_policy = json!({"RoleDetailList": [{"RoleName": "reader", "RolePolicyList": "",
             "AttachedManagedPolicies": [{"PolicyArn": "arn:p"}]}]});
         let missing_group = json!({"UserDetailList": [{"Arn": USER, "UserName": "ann",
-            "GroupList": ["dev"], "UserPolicyList": [{"PolicyDocument": ours()}]}]});
+            "GroupList": ["dev"], "AttachedManagedPolicies": "",
+            "UserPolicyList": [{"PolicyDocument": ours()}]}]});
         for (login, details) in [
             (ROLE, &nothing),
             (USER, &nothing),
