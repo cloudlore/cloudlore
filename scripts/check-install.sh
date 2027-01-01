@@ -28,7 +28,7 @@ for f in sorted(pathlib.Path(sys.argv[1]).glob("*.tar.gz")): print(hashlib.sha25
 sums > "$release/SHA256SUMS"
 
 cat > "$work/serve.py" <<'PY'
-import functools, http.server, sys
+import functools, http.server, sys, time
 class Release(http.server.SimpleHTTPRequestHandler):
     def do_HEAD(self):
         if self.path == "/latest":
@@ -40,6 +40,18 @@ class Release(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
         else:
             super().do_HEAD()
+    def do_GET(self):
+        # Two servers that stall: one before it answers, and one in the middle of a file.
+        if "/v8.8.7/" in self.path:
+            time.sleep(600)
+        elif "/v8.8.8/" in self.path:
+            self.send_response(200)
+            self.send_header("Content-Length", "5000000")
+            self.end_headers()
+            self.wfile.write(b"abc")
+            time.sleep(600)
+        else:
+            super().do_GET()
     def log_message(self, *_): pass
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Release, directory=sys.argv[1]))
 print(server.server_port, flush=True)
@@ -83,6 +95,11 @@ ln -s "$work/mine" "$work/linked/.cloudlore.new"
 expect works "Installed" CLOUDLORE_BIN="$work/linked"
 [ "$(cat "$work/mine")" = mine ] && [ ! -L "$work/linked/cloudlore" ] || fail "it wrote through a link"
 expect fails "Is there a version 1.2.3?" CLOUDLORE_VERSION=1.2.3
+# Without a limit, this waits for ten minutes.
+SECONDS=0
+expect fails "the download failed" CLOUDLORE_VERSION=8.8.7
+expect fails "the download failed" CLOUDLORE_VERSION=8.8.8
+[ "$SECONDS" -lt 60 ] || fail "it waited $SECONDS seconds for a server that stalls"
 expect fails "is not a version" CLOUDLORE_VERSION=../../x
 expect fails "cloudlore is a folder" CLOUDLORE_BIN="$work/taken"
 [ -z "$(ls -A "$work/taken/cloudlore")" ] || fail "it put something into a folder of the user"
@@ -152,7 +169,7 @@ named() {
   rm -rf "$copy"; mkdir -p "$copy/.github"
   cp README.md SECURITY.md install.sh "$copy/"; cp -R .github/ISSUE_TEMPLATE "$copy/.github/"
   find "$copy" -type f -exec sed -i.old -E "s#[A-Za-z0-9_.-]+/cloudlore/(releases|blob|security)#someone/cloudlore/\1#g; \
-    s#(--repo |repo=|github.com/)[A-Za-z0-9_.-]+/cloudlore#\1someone/cloudlore#g" {} +
+    s#(--repo |--signer-workflow |repo=|github.com/)[A-Za-z0-9_.-]+/cloudlore#\1someone/cloudlore#g" {} +
   find "$copy" -name '*.old' -delete
 }
 named
@@ -163,4 +180,25 @@ for file in README.md SECURITY.md install.sh .github/ISSUE_TEMPLATE/config.yml; 
     if owner; then fail "it accepts $wrong in $file"; fi
   done
 done
+named; sed -i.old "s#--signer-workflow someone/#--signer-workflow someone-else/#" "$copy/README.md"; rm "$copy/README.md.old"
+if owner; then fail "it accepts the workflow of another repository"; fi
+
+# The commit of a release has to be on `main` of GitHub.
+repo=$work/repo
+on_main() { ./scripts/check-on-main.sh "$repo" > "$work/said" 2>&1; }
+in_repo() { git -C "$repo" -c user.name=x -c user.email=x@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@" >/dev/null 2>&1; }
+git init -q "$repo"
+in_repo commit --allow-empty -m one
+if on_main; then fail "it accepts a commit without knowing main"; fi
+in_repo update-ref refs/remotes/origin/main HEAD
+on_main || fail "it refuses the newest commit of main: $(cat "$work/said")"
+in_repo commit --allow-empty -m two
+if on_main; then fail "it accepts a commit that is not on main"; fi
+# A local branch or a tag with that name is not the one of GitHub.
+in_repo branch -f main HEAD || true
+in_repo tag origin/main
+if on_main; then fail "it trusts a tag called origin/main"; fi
+in_repo update-ref refs/remotes/origin/main HEAD
+in_repo checkout --detach HEAD~1
+on_main || fail "it refuses an older commit of main: $(cat "$work/said")"
 echo "The installer, the release notes, the formula and the checks of a release work"

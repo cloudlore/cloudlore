@@ -22,6 +22,23 @@ fn a_failed_write_keeps_the_old_copy_and_cleans_up() {
     fs::remove_dir_all(&home).unwrap();
 }
 
+/// Somebody else who can write there could put a file or a link into the new folder.
+#[test]
+fn a_file_that_is_already_there_is_never_written_to() {
+    let home = home("taken");
+    let (mine, link) = (home.join("mine"), home.join("link"));
+    fs::write(&mine, "mine").unwrap();
+    symlink(&mine, &link).unwrap();
+    for path in [&mine, &link] {
+        assert!(make_file(path, "ours").is_err());
+        assert_eq!(fs::read_to_string(&mine).unwrap(), "mine");
+    }
+    symlink(home.join("nowhere"), home.join("open")).unwrap();
+    assert!(make_file(&home.join("open"), "ours").is_err());
+    assert!(!home.join("nowhere").exists());
+    fs::remove_dir_all(&home).unwrap();
+}
+
 #[test]
 fn cleans_up_after_a_sync_that_was_killed() {
     let home = home("killed");

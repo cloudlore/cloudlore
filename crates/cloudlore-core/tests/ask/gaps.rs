@@ -41,6 +41,30 @@ fn every_answer_says_what_is_missing() {
     }
 }
 
+/// A bucket can be in a region where nobody asked S3. What did not work where it was asked can be
+/// about that bucket. For a service that was asked in both regions, each has its own gaps.
+#[test]
+fn a_gap_of_another_region_counts_if_nobody_asked_in_this_one() {
+    let volume = |name: &str, region: &str| {
+        let mut one = resource("ec2", "volume", name);
+        one.region = region.into();
+        one
+    };
+    let all = vec![volume("here", "us-east-1"), volume("there", "eu-west-1")];
+    let copy = Copy::write("ask-gap-region", all, Status::Denied);
+    let gap = "Did not work, and may be about this resource: List denied";
+    for name in ["here", "there"] {
+        let text = show(&copy, name);
+        assert!(text.contains(gap), "{name}: {text}");
+    }
+    let asked = "INSERT INTO coverage (service, region, call, status, reason, count)
+        VALUES ('ec2', 'eu-west-1', 'List', 'ok', '', 1)";
+    copy.db().execute(asked, []).unwrap();
+    assert!(show(&copy, "here").contains(gap));
+    let text = show(&copy, "there");
+    assert!(!text.contains(gap), "{text}");
+}
+
 /// No users and roles in the copy does not mean that nobody has access.
 #[test]
 fn a_copy_of_few_services_says_so() {

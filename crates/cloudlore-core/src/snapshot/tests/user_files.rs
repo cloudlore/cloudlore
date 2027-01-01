@@ -100,6 +100,31 @@ fn a_copy_that_nobody_touched_is_replaced_also_without_its_database() {
     fs::remove_dir_all(&home).unwrap();
 }
 
+/// Without a database, nobody knows which resources the copy has. A link that leaves the folder is
+/// still not one of ours, also if it has as many parts as one of ours.
+#[test]
+fn a_link_that_leads_out_of_the_copy_is_not_ours() {
+    let home = home("leads-out");
+    let out = home.join("out");
+    let linked = || {
+        let all = linked(&[("a", "b"), ("b", "a")]);
+        all.write(&Output::open(&out)?).map(|_| ())
+    };
+    linked().unwrap();
+    let links = out.join("aws/0/r/sqs/queue/a/links");
+    let up = "../".repeat(7);
+    let theirs = links.join("mine");
+    for to in ["aws/../../x/y/mine", "aws/a/b/../../mine"] {
+        symlink(format!("{up}{to}"), &theirs).unwrap();
+        assert!(foreign(linked()).ends_with("/links/mine"), "{to}");
+        fs::write(out.join(DATABASE), "not a database").unwrap();
+        assert!(foreign(linked()).ends_with("/links/mine"), "{to}");
+        fs::remove_file(&theirs).unwrap();
+        linked().unwrap();
+    }
+    fs::remove_dir_all(&home).unwrap();
+}
+
 /// Replaces a file like `mv`, `cp -p` or `tar x`, which keep the time of the file.
 fn put(file: &Path, text: &str, time: SystemTime) {
     fs::write(file, text).unwrap();

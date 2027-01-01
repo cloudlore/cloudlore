@@ -16,6 +16,8 @@ export AWS_ENDPOINT_URL=https://127.0.0.1:$PORT
 export AWS_SHARED_CREDENTIALS_FILE=$STATE/emulator_credentials
 export AWS_CONFIG_FILE=$STATE/config
 export AWS_CA_BUNDLE=$STATE/ca.pem
+# A proxy cannot reach the emulator.
+export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
 export AWS_EC2_METADATA_DISABLED=true AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1 AWS_PAGER=
 
 require_emulator() {

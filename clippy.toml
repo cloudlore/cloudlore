@@ -12,9 +12,22 @@ disallowed-methods = [
   "reqwest::Client::new",
   "reqwest::ClientBuilder::new",
   "reqwest::get",
+  "std::net::ToSocketAddrs::to_socket_addrs",
   "std::net::TcpStream::connect",
   "std::net::TcpStream::connect_timeout",
   "std::net::UdpSocket::bind",
   "std::os::unix::net::UnixStream::connect",
   "std::process::Command::new",
+  "tokio::net::lookup_host",
+]
+# As types, because this also finds `default`.
+disallowed-types = [
+  "reqwest::Client",
+  "reqwest::ClientBuilder",
+  "tokio::net::TcpSocket",
+  "tokio::net::TcpStream",
+  "tokio::net::UdpSocket",
+  "tokio::net::UnixDatagram",
+  "tokio::net::UnixStream",
+  "tokio::process::Command",
 ]

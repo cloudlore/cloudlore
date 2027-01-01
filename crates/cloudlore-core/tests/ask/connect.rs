@@ -234,6 +234,7 @@ fn what_normally_has_groups_says_when_there_are_none() {
         ("ec2", "instance"),
         ("ec2", "network-interface"),
         ("ecs", "service"),
+        ("efs", "mount-target"),
         ("eks", "cluster"),
         ("elasticache", "cluster"),
         ("elasticache", "replication-group"),

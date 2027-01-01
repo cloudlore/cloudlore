@@ -41,7 +41,8 @@ cargo install --locked --git https://github.com/cloudlore/cloudlore --tag v0.1.0
 To check that GitHub built a file from this code:
 
 ```bash
-gh attestation verify cloudlore-0.1.0-aarch64-apple-darwin.tar.gz --repo cloudlore/cloudlore
+gh attestation verify cloudlore-0.1.0-aarch64-apple-darwin.tar.gz --repo cloudlore/cloudlore \
+  --signer-workflow cloudlore/cloudlore/.github/workflows/release.yml --source-ref refs/tags/v0.1.0
 ```
 
 **To update,** run the same install command again. cloudlore never looks for updates by itself. To hear about new versions, choose "Watch", "Custom", "Releases" on GitHub.

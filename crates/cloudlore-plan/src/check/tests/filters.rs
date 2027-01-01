@@ -329,3 +329,38 @@ fn a_batch_is_not_larger_than_aws_takes() {
     );
     assert_eq!(check(0).len(), 1);
 }
+
+/// Such as the service whose scaling is listed. Without one of them, its settings are missing from
+/// the copy, and nothing says so.
+#[test]
+fn each_choice_of_an_input_that_aws_needs_is_asked_for() {
+    let needed = json!({"shapes": {
+        "x#Svc": {"type": "service"},
+        "x#ListThings": {"type": "operation", "input": {"target": "x#In"}},
+        "x#In": {"type": "structure", "members": {
+            "kind": {"target": "x#Kind", "traits": {"smithy.api#required": {}}}}},
+        "x#Kind": {"type": "enum", "members": {
+            "BIG": {"target": "smithy.api#Unit", "traits": {"smithy.api#enumValue": "big"}},
+            "SMALL": {"target": "smithy.api#Unit", "traits": {"smithy.api#enumValue": "small"}}}}
+    }});
+    let model = from_json("x", needed);
+    let list =
+        |kind: &str| format!("[[list]]\ncall = 'ListThings'\ninput = {{ kind = '{kind}' }}\n");
+    let check = |plan: &str, fixes: &str| {
+        let mut rules = rules(plan);
+        rules.fixes = toml::from_str(fixes).unwrap();
+        left_out::problems(&model, &rules)
+    };
+    let both = format!("{}{}", list("big"), list("small"));
+    assert!(check(&both, "").is_empty());
+    assert_eq!(
+        check(&list("big"), ""),
+        [
+            "ListThings: nobody asks for kind small. Ask for it too, or explain it in rules/fixes/inputs.toml"
+        ]
+    );
+    let fix = "[[input]]\ncall = 'x:ListThings'\ninput = 'kind'\nsends = ['big']\n\
+        skips = ['small']\nreason = 'Fine.'";
+    assert!(check(&list("big"), fix).is_empty());
+    assert!(!check(&both, fix).is_empty());
+}

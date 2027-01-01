@@ -296,6 +296,23 @@ mod tests {
         assert!(no_list(&more, &json!({"Other": false})).is_some());
     }
 
+    /// One odd text says nothing about the others. But if most of them are odd, the answer is.
+    #[test]
+    fn an_answer_is_only_unclear_if_most_of_its_json_cannot_be_read() {
+        for (good, bad, is_unclear) in [
+            (0, 1, false),
+            (0, 2, true),
+            (1, 2, true),
+            (2, 2, false),
+            (3, 2, false),
+        ] {
+            let opened = BTreeMap::from([("Policy", (good, bad))]);
+            let answer = Answer::all_pages(Value::Null, &opened);
+            assert_eq!(answer.status, Status::Partial);
+            assert_eq!(answer.is_unclear, is_unclear, "{good} good, {bad} bad");
+        }
+    }
+
     #[test]
     fn merges_pages() {
         let mut all = Value::Null;

@@ -375,6 +375,20 @@ mod tests {
         }
     }
 
+    /// The ARN of a subscription is the one of its topic and an ID.
+    #[test]
+    fn a_policy_about_a_subscription_is_about_its_topic() {
+        let topic = "arn:aws:sns:r:1:orders";
+        for (pattern, expected) in [
+            ("arn:aws:sns:r:1:orders:0a1b2c3d-*", true),
+            ("arn:aws:sns:*:*:ord*:0a1b2c3d-1111", true),
+            ("arn:aws:sns:r:1:orders-old:0a1b2c3d-*", false),
+            ("arn:aws:sqs:r:1:orders:0a1b2c3d-*", false),
+        ] {
+            assert_eq!(covers(pattern, topic), expected, "{pattern}");
+        }
+    }
+
     #[test]
     fn an_exception_only_counts_if_it_covers_everything() {
         let bucket = "arn:aws:s3:::files";

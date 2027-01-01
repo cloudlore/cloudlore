@@ -268,6 +268,30 @@ async fn aws_is_only_asked_over_https() {
 }
 
 /// The region of a bucket comes from an answer.
+/// Otherwise the sync would wait for it forever.
+#[tokio::test]
+async fn a_server_that_never_answers_does_not_stop_the_sync() {
+    use std::io::Read;
+    let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", silent.local_addr().unwrap());
+    let (asked, was_asked) = tokio::sync::oneshot::channel();
+    std::thread::spawn(move || {
+        let (mut stream, _) = silent.accept().unwrap();
+        let _ = stream.read(&mut [0; 1024]);
+        asked.send(()).unwrap();
+        // Until the client hangs up.
+        while stream.read(&mut [0; 1024]).is_ok_and(|size| size > 0) {}
+    });
+    let client = client(local(&url).unwrap(), "us-east-1").unwrap();
+    let request = tokio::spawn(client.http.get(&url).send());
+    was_asked.await.unwrap();
+    // From here on the clock jumps to the next time limit instead of waiting for it.
+    tokio::time::pause();
+    let result = tokio::time::timeout(TIMEOUT * 10, request).await;
+    let result = result.expect("no time limit for a request").unwrap();
+    assert!(result.unwrap_err().is_timeout());
+}
+
 #[tokio::test]
 async fn a_region_from_an_answer_cannot_change_the_host() {
     let local = local("http://127.0.0.1:1").unwrap();

@@ -94,7 +94,8 @@ class CallError(Exception):
 class Aws:
     def __init__(self, profile, region):
         endpoint = os.environ.get("AWS_ENDPOINT_URL")
-        if endpoint and urllib.parse.urlparse(endpoint).hostname not in ("127.0.0.1", "localhost"):
+        # The whole address, because Python and the AWS CLI do not read odd ones in the same way.
+        if endpoint and not re.match(r"https?://(127\.0\.0\.1|localhost)(:[0-9]{1,5})?/?\Z", endpoint):
             raise Stop("AWS_ENDPOINT_URL points to something that is not this computer")
         # Then one service would answer from elsewhere, and "it is gone" would mean nothing.
         if any(name.startswith("AWS_ENDPOINT_URL_") for name in os.environ):
@@ -105,8 +106,8 @@ class Aws:
         if region:
             self.options += ["--region", region]
         self.environment = dict(os.environ, AWS_PAGER="", AWS_CLI_AUTO_PROMPT="off", AWS_CLI_ERROR_FORMAT="legacy")
-        if not endpoint:
-            self.environment["AWS_IGNORE_CONFIGURED_ENDPOINT_URLS"] = "true"
+        # An address in the config file must not count, and one in the environment must.
+        self.environment["AWS_IGNORE_CONFIGURED_ENDPOINT_URLS"] = "false" if endpoint else "true"
 
     def _run(self, table, service, command, args):
         if command not in table.get(service, "").split():

@@ -3,6 +3,7 @@
 mod addresses;
 mod hints;
 mod renewal;
+mod sources;
 
 use std::io::{Read, Write};
 use std::net::TcpListener;

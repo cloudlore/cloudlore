@@ -23,10 +23,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # With `main` and all of its commits.
+          fetch-depth: 0
+      # Against a tag in the wrong place. Who may push a tag can also change this file, so the
+      # repository needs a rule for `v*` tags too.
+      - run: ./scripts/check-on-main.sh
       - name: The tag and Cargo.toml name the same version, and the changelog has it
         run: |
           version=${GITHUB_REF_NAME#v}
-          grep -qx "version = \"$version\"" Cargo.toml
+          grep -qxF "version = \"$version\"" Cargo.toml
           ./scripts/release-notes.sh "$version"
           ./scripts/check-owner.sh "$GITHUB_REPOSITORY"
 

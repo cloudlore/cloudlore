@@ -2,6 +2,11 @@
 //!
 //! Logging in is separate: `aws-config` may contact AWS's login services on its own.
 
+#![expect(
+    clippy::disallowed_types,
+    reason = "the one file that may hold a network client"
+)]
+
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
