@@ -158,8 +158,24 @@ fn a_query_that_needs_too_much_memory_is_stopped() {
             values.join(", ")
         )
     };
-    let error = refused(home.path(), &query(90_000));
-    assert!(error.contains("out of memory"), "{error}");
+    let values = vec!["hex(zeroblob(4500000))"; 60].join(", ");
+    let numbers = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)";
+    for large in [
+        query(90_000),
+        format!("SELECT {values}"),
+        // SQLite would else put a large sort into a file, and nothing limits that one.
+        format!(
+            "{numbers} SELECT length(x) FROM (SELECT randomblob(1000000) AS x FROM n ORDER BY x)
+            LIMIT 1"
+        ),
+        format!(
+            "{numbers} SELECT length(group_concat(x))
+            FROM (SELECT zeroblob(9000000) || i AS x FROM n ORDER BY x)"
+        ),
+    ] {
+        let error = refused(home.path(), &large);
+        assert!(error.contains("out of memory"), "{large}: {error}");
+    }
     text(&run(home.path(), &["sql", &query(90), "--from", "out"]));
 }
 

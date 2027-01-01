@@ -74,24 +74,12 @@ fn every_example_query_is_allowed() {
 }
 
 /// How long it may take, and how much memory in all, is tested in the `it` tests of cloudlore-cli.
-/// Both need a process of their own.
+/// Both need a process of their own. SQLite counts the memory of all threads, so a test that fills it
+/// here makes another one fail.
 #[test]
 fn sql_refuses_huge_values() {
     let copy = Copy::write("ask-huge", Vec::new(), Status::Ok);
     assert!(sql(&copy, "SELECT hex(zeroblob(400000000))").is_err());
-    let many = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200)
-        SELECT length(group_concat(x)) FROM (SELECT zeroblob(9000000) || i AS x FROM n ORDER BY x)";
-    assert!(sql(&copy, many).is_err());
-}
-
-/// SQLite would else put a large sort into a file, and nothing limits that one.
-#[test]
-fn a_large_sort_does_not_go_to_the_disk() {
-    let copy = Copy::write("ask-sort", Vec::new(), Status::Ok);
-    let query = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
-        SELECT length(x) FROM (SELECT randomblob(1000000) AS x FROM n ORDER BY x) LIMIT 1";
-    let error = sql(&copy, query).unwrap_err();
-    assert!(error.contains("memory"), "{error}");
 }
 
 /// A tag that nobody could read looks like one that is not set.
@@ -223,10 +211,6 @@ fn sql_makes_no_huge_values() {
     }
     let small = sql(&copy, "SELECT length(zeroblob(9000000))").unwrap();
     assert!(small.contains("9000000"), "{small}");
-    // Each of these is allowed, but not all at once.
-    let many = vec!["hex(zeroblob(4500000))"; 60].join(", ");
-    let error = sql(&copy, &format!("SELECT {many}")).unwrap_err();
-    assert!(error.contains("memory"), "{error}");
 }
 
 /// A query by resource gets no row for these, and `used-by` calls them UNKNOWN.
