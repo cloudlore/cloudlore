@@ -56,7 +56,7 @@ COMMANDS = {
     "cognito-idp": "list-user-pools list-user-pool-clients list-identity-providers list-resource-servers"
     " describe-user-pool describe-user-pool-domain get-user-pool-mfa-config get-log-delivery-configuration",
     "dynamodb": "list-tables describe-table describe-continuous-backups describe-time-to-live"
-    " get-resource-policy",
+    " describe-kinesis-streaming-destination get-resource-policy",
     "ec2": "describe-instances describe-vpcs describe-subnets describe-route-tables"
     " describe-internet-gateways describe-nat-gateways describe-vpc-endpoints describe-security-groups describe-volumes"
     " describe-addresses describe-launch-templates describe-launch-template-versions"
@@ -1121,7 +1121,8 @@ def dynamodb(s):
     def details(name):
         arn = s.arn("dynamodb", f"table/{name}")
         s.add("table", arn, name)
-        for command in ("describe-table", "describe-continuous-backups", "describe-time-to-live"):
+        for command in ("describe-table", "describe-continuous-backups", "describe-time-to-live",
+                        "describe-kinesis-streaming-destination"):
             answer = s.ask(command, f"--table-name={name}")
             s.settings("table", arn, None, command, answer)
             if command == "describe-table" and answer:

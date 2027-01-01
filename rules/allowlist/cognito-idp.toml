@@ -1,14 +1,14 @@
 # Only the owner changes `approved` to true. See CONTRIBUTING.md.
-# The owner approved these calls on 2026-12-29, without those that have `approved = false`.
+# The owner approved these calls on 2026-12-29, and DescribeUserPoolClient and DescribeIdentityProvider on 2027-01-01.
 
 [[call]]
 name = "cognito-idp:DescribeUserPoolClient"
-approved = false
+approved = true
 returns = "RISKIEST CALL. The settings of an app that signs people in: its web addresses, what it may ask for and how long a login lasts. The answer has the secret of the app in plain text. cloudlore hides it before saving. No users and no tokens."
 
 [[call]]
 name = "cognito-idp:DescribeIdentityProvider"
-approved = false
+approved = true
 returns = "RISKIEST CALL. The settings of another service that people can sign in with, such as Google or a company login. The answer has the secret or the private key for it in plain text. cloudlore hides them before saving. No users and no tokens."
 
 [[call]]

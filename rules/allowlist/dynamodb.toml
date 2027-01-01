@@ -1,5 +1,5 @@
 # Only the owner changes `approved` to true. See CONTRIBUTING.md.
-# The owner approved these calls on 2026-12-31.
+# The owner approved these calls on 2026-12-31, and DescribeKinesisStreamingDestination on 2027-01-01.
 
 [[call]]
 name = "dynamodb:GetResourcePolicy"
@@ -33,5 +33,5 @@ returns = "The names of all tables."
 
 [[call]]
 name = "dynamodb:DescribeKinesisStreamingDestination"
-approved = false
+approved = true
 returns = "The ARN of the Kinesis stream that gets every change of a table, and whether that is switched on. No items."

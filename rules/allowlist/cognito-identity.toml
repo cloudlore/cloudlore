@@ -1,9 +1,9 @@
 # Only the owner changes `approved` to true. See CONTRIBUTING.md.
-# The owner approved these calls on 2026-12-29, without those that have `approved = false`.
+# The owner approved these calls on 2026-12-29, and DescribeIdentityPool on 2027-01-01.
 
 [[call]]
 name = "cognito-identity:DescribeIdentityPool"
-approved = false
+approved = true
 returns = "RISKIEST CALL. Who can get an AWS login from an identity pool: user pools, apps and other services. For Twitter, the answer has the secret of the app in plain text. cloudlore hides it before saving. No identities and no logins."
 
 [[call]]
