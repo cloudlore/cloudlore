@@ -101,7 +101,7 @@ fn a_copy_that_nobody_touched_is_replaced_also_without_its_database() {
 }
 
 /// Without a database, nobody knows which resources the copy has. A link that leaves the folder is
-/// still not one of ours.
+/// still not one of ours, also if it has as many parts as one of ours.
 #[test]
 fn a_link_that_leads_out_of_the_copy_is_not_ours() {
     let home = home("leads-out");
@@ -114,7 +114,7 @@ fn a_link_that_leads_out_of_the_copy_is_not_ours() {
     let links = out.join("aws/0/r/sqs/queue/a/links");
     let up = "../".repeat(7);
     let theirs = links.join("mine");
-    for to in ["aws/../../x/y/z/mine", "aws/a/b/c/../../mine"] {
+    for to in ["aws/../../x/y/mine", "aws/a/b/../../mine"] {
         symlink(format!("{up}{to}"), &theirs).unwrap();
         assert!(foreign(linked()).ends_with("/links/mine"), "{to}");
         fs::write(out.join(DATABASE), "not a database").unwrap();
