@@ -281,6 +281,7 @@ fn check_service(
 /// The checks that every plan gets.
 fn without_model(service: &str, plan: &Plan, fixes: &Fixes) -> Vec<String> {
     let mut found = left_out::reasons(plan);
+    found.extend(service::rates(plan));
     found.extend(inputs::codes(service, plan, fixes));
     found
 }
@@ -327,6 +328,7 @@ fn check(model: &Model, rules: &Rules) -> Vec<String> {
     found.extend(values::problems(model, rules));
     found.extend(left_out::problems(model, rules));
     found.extend(not_allowed(model, rules));
+    found.extend(not_said(rules));
     let mut seen = BTreeSet::new();
     // A call that is used twice would report some things twice.
     found.retain(|problem| seen.insert(problem.clone()));
@@ -400,6 +402,19 @@ fn not_allowed(model: &Model, rules: &Rules) -> Vec<String> {
         }
     }
     found
+}
+
+/// Texts for the people who review the rules. An empty one tells them nothing.
+fn not_said(rules: &Rules) -> Vec<String> {
+    let is_empty = |text: &Option<String>| text.as_ref().is_some_and(|text| text.trim().is_empty());
+    let calls = rules.allowlist.iter().flat_map(|allowlist| &allowlist.call);
+    let calls = calls.filter(|call| is_empty(&call.returns));
+    let kept = rules.sensitive.keep.iter();
+    let kept = kept.filter(|keep| is_empty(&keep.reason));
+    calls
+        .map(|call| format!("rules/allowlist: {}: `returns` is empty", call.name))
+        .chain(kept.map(|keep| format!("sensitive: keep {}: the reason is empty", keep.field)))
+        .collect()
 }
 
 fn call_of<'a>(model: &'a Model, name: &str) -> Option<&'a Call> {

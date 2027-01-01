@@ -1245,3 +1245,61 @@ file = "links/cloudwatch.toml"
 old = "arn:aws:ecs:{region}:{account}:service/"
 new = "arn:aws:ecs:us-east-1:{account}:service/"
 expected = "an ARN needs {region}"
+
+[[mistake]]
+name = "the scaling targets of Aurora are not listed"
+file = "plan/application-autoscaling.toml"
+old = '''
+[[list]]
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "rds", MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "scalable-target"
+items = "ScalableTargets"
+name = "ResourceId"
+arn = "ScalableTargetARN"
+arn_like = "arn:aws:application-autoscaling:{region}:{account}:scalable-target/{id}"
+'''
+new = ""
+expected = "DescribeScalableTargets: nobody asks for ServiceNamespace rds"
+
+[[mistake]]
+name = "the scaling policies of Aurora are not listed"
+file = "plan/application-autoscaling.toml"
+old = '''
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "rds"'''
+new = '''
+call = "DescribeScalingPolicies"
+input = { ServiceNamespace = "ecs"'''
+expected = "DescribeScalingPolicies: nobody asks for ServiceNamespace rds"
+
+[[mistake]]
+name = "one call has two rates"
+file = "plan/lambda.toml"
+old = 'calls = ["GetPolicy"]'
+new = 'calls = ["GetPolicy", "ListFunctions"]'
+expected = "[[rate]] ListFunctions is there twice"
+
+[[mistake]]
+name = "a limit is about a type that does not exist"
+file = "plan/lambda.toml"
+old = 'about = ["lambda/function"]'
+new = 'about = ["lambda/functoin"]'
+expected = "about: no plan finds a lambda/functoin"
+
+[[mistake]]
+name = "nothing says why a sensitive field stays"
+file = "sensitive/lambda.toml"
+old = 'reason = "Only the names of the variables stay. The first rule above hides every value."'
+new = 'reason = ""'
+expected = "the reason is empty"
+
+[[mistake]]
+name = "the allowlist does not say what a call returns"
+file = "allowlist/sqs.toml"
+old = 'returns = "The address of every queue. No settings and no messages."'
+new = 'returns = ""'
+expected = "sqs:ListQueues: `returns` is empty"

@@ -494,3 +494,60 @@ fn a_second_plan_of_a_service_is_checked_like_the_first() {
         ),
     ]);
 }
+
+#[test]
+fn checks_of_rates_and_of_texts_for_reviewers_are_part_of_the_run() {
+    let plan = "rules/plan/ecs.toml";
+    let rate = "[[rate]]\ncalls = ['ListClusters']\nper_second = 5\n";
+    let skip = "[[skip]]";
+    let nothing: [&str; 0] = [];
+    let good = format!("{rate}{skip}");
+    assert_eq!(run_with("rate-good", plan, skip, &good), nothing);
+    let twice = format!("{rate}{rate}{skip}");
+    let unused = good.replace("ListClusters", "DescribeServices");
+    each_is_found(&[
+        (
+            "rate-twice",
+            plan,
+            skip,
+            &twice,
+            "ecs: [[rate]] ListClusters is there twice",
+        ),
+        (
+            "rate-unused",
+            plan,
+            skip,
+            &unused,
+            "ecs: [[rate]] DescribeServices: the plan does not call it",
+        ),
+        (
+            "rate-sts",
+            "rules/plan/sts.toml",
+            "[[list]]",
+            &format!("{rate}[[list]]"),
+            "sts: [[rate]] ListClusters: the plan does not call it",
+        ),
+        (
+            "about-unknown",
+            plan,
+            skip,
+            "[[limit]]\ncall = 'ListClusters'\nreason = 'A.'\nhides_use = ['ecs/cluster']\n\
+             about = ['ecs/clutser']\n[[skip]]",
+            "ecs: [[limit]] ListClusters: about: no plan finds a ecs/clutser",
+        ),
+        (
+            "keep-no-reason",
+            "rules/sensitive/ecs.toml",
+            "",
+            "[[keep]]\nfield = 'ListClusters.name'\nreason = ' '",
+            "ecs: sensitive: keep ListClusters.name: the reason is empty",
+        ),
+        (
+            "returns-nothing",
+            "rules/allowlist/ecs.toml",
+            "name = 'ecs:ListClusters'",
+            "name = 'ecs:ListClusters'\nreturns = ''",
+            "ecs: rules/allowlist: ecs:ListClusters: `returns` is empty",
+        ),
+    ]);
+}

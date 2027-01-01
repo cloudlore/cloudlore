@@ -96,6 +96,8 @@ pub struct Plan {
     #[serde(default)]
     pub protocol: Protocol,
     #[serde(default)]
+    pub rate: Vec<Rate>,
+    #[serde(default)]
     pub list: Vec<Entry>,
     #[serde(default)]
     pub join: Vec<Entry>,
@@ -105,6 +107,12 @@ pub struct Plan {
     pub also: Vec<Also>,
     #[serde(default)]
     pub version: Vec<VersionUse>,
+}
+
+/// How often some calls may be made.
+#[derive(Debug, Deserialize)]
+pub struct Rate {
+    pub calls: Vec<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -295,6 +303,8 @@ pub struct With {
 #[derive(Debug, Deserialize)]
 pub struct Keep {
     pub field: String,
+    /// Nothing if it is missing, which the real reader refuses
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -319,6 +329,9 @@ pub struct Allowlist {
 #[derive(Debug, Deserialize)]
 pub struct Allowed {
     pub name: String,
+    /// What the owner reads before approving the call. Nothing if it is missing, which the real
+    /// reader refuses
+    pub returns: Option<String>,
     pub http: Option<String>,
 }
 

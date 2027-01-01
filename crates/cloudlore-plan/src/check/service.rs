@@ -46,6 +46,20 @@ pub fn problems(model: &Model, plan: &Plan) -> Vec<String> {
     found
 }
 
+/// Only the first rate with a call counts, and one for a call that nobody makes does nothing.
+pub fn rates(plan: &Plan) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut seen = BTreeSet::new();
+    for call in plan.rate.iter().flat_map(|rate| &rate.calls) {
+        if !seen.insert(call) {
+            found.push(format!("[[rate]] {call} is there twice"));
+        } else if !plan.entries().any(|entry| entry.call == *call) {
+            found.push(format!("[[rate]] {call}: the plan does not call it"));
+        }
+    }
+    found
+}
+
 /// A second plan is for what the service keeps in one place for all regions. The rest has to be the same:
 /// the other checks look at both together, so they do not see what only one of them lacks.
 pub fn part_problems(whole: &Table, part: &Table) -> Vec<String> {
