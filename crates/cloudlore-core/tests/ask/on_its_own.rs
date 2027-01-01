@@ -268,7 +268,7 @@ fn parts_of_a_cluster_are_not_listed_on_their_own() {
     assert!(
         sql(&copy, "SELECT name FROM unused")
             .unwrap()
-            .contains("\nprod\n1 rows")
+            .contains("\nprod\n1 row")
     );
     for text in answers(&copy, "eks/node-group", "a-node-group") {
         assert!(text.contains(" it is a part of its cluster"), "{text}");

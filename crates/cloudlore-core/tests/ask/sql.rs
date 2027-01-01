@@ -37,7 +37,7 @@ fn sql_can_only_read_the_copy() {
         &copy,
         "SELECT type, count(*) AS n FROM resources WHERE service = 'sqs' GROUP BY 1;",
     );
-    assert!(text.unwrap().starts_with("type | n\nqueue | 2\n1 rows\n"));
+    assert!(text.unwrap().starts_with("type | n\nqueue | 2\n1 row\n"));
     let text = sql(
         &copy,
         "SELECT j.key FROM resources r, json_each(r.config) j WHERE r.name = 'jobs'",
@@ -161,7 +161,7 @@ fn a_wrong_name_in_quotes_is_an_error_and_not_a_text() {
         assert!(error.contains("no such column"), "{error}");
     }
     let found = sql(&copy, r#"SELECT "name" FROM resources"#).unwrap();
-    assert!(found.contains("1 rows"), "{found}");
+    assert!(found.contains("\n1 row\n"), "{found}");
 }
 
 /// Whoever asks the links in SQL gets no rows, which looks like no use.

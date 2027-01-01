@@ -371,7 +371,7 @@ fn unused_tells_resources_with_the_same_name_apart() {
     let view = "SELECT id FROM unused WHERE type = 'internet-gateway'";
     let view = sql(&copy, view).unwrap();
     assert!(
-        view.starts_with("id\narn:aws:ec2:us-east-1:1:internet-gateway/igw-2\n1 rows"),
+        view.starts_with("id\narn:aws:ec2:us-east-1:1:internet-gateway/igw-2\n1 row"),
         "{view}"
     );
 }
@@ -411,7 +411,7 @@ fn unused_shows_what_is_attached_only_to_missing_things() {
     assert!(
         new.starts_with(
             "name | maybe_used_by\ngone | `vpc x y (not in this copy),vpc-gone (not in this \
-             copy),vpc-old (not in this copy),role a`\n1 rows"
+             copy),vpc-old (not in this copy),role a`\n1 row"
         ),
         "{new}"
     );
@@ -523,7 +523,10 @@ fn a_bracket_in_an_exception_is_only_a_bracket() {
     let copy = Copy::write("ask-bracket", all, Status::Ok);
     let view = "SELECT name FROM unused WHERE type = 'queue' AND maybe_used_by IS NULL";
     let text = sql(&copy, view).unwrap();
-    assert!(text.contains("q[1]") && text.contains("1 rows"), "{text}");
+    assert!(
+        text.contains("q[1]") && text.contains("\n1 row\n"),
+        "{text}"
+    );
     let text = open(&copy).unused(Some("queue")).unwrap();
     assert_eq!(section(&text, MAYBE), ["- sqs/queue: q1"]);
 }

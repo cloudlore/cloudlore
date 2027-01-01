@@ -78,7 +78,7 @@ impl Copy {
             }
             let _ = writeln!(out, "{}", cells.join(" | "));
         }
-        let _ = writeln!(out, "{count} rows");
+        let _ = writeln!(out, "{count} row{}", if count == 1 { "" } else { "s" });
         Ok(out + &footer)
     }
 
