@@ -134,7 +134,13 @@ impl Copy {
             }
         }
         let [(id, path)] = owners.as_slice() else {
-            return Ok(None);
+            let found = self.at_address(name)?;
+            let [one] = found.as_slice() else {
+                return Ok(None);
+            };
+            let label = one.label();
+            let note = format!("{shown} leads to {label}. This is about {label}.\n");
+            return Ok(Some((found, note)));
         };
         let Some(owner) = self.by_id(id)? else {
             return Ok(None);

@@ -4,6 +4,7 @@
 //! like a second line of our own text.
 
 mod absent;
+mod address;
 mod by_name;
 mod find;
 mod footer;

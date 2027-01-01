@@ -381,3 +381,104 @@ fn find_says_that_hidden_values_are_not_searched() {
     let text = open(&copy).find(Some("legacy-db.example.com")).unwrap();
     assert!(!text.contains("Not searched"), "{text}");
 }
+
+/// People copy these from a program or from its settings.
+#[test]
+fn an_address_leads_to_what_has_it() {
+    let mut queue = resource("sqs", "queue", "jobs");
+    queue.arn = Some("arn:aws:sqs:us-east-1:1:jobs".into());
+    let mut bucket = resource("s3", "bucket", "my.files");
+    bucket.arn = Some("arn:aws:s3:::my.files".into());
+    let mut api = resource("apigatewayv2", "api", "orders");
+    api.arn = Some("arn:aws:apigateway:us-east-1::/apis/abc123".into());
+    let host = "db.x1.us-east-1.rds.amazonaws.com";
+    let db = with(
+        resource("rds", "db-instance", "db"),
+        json!({"DescribeDBInstances": {"Endpoint": {"Address": host, "Port": 5432}}}),
+        &[],
+    );
+    let function = with(
+        resource("lambda", "function", "hook"),
+        json!({"ListFunctionUrlConfigs": {"FunctionUrlConfigs": [
+            {"FunctionUrl": "https://u1.lambda-url.us-east-1.on.aws/"}]}}),
+        &[],
+    );
+    let web = with(
+        resource("elbv2", "load-balancer", "web"),
+        json!({"DescribeLoadBalancers": {"DNSName": "Web-1.us-east-1.elb.amazonaws.com"}}),
+        &[],
+    );
+    // It sends requests to others, and their addresses are not its own.
+    let mut site = with(
+        resource("cloudfront", "distribution", "site"),
+        json!({"Get": {"Origins": [{"DomainName": "web-1.us-east-1.elb.amazonaws.com"},
+            {"DomainName": "gone.example.com"}]}}),
+        &[],
+    );
+    link(&mut site, "routes_to", "arn:aws:elbv2:::load-balancer/web");
+    link(&mut site, "routes_to", "gone.example.com");
+    let all = vec![queue, bucket, api, db, function, web, site];
+    let copy = Copy::write("ask-addresses", all, Status::Ok);
+    for (address, expected) in [
+        (
+            "https://sqs.us-east-1.amazonaws.com/1/jobs",
+            Some("sqs/queue/jobs"),
+        ),
+        ("https://sqs.eu-west-1.amazonaws.com/1/jobs", None),
+        ("https://sqs.us-east-1.amazonaws.com/2/jobs", None),
+        ("s3://my.files", Some("s3/bucket/my.files")),
+        ("s3://my.files/a/b.txt", Some("s3/bucket/my.files")),
+        ("s3://files/a", None),
+        ("my.files.s3.amazonaws.com", Some("s3/bucket/my.files")),
+        (
+            "https://my.files.s3.us-east-1.amazonaws.com/a?x=1",
+            Some("s3/bucket/my.files"),
+        ),
+        (
+            "my.files.s3-website-us-east-1.amazonaws.com",
+            Some("s3/bucket/my.files"),
+        ),
+        (
+            "https://s3.us-east-1.amazonaws.com/my.files/a",
+            Some("s3/bucket/my.files"),
+        ),
+        (
+            "https://abc123.execute-api.us-east-1.amazonaws.com/prod/x",
+            Some("apigatewayv2/api/orders"),
+        ),
+        (
+            "https://abc123.execute-api.eu-west-1.amazonaws.com/prod",
+            None,
+        ),
+        (host, Some("rds/db-instance/db")),
+        (
+            "postgres://db.x1.us-east-1.rds.amazonaws.com:5432/shop",
+            Some("rds/db-instance/db"),
+        ),
+        (
+            "u1.lambda-url.us-east-1.on.aws",
+            Some("lambda/function/hook"),
+        ),
+        (
+            "web-1.us-east-1.elb.amazonaws.com",
+            Some("elbv2/load-balancer/web"),
+        ),
+        ("gone.example.com", None),
+        ("postgres://user:pass@x/shop", None),
+    ] {
+        let text = used_by(&copy, address);
+        match expected {
+            Some(label) => {
+                let note = format!("leads to {label}. This is about {label}.\n");
+                assert!(text.contains(&note), "{address}: {text}");
+                assert!(text.contains(&format!("## {label}\n")), "{address}: {text}");
+                let text = open(&copy).find(Some(address)).unwrap();
+                assert!(text.contains(&note), "{address}: {text}");
+            }
+            None => assert!(
+                text.contains("Nothing in this copy is called"),
+                "{address}: {text}"
+            ),
+        }
+    }
+}

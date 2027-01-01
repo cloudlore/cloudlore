@@ -11,7 +11,7 @@ pub(crate) const OUTSIDE: &str =
 
 /// Programs and people connect to these by an address that they often get from outside AWS, or from
 /// a secret. So no link says nothing about use.
-const BY_ADDRESS: [&str; 21] = [
+pub(crate) const BY_ADDRESS: [&str; 21] = [
     "apigateway/rest-api",
     "apigateway/stage",
     "apigatewayv2/api",
