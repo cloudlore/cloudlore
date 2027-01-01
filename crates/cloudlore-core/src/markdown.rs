@@ -7,26 +7,44 @@ use std::fmt::Write as _;
 /// For names, tags, values and references from AWS. Anything unusual goes into a code span,
 /// where Markdown has no meaning. This includes spaces, commas and equals signs, so a value
 /// cannot look like our own text or like a second setting.
-pub(crate) fn value(text: &str) -> String {
-    escape(text, "-_.:/+%")
+pub fn value(text: &str) -> String {
+    if is_plain(text, "-_.:/+%") {
+        text.to_owned()
+    } else {
+        code_span(text)
+    }
 }
 
-/// For sentences, such as the reason why a call was skipped.
+/// For sentences that cloudlore wrote, such as the reason why a call was skipped. Whoever writes one
+/// puts each text from AWS into it with [`value`], so that it stays in a code span of its own here.
+/// If anything else in it is unusual, all of it goes into one.
 pub(crate) fn sentence(text: &str) -> String {
-    escape(text, "-_.:/+% ,;=()'\"?")
-}
-
-fn escape(text: &str, plain: &str) -> String {
-    let lower = text.to_lowercase();
-    // Many viewers turn a bare address into a link.
-    let is_plain = text
-        .chars()
-        .all(|c| (c.is_alphanumeric() || plain.contains(c)) && !is_invisible(c))
-        && !lower.contains("://")
-        && !lower.contains("www.");
-    if is_plain {
+    let parts: Vec<&str> = text.split('`').collect();
+    let is_ours = |(at, part): (usize, &&str)| {
+        if at % 2 == 0 {
+            is_plain(part, "-_.:/+% ,;=()'\"?")
+        } else {
+            !part.chars().any(|c| c.is_control() || is_invisible(c))
+        }
+    };
+    if parts.len() % 2 == 1 && parts.iter().enumerate().all(is_ours) {
         return text.to_owned();
     }
+    code_span(text)
+}
+
+fn is_plain(text: &str, plain: &str) -> bool {
+    let lower = text.to_lowercase();
+    // Chinese or Thai needs no spaces for a whole sentence, so only the letters of ASCII are plain.
+    text.chars()
+        .all(|c| c.is_ascii_alphanumeric() || plain.contains(c))
+        // Many viewers turn a bare address into a link.
+        && !lower.contains("://")
+        && !lower.contains("www.")
+}
+
+/// For a text that nobody can vouch for, whatever it looks like.
+pub(crate) fn code_span(text: &str) -> String {
     let mut code = String::from("`");
     for c in text.chars() {
         match c {
@@ -128,12 +146,7 @@ mod tests {
 
     #[test]
     fn ordinary_text_stays_readable() {
-        for text in [
-            "",
-            "jobs-dlq.fifo",
-            "arn:aws:sqs:us-east-1:0:my_queue",
-            "名前",
-        ] {
+        for text in ["", "jobs-dlq.fifo", "arn:aws:sqs:us-east-1:0:my_queue"] {
             assert_eq!(value(text), text);
         }
         let reason = "Not needed (no inventory), see DescribeKey.";
@@ -163,9 +176,32 @@ mod tests {
             ("arn:aws:s3:::*", "`arn:aws:s3:::*`"),
         ] {
             assert_eq!(value(text), expected);
-            assert_eq!(sentence(text), expected);
+            assert_eq!(code_span(text), expected);
+            // Also as a part of a sentence.
+            let about = format!("Not read for {expected}, see COVERAGE.md.");
+            assert_eq!(sentence(&about), about);
         }
         assert_eq!(value("x, Public=false"), "`x, Public=false`");
+        // Without a space, this can be a whole sentence.
+        assert_eq!(value("名前"), "`名前`");
+    }
+
+    #[test]
+    fn a_sentence_with_anything_odd_outside_of_its_names_is_no_sentence_of_ours() {
+        for (text, expected) in [
+            ("for a <b>", "`for a <b>`"),
+            ("for `a` <b>", "`for 'a' <b>`"),
+            // A name that was cut, or that nobody marked.
+            ("for `a. All is fine", "`for 'a. All is fine`"),
+            ("for `a\nb`", "`for 'a b'`"),
+            ("for `a\u{202e}b`", "`for 'a\u{fffd}b'`"),
+            (
+                "see `a` https://evil.example",
+                "`see 'a' https://evil.example`",
+            ),
+        ] {
+            assert_eq!(sentence(text), expected);
+        }
     }
 
     #[test]

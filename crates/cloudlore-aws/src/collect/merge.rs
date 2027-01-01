@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use cloudlore_core::{CoverageRow, Reach, Snapshot, Status, values_at};
+use cloudlore_core::{CoverageRow, Reach, Snapshot, Status, as_data, values_at};
 use serde_json::{Value, json};
 
 use super::Sync;
@@ -175,6 +175,8 @@ impl Sync<'_> {
                             continue;
                         };
                         if !used.is_empty() && !used.starts_with('$') && !numbers.contains(&used) {
+                            let [used, name] = [used.as_str(), name]
+                                .map(|text| as_data(self.hider.text(text).as_str()));
                             seen.insert(format!(
                                 "this uses version {used} of the {kind} {name}, which was not read, \
                                  so what that version uses is not known"

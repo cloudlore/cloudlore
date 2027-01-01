@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 
 use super::{AskError, Copy, MAX_FEW};
 use crate::database::{COMPARED, NOT_ASKED};
-use crate::markdown::{cut, sentence, value};
+use crate::markdown::{cut, value};
 use crate::snapshot::{
     NO_TAG_CALL, NO_TAG_CALL_EITHER, not_found_note, not_read_in, places, strings_in,
 };
@@ -120,7 +120,7 @@ impl Copy {
         }
         text.push_str(&not_found_note(self.meta("not_found")?.as_deref()));
         if let Some(note) = self.meta(COMPARED)? {
-            let _ = write!(text, " {}", sentence(&note));
+            let _ = write!(text, " {}", self.own_text(&note));
         }
         self.write_not_read(&mut text)?;
         text.push('\n');
@@ -132,7 +132,7 @@ impl Copy {
         let mut query = self.db.prepare(
             // With several regions, also in which one.
             "SELECT service, call, status, iif(region != 'global' AND instr(
-                 (SELECT value FROM meta WHERE key = 'region'), ','), ' in ' || region, '')
+                 (SELECT value FROM meta WHERE key = 'region'), ','), region, '')
              FROM coverage
              WHERE status NOT IN ('ok', 'not_set', 'skipped', 'not_supported', 'left_behind')
              GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4",
@@ -140,7 +140,8 @@ impl Copy {
         let rows = query.query_map([], |row| {
             let part = |column| row.get::<_, String>(column).map(|text| value(&text));
             let place: Option<String> = row.get(3)?;
-            let place = place.unwrap_or_default();
+            let place = place.filter(|place| !place.is_empty());
+            let place = place.map_or_else(String::new, |place| format!(" in {}", value(&place)));
             Ok(format!("{}:{} {}{place}", part(0)?, part(1)?, part(2)?))
         })?;
         rows.collect()

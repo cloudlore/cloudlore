@@ -22,6 +22,7 @@ pub use ask::{AskError, Copy, REGIONS_KNOWN, skill};
 pub use changes::{BULK_TAGS, Changes, FieldRules, KindRules};
 pub use coverage::{CoverageRow, NOTHING_TO_ASK, Reach, Status};
 pub use hide::{HIDDEN, HideError, Hider, SafeResource, SafeText, SensitiveField, decode_base64};
+pub use markdown::value as as_data;
 pub use names::hash;
 pub use path::{change_at, glob, values_at};
 pub use resource::{FoundLink, RawResource};

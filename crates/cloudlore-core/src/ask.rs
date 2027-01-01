@@ -24,6 +24,7 @@ mod unused;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
@@ -35,7 +36,8 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, Row};
 use thiserror::Error;
 
 use crate::coverage::{FOUND_BY, Gap, Gaps, TYPES_READ, USE_NOT_READ, Unseen};
-use crate::markdown::{cut, sentence, value};
+use crate::database::MARKED;
+use crate::markdown::{code_span, cut, sentence, value};
 use crate::snapshot::{DATABASE, MARKER};
 
 use by_name::{address, own_ids, short_name};
@@ -88,14 +90,15 @@ pub enum AskError {
     TooSlow,
     /// The thread that ends a slow answer did not start, so there is no answer at all.
     #[error("cannot limit how long the answer may take: {0}")]
-    NoClock(std::io::Error),
+    NoClock(io::Error),
     /// The name to look for is empty.
     #[error("name a resource, such as queue/orders")]
     NoName,
 }
 
-fn shown_error(error: &rusqlite::Error) -> String {
-    sentence(&cut(&error.to_string(), 600))
+/// The message can quote a text from AWS, for example as a path that is not valid.
+pub(crate) fn shown_error(error: &rusqlite::Error) -> String {
+    code_span(&cut(&error.to_string(), 600))
 }
 
 /// Ends the program if an answer takes too long. SQLite can only stop between two steps of a query,
@@ -118,7 +121,9 @@ impl Watch {
         let (is_working, stopped) = mpsc::channel::<()>();
         let wait = move || {
             if stopped.recv_timeout(limit) == Err(RecvTimeoutError::Timeout) {
-                eprintln!("Error: {message}");
+                // Not `eprintln!`, which would stop this thread instead of the program if nobody
+                // reads the message.
+                let _ = writeln!(io::stderr(), "Error: {message}");
                 process::exit(1);
             }
         };
@@ -139,6 +144,8 @@ pub struct Copy {
     own_ids: HashMap<String, String>,
     gaps: Gaps,
     unseen: Unseen,
+    /// See [`MARKED`].
+    is_marked: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -224,7 +231,9 @@ impl Copy {
             own_ids: HashMap::new(),
             gaps: Gaps::default(),
             unseen: Unseen::default(),
+            is_marked: false,
         };
+        copy.is_marked = copy.meta(MARKED)?.is_some();
         copy.gaps = Gaps::new(
             copy.meta(TYPES_READ)?.as_deref(),
             copy.meta(FOUND_BY)?.as_deref(),
@@ -245,6 +254,16 @@ impl Copy {
         Ok(copy)
     }
 
+    /// A reason or a note of this copy. In one of an earlier version, names from AWS can be anywhere
+    /// in it, and nobody can tell which words are theirs.
+    pub(crate) fn own_text(&self, text: &str) -> String {
+        if self.is_marked || text.is_empty() {
+            sentence(text)
+        } else {
+            code_span(text)
+        }
+    }
+
     fn read_gaps(&mut self) -> rusqlite::Result<()> {
         let mut query = self.db.prepare(
             "SELECT DISTINCT service, region, parent, call, status, reason FROM coverage
@@ -256,7 +275,7 @@ impl Copy {
                 region: row.get(1)?,
                 call: row.get(3)?,
                 status: row.get(4)?,
-                reason: row.get(5)?,
+                reason: self.own_text(&row.get::<_, String>(5)?),
             };
             let parent: Option<String> = row.get(2)?;
             let service: String = row.get(0)?;

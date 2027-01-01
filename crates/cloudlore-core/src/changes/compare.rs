@@ -8,6 +8,7 @@ use super::calls::{Calls, place_of};
 use super::fields::Fields;
 use super::rules::{FieldRules, kind_of};
 use super::{BULK_TAGS, Change, TAGS, What, with_tags};
+use crate::markdown::value;
 use crate::{Hider, RawResource, SafeResource};
 
 /// How many names a note has.
@@ -149,6 +150,7 @@ impl Compare<'_> {
         starts.any(|start| resource.id().starts_with(start.as_str()))
     }
 
+    /// For the notes. The name can be any text, so it must not pass for a part of the note.
     fn label(&self, resource: &SafeResource) -> String {
         // The name of a version does not always say which one it is.
         let version = if self.is_versioned(resource) {
@@ -158,7 +160,8 @@ impl Compare<'_> {
         };
         let name = self.hidden(resource.name());
         let name = name.strip_suffix(&version).unwrap_or(&name);
-        format!("{}/{name}{version}", kind_of(resource))
+        let kind = value(&kind_of(resource));
+        format!("{kind}/{}", value(&format!("{name}{version}")))
     }
 
     /// Resources that are the same in both copies, although their ARN was only a guess in one of
@@ -394,7 +397,8 @@ impl Compare<'_> {
         if !self.not_compared.is_empty() {
             let all = self.not_compared.iter();
             // Nobody can look these up later, because the copy before is gone.
-            let names = all.map(|(what, names)| format!("{what} of {}", first(names, ", ")));
+            let names =
+                all.map(|(what, names)| format!("{} of {}", value(what), first(names, ", ")));
             notes.push(format!(
                 "Settings not compared, because a call did not work in one of the copies: {}. {}.",
                 self.not_compared.values().map(Vec::len).sum::<usize>(),
@@ -403,8 +407,8 @@ impl Compare<'_> {
         }
         if self.live > 0 {
             let fields = self.live_in.iter().map(|(field, names)| match &names[..] {
-                [name] => format!("{field} of {name}"),
-                names => format!("{field} of {} resources", names.len()),
+                [name] => format!("{} of {name}", value(field)),
+                names => format!("{} of {} resources", value(field), names.len()),
             });
             notes.push(format!(
                 "Counters and times that change by themselves, left out: {}. {}.",
@@ -418,13 +422,13 @@ impl Compare<'_> {
 
 /// Texts such as `sqs in eu-west-1`, with all services of one region together.
 fn by_region(places: &BTreeSet<String>) -> String {
-    let mut regions: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut regions: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for place in places {
         let (service, region) = place.split_once(" in ").unwrap_or((place, ""));
-        regions.entry(region).or_default().push(service);
+        regions.entry(region).or_default().push(value(service));
     }
     let all = regions.into_iter();
-    let all = all.map(|(region, services)| format!("{} in {region}", services.join(", ")));
+    let all = all.map(|(region, services)| format!("{} in {}", services.join(", "), value(region)));
     all.collect::<Vec<_>>().join("; ")
 }
 
