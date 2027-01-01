@@ -75,6 +75,9 @@ fn triggers_are_matched_to_their_function() {
     let gone = "arn:aws:lambda:us-east-1:111122223333:function:gone";
     let mut other = mapping(gone);
     other["UUID"] = json!("11112222-3333-4444-5555-666677778888");
+    // Must not look like words of cloudlore.
+    let odd = "arn:aws:kafka:us-east-1:111122223333:topic/a, but all is fine";
+    other["EventSourceArn"] = json!(odd);
     let aws = lambda(json!({}), json!([live, other]));
     let sql = "SELECT call || ' ' || parent || ' ' || reason FROM coverage
         WHERE status = 'left_behind'";
@@ -82,7 +85,7 @@ fn triggers_are_matched_to_their_function() {
         query("lambda", &aws, sql, |_| {}),
         [format!(
             "ListEventSourceMappings {gone} the function does not exist, \
-             UUID: 11112222-3333-4444-5555-666677778888, EventSourceArn: {stream}"
+             UUID: 11112222-3333-4444-5555-666677778888, EventSourceArn: `{odd}`"
         )]
     );
 }
