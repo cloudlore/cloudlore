@@ -40,6 +40,7 @@ Answers:
 
 - It no longer says that a task definition is gone when one call had failed, or that every DynamoDB table changed after an update of cloudlore.
 - One changed tag of a Cognito pool or an EKS cluster is one change.
+- After an update that hides secrets differently, it leaves out values with something hidden, and names them. They could have shown the rest of an old secret.
 
 Sync:
 

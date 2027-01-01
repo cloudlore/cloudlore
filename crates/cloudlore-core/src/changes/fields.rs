@@ -37,8 +37,8 @@ pub(super) struct Fields<'a> {
     pub(super) found: Vec<Field>,
     pub(super) live_count: usize,
     pub(super) live_names: BTreeSet<String>,
-    /// Another version of cloudlore hid the values before. What it left of a secret must not come
-    /// back, and is no change.
+    /// Other rules for secrets hid the values before. What they left of a secret must not
+    /// come back, and is no change.
     pub(super) skips_hidden: bool,
     /// The paths of what was left out because of that.
     pub(super) hidden: Vec<String>,

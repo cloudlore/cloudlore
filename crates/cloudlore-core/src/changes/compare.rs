@@ -23,8 +23,9 @@ pub(super) struct Compare<'a> {
     rules: &'a FieldRules,
     hider: &'a Hider,
     pub(super) rows: Vec<Change>,
-    /// Another version of cloudlore made the copy before. It can have hidden more or less of a value.
-    pub(super) is_other_version: bool,
+    /// The copy before was made with other rules for secrets. They can have hidden more or less of a
+    /// value.
+    pub(super) hid_differently: bool,
     /// The values with something hidden that were left out because of that.
     hidden: Vec<String>,
     /// Services with their region that only one of the copies has.
@@ -54,7 +55,7 @@ impl<'a> Compare<'a> {
             rules,
             hider,
             rows: Vec::new(),
-            is_other_version: false,
+            hid_differently: false,
             hidden: Vec::new(),
             not_read: BTreeSet::new(),
             not_read_before: BTreeSet::new(),
@@ -299,7 +300,7 @@ impl Compare<'_> {
             found: Vec::new(),
             live_count: 0,
             live_names: BTreeSet::new(),
-            skips_hidden: self.is_other_version,
+            skips_hidden: self.hid_differently,
             hidden: Vec::new(),
         };
         let may_be_two = [&self.before, &self.now]

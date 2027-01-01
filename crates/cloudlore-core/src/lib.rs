@@ -20,7 +20,7 @@ mod resource;
 mod snapshot;
 
 pub use ask::{AskError, Copy, REGIONS_KNOWN, skill};
-pub use changes::{BULK_TAGS, Changes, FieldRules, KindRules, LiveIfNamed};
+pub use changes::{BULK_TAGS, Changes, FieldRules, HIDING, KindRules, LiveIfNamed};
 pub use coverage::{CoverageRow, NOTHING_TO_ASK, Reach, Status};
 pub use hide::{HIDDEN, HideError, Hider, SafeResource, SafeText, SensitiveField, decode_base64};
 pub use markdown::value as as_data;

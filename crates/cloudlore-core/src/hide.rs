@@ -70,6 +70,44 @@ pub struct SensitiveField {
 #[error("the built-in secret patterns are broken: {0}")]
 pub struct HideError(#[from] regex::Error);
 
+/// What the code says that decides what is a secret. A copy says with which code it was made.
+const SOURCES: &[u64] = &[
+    hash(include_bytes!("hide.rs")),
+    hash(include_bytes!("hide/arguments.rs")),
+    hash(include_bytes!("hide/by_name.rs")),
+    hash(include_bytes!("hide/encoded.rs")),
+    hash(include_bytes!("hide/ends.rs")),
+    hash(include_bytes!("hide/json.rs")),
+    hash(include_bytes!("hide/keys.rs")),
+    hash(include_bytes!("hide/logins.rs")),
+    hash(include_bytes!("hide/looks.rs")),
+    hash(include_bytes!("hide/next_name.rs")),
+    hash(include_bytes!("hide/patterns.rs")),
+    hash(include_bytes!("hide/patterns/addresses.rs")),
+    hash(include_bytes!("hide/patterns/commands.rs")),
+    hash(include_bytes!("hide/patterns/formats.rs")),
+    hash(include_bytes!("hide/patterns/named.rs")),
+    hash(include_bytes!("hide/patterns/programs.rs")),
+    hash(include_bytes!("hide/patterns/sentences.rs")),
+    hash(include_bytes!("hide/replace.rs")),
+    hash(include_bytes!("hide/safe.rs")),
+    hash(include_bytes!("hide/settings.rs")),
+    hash(include_bytes!("hide/tags.rs")),
+    hash(include_bytes!("hide/text.rs")),
+    hash(include_bytes!("hide/words.rs")),
+    hash(include_bytes!("hide/yaml.rs")),
+];
+
+/// The same for the same text, also in another version of Rust (FNV-1a).
+const fn hash(mut text: &[u8]) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325;
+    while let [byte, rest @ ..] = text {
+        hash = (hash ^ *byte as u64).wrapping_mul(0x0100_0000_01b3);
+        text = rest;
+    }
+    hash
+}
+
 /// Removes secrets. The only way to get a [`SafeResource`] or a [`SafeText`].
 pub struct Hider {
     fields: Vec<SensitiveField>,
@@ -165,6 +203,14 @@ impl Hider {
             ends: Ends::new()?,
             logins: Logins::new()?,
         })
+    }
+
+    /// Changes with every change of the rules for secrets. Two copies with the same one hid the same.
+    pub fn rules(&self) -> String {
+        format!(
+            "{:016x}",
+            hash(format!("{SOURCES:?}{:?}", self.fields).as_bytes())
+        )
     }
 
     /// The configuration without its secrets. What finds links also uses this, so that both agree

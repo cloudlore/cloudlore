@@ -29,6 +29,8 @@ const TAGS: &str = "tags";
 /// The name in `config` for the answer of `tag:GetResources` about one resource. API Gateway has a
 /// call that is also named `GetResources`, and that one returns the paths of an API.
 pub const BULK_TAGS: &str = "tag:GetResources";
+/// The entry in `meta` with [`Hider::rules`].
+pub const HIDING: &str = "hiding_rules";
 /// Instead of a time, if the earlier copy cannot be read.
 pub(crate) const UNKNOWN: &str = "an unknown time";
 
@@ -111,7 +113,7 @@ impl Changes {
         let before = hider.resources(resources(&db)?);
         let calls_before = Calls::of_copy(&db)?;
         let mut compare = Compare::new(calls_before, Calls::of_snapshot(now), rules, hider);
-        compare.is_other_version = is_other_version;
+        compare.hid_differently = meta(HIDING)?.as_ref() != now.meta.get(HIDING);
         compare.all(&before, &now.resources);
         notes.extend(compare.notes());
         Ok(Some(Self {

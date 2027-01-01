@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use cloudlore_core::{CoverageRow, Reach, Snapshot, Status, as_data, values_at};
+use cloudlore_core::{CoverageRow, HIDING, Reach, Snapshot, Status, as_data, values_at};
 use serde_json::{Value, json};
 
 use super::Sync;
@@ -23,6 +23,7 @@ impl Sync<'_> {
                 ("region", regions.join(",")),
                 ("services", services.join(",")),
                 ("cloudlore_version", env!("CARGO_PKG_VERSION").to_owned()),
+                (HIDING, self.hider.rules()),
             ]
             .map(|(key, value)| (key.to_owned(), value)),
         );

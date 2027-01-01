@@ -183,7 +183,8 @@ fn what_another_version_left_of_a_secret_does_not_come_back() {
     let same = compare(&before, &now, &rules(), "");
     let size = "Get.Size: 1 -> 2";
     assert_eq!(same, [size, "Get.Text: [hidden] horse battery -> [hidden]"]);
-    let sql = "INSERT OR REPLACE INTO meta VALUES ('cloudlore_version', '0.0.1')";
+    let sql =
+        "INSERT OR REPLACE INTO meta VALUES ('cloudlore_version', '0.0.1'), ('hiding_rules', 'x')";
     let other = compare(&before, &now, &rules(), sql);
     assert_eq!(other[0], size);
     assert_eq!(other.len(), 3, "{other:?}");

@@ -1,5 +1,7 @@
 //! Tests of the hider as a whole. More are in `tests/secrets.rs`.
 
+use std::path::Path;
+
 use serde_json::json;
 
 use super::*;
@@ -688,4 +690,18 @@ fn leaves_ordinary_values_alone() {
     ] {
         assert_eq!(hider.text(text).as_str(), text);
     }
+}
+
+#[test]
+fn every_file_with_rules_counts_for_what_a_copy_says_about_them() {
+    fn count(folder: &Path) -> usize {
+        let files = std::fs::read_dir(folder).unwrap();
+        let count = |file: std::fs::DirEntry| match file.path() {
+            path if path.is_dir() => count(&path),
+            path => usize::from(path.file_name() != Some("tests.rs".as_ref())),
+        };
+        files.map(|file| count(file.unwrap())).sum()
+    }
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/hide");
+    assert_eq!(SOURCES.len(), count(&folder) + 1);
 }
