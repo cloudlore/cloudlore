@@ -558,12 +558,14 @@ pub(crate) fn lost(
     };
     let places = coverage.iter().map(|row| row.region.as_str());
     let places: HashSet<&str> = places.filter(|place| *place != "global").collect();
+    // There can be one failed call for each of many resources, and all ask for the same few services.
+    let mut asked_before: HashMap<&str, HashSet<String>> = HashMap::new();
     for row in failed {
         let service = row.service.as_str();
-        let mut query =
-            db.prepare_cached("SELECT DISTINCT region FROM coverage WHERE service = ?1")?;
-        let before = query.query_map([service], |row| row.get(0))?;
-        let before: HashSet<String> = before.collect::<rusqlite::Result<_>>()?;
+        let before = match asked_before.entry(service) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => entry.insert(regions_of(&db, service)?),
+        };
         let mut asked = coverage.iter().filter(|other| other.service == service);
         let region = if before.contains(&row.region) {
             Some(row.region.as_str())
@@ -613,6 +615,13 @@ pub(crate) fn lost(
         lost.calls.extend(most);
     }
     Ok(lost)
+}
+
+/// The regions where an earlier copy asked a service.
+fn regions_of(db: &Connection, service: &str) -> rusqlite::Result<HashSet<String>> {
+    let mut query = db.prepare("SELECT DISTINCT region FROM coverage WHERE service = ?1")?;
+    let regions = query.query_map([service], |row| row.get(0))?;
+    regions.collect()
 }
 
 /// What an earlier copy has of one service, and what it says about its calls. Of one region, or of
