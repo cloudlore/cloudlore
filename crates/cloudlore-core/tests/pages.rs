@@ -802,3 +802,62 @@ fn a_list_of_links_says_that_more_can_be_missing() {
     let index = copy.read("aws/000000000000/us-east-1/iam/index.md");
     assert!(!index.contains("--only"), "{index}");
 }
+
+/// Application Auto Scaling makes alarms by itself, so a table that nothing uses can have several.
+#[test]
+fn an_alarm_or_a_stack_does_not_count_as_a_use() {
+    let table = "arn:aws:dynamodb:::table/visits";
+    let about = |service: &str, kind: &str, name: &str, how: &str| {
+        let mut one = resource(service, kind, name);
+        link(&mut one, how, table);
+        one
+    };
+    let all = |more: Vec<RawResource>| {
+        let mut all = vec![
+            resource("dynamodb", "table", "visits"),
+            about("cloudwatch", "alarm", "high", "watches"),
+            about("application-autoscaling", "scalable-target", "t", "scales"),
+            about("cloudformation", "stack", "app", "contains"),
+        ];
+        all.extend(more);
+        all
+    };
+    let users = |copy: &Copy| {
+        let guide = copy.read("AGENTS.md");
+        let title = "-- What uses it, directly or through something else\n";
+        let (_, query) = guide.split_once(title).unwrap();
+        let (query, _) = query.split_once("\n-- ").unwrap();
+        let query = query.replace("TYPE", "table").replace("NAME", "visits");
+        let query = query.replace("r.type, r.name", "r.type || '/' || r.name AS one");
+        let mut users = rows(&copy.db(), &query);
+        users.retain(|user| user != "table/visits");
+        users
+    };
+    let folder = "aws/000000000000/us-east-1/dynamodb";
+    let copy = Copy::write("pages-no-use", all(Vec::new()), Status::Ok);
+    let unused = rows(&copy.db(), "SELECT name FROM unused WHERE type = 'table'");
+    assert_eq!(unused, ["visits"]);
+    assert_eq!(users(&copy), [""; 0]);
+    let page = copy.read(&format!("{folder}/table/visits/summary.md"));
+    let text = "\n## Used by (0)\n\nNothing found.\n\n## Made, scaled or watched by (3)\n\n\
+        None of these is a use.\n\n- contains: stack [";
+    assert!(page.contains(text), "{page}");
+    assert!(page.contains("\n- watches: alarm [high]"), "{page}");
+    let index = copy.read(&format!("{folder}/index.md"));
+    assert!(index.contains("| 0 | 0 |\n"), "{index}");
+
+    // What a stack uses itself, and what a group of servers holds, still counts.
+    let more = vec![
+        about("lambda", "function", "f", "reads_from"),
+        about("autoscaling", "group", "g", "contains"),
+        about("cloudformation", "stack", "other", "assumes_role"),
+    ];
+    let copy = Copy::write("pages-use", all(more), Status::Ok);
+    let mut users = users(&copy);
+    users.sort();
+    assert_eq!(users, ["function/f", "group/g", "stack/other"]);
+    let page = copy.read(&format!("{folder}/table/visits/summary.md"));
+    assert!(page.contains("\n## Used by (3)\n"), "{page}");
+    let index = copy.read(&format!("{folder}/index.md"));
+    assert!(index.contains("| 0 | 3 |\n"), "{index}");
+}

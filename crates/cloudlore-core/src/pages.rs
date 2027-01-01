@@ -108,7 +108,7 @@ WHERE to_type = 'TYPE' AND to_name = 'NAME' OR from_type = 'TYPE' AND from_name 
         "WITH RECURSIVE users(id) AS (
   SELECT id FROM resources WHERE type = 'TYPE' AND name = 'NAME'
   UNION SELECT l.from_id FROM links l JOIN users u ON l.to_id = u.id
-    WHERE l.kind NOT IN ('grants_access_to_all_except', 'denies_access_to', 'denies_access_to_all_except'))
+    WHERE l.kind NOT IN ('grants_access_to_all_except', 'denies_access_to', 'denies_access_to_all_except', 'scales', 'watches') AND (l.kind != 'contains' OR l.from_id NOT LIKE 'arn:%:cloudformation:%'))
 SELECT r.type, r.name FROM users JOIN resources r USING (id);",
     ),
     (
@@ -161,6 +161,13 @@ struct End<'a> {
 struct Ends<'a> {
     uses: Vec<End<'a>>,
     used_by: Vec<End<'a>>,
+    /// What leads here without using it.
+    about: Vec<End<'a>>,
+}
+
+/// Whether a link from `from` says nothing about use. The command `unused` decides the same way.
+fn is_no_use(kind: &str, from: &SafeResource) -> bool {
+    ["scales", "watches"].contains(&kind) || kind == "contains" && from.kind() == "stack"
 }
 
 /// What is missing from a copy.
@@ -296,7 +303,13 @@ fn ends<'a>(links: &'a [PlacedLink<'a>]) -> BTreeMap<&'a str, Ends<'a>> {
             resource: *to,
         });
         if let Some(to) = to {
-            all.entry(to.resource.id()).or_default().used_by.push(End {
+            let ends = all.entry(to.resource.id()).or_default();
+            let list = if is_no_use(&link.kind, from.resource) {
+                &mut ends.about
+            } else {
+                &mut ends.used_by
+            };
+            list.push(End {
                 kind: &link.kind,
                 reference: from.resource.id(),
                 is_pattern: link.by_wildcard,
@@ -305,7 +318,7 @@ fn ends<'a>(links: &'a [PlacedLink<'a>]) -> BTreeMap<&'a str, Ends<'a>> {
         }
     }
     for ends in all.values_mut() {
-        for list in [&mut ends.uses, &mut ends.used_by] {
+        for list in [&mut ends.uses, &mut ends.used_by, &mut ends.about] {
             // An exact name comes first, and says more than a wildcard.
             list.sort_by_key(|end| (end.kind, end.reference, end.is_pattern));
             list.dedup_by_key(|end| (end.kind, end.reference));
@@ -360,6 +373,14 @@ fn summary(placed: &PlacedResource<'_>, ends: &Ends<'_>, missing: &Missing) -> S
     let _ = writeln!(text, "\n## Used by ({})\n", ends.used_by.len());
     list_ends(&mut text, placed, &ends.used_by, ("to_id", "from_id"));
     text.push_str(&missing.more_users(resource, ends.used_by.is_empty()));
+    if !ends.about.is_empty() {
+        let _ = writeln!(
+            text,
+            "\n## Made, scaled or watched by ({})\n\nNone of these is a use.\n",
+            ends.about.len()
+        );
+        list_ends(&mut text, placed, &ends.about, ("to_id", "from_id"));
+    }
     text
 }
 
