@@ -233,7 +233,7 @@ impl Copy {
     }
 }
 
-/// Whether a query shows the settings of resources, by name or with all columns.
+/// Whether a query shows the settings or tags of resources, by name or with all columns.
 fn has_config(sql: &str) -> bool {
     let sql = sql.to_lowercase();
     let has = |name: &str| {
@@ -247,7 +247,7 @@ fn has_config(sql: &str) -> bool {
             .iter()
             .any(|end| before.ends_with(end))
     };
-    has("config") || has("resources") && sql.match_indices('*').any(is_all)
+    has("config") || has("tags") || has("resources") && sql.match_indices('*').any(is_all)
 }
 
 /// `query_only` and the read-only file already stop changes to the copy. This also stops reading

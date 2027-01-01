@@ -240,6 +240,8 @@ fn sql_says_which_settings_were_not_read() {
     for query in [
         "SELECT name, config FROM resources WHERE type='public-access-block'",
         "SELECT config ->> '$.GetPublicAccessBlock' FROM resources",
+        // Tags are a setting too, and come from calls of their own.
+        "SELECT name FROM resources WHERE json_extract(tags, '$.owner') IS NULL",
     ] {
         let text = sql(&copy, query).unwrap();
         assert!(text.contains(block), "{text}");
