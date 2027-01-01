@@ -73,6 +73,28 @@ fn a_skill_that_somebody_changed_is_never_replaced() {
     assert!(contains(&output.stdout, &replaced), "{output:?}");
     assert_ne!(fs::read_to_string(&file).unwrap(), ours);
 
+    // A stopped program can have left an empty file. One of somebody else stays next to it.
+    fs::write(&file, "").unwrap();
+    fs::write(file.with_file_name("mine.md"), "mine").unwrap();
+    assert!(save("moved").status.success());
+    assert!(contains(&fs::read(&file).unwrap(), "name: cloudlore"));
+    let mut names: Vec<_> = fs::read_dir(file.parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["SKILL.md", "mine.md"]);
+    // A link to one of ours stays a link.
+    let target = home.path().join("target.md");
+    fs::rename(&file, &target).unwrap();
+    std::os::unix::fs::symlink(&target, &file).unwrap();
+    fs::write(&target, &ours).unwrap();
+    assert!(save("moved").status.success());
+    assert!(fs::symlink_metadata(&file).unwrap().is_symlink());
+    assert_ne!(fs::read_to_string(&target).unwrap(), ours);
+    fs::remove_file(&file).unwrap();
+    fs::rename(&target, &file).unwrap();
+
     for changed in [
         format!("{ours}\nMy own notes.\n"),
         format!("My own notes.\n{ours}"),

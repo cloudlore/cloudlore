@@ -83,7 +83,9 @@ fn a_diff_names_what_was_added_changed_and_removed() {
         "same": {"set": {"DelaySeconds": "0"}},
     }});
     let second = sync(home.path(), &aws, "us-east-1");
-    let line = "Since the copy before: 1 added, 1 gone, 1 changed.";
+    // Without the folder, `diff` would look for another copy.
+    let line = "Since the copy before: 1 added, 1 gone, 1 changed. `cloudlore diff --from out` \
+        shows more.";
     assert!(second.contains(line), "{second}");
     let diff = ask(home.path(), "diff");
     for line in [

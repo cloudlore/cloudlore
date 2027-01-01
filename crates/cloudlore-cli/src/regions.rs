@@ -5,7 +5,7 @@ use std::error::Error;
 use std::io::{self, IsTerminal};
 use std::path::Path;
 
-use cloudlore_aws::{Regions, START_REGION, Sync};
+use cloudlore_aws::{Regions, START_REGION, Sync, check_region_name};
 use cloudlore_core::Copy;
 use dialoguer::MultiSelect;
 use dialoguer::console::Term;
@@ -51,9 +51,17 @@ pub fn ask<T>(question: impl FnOnce() -> dialoguer::Result<T>) -> dialoguer::Res
 /// account, or if nobody chose or found them.
 pub fn of_copy(out: &Path, account: &str) -> BTreeSet<String> {
     // A copy that nobody can read must not block a sync.
-    Copy::open(out)
-        .and_then(|copy| copy.regions_of(account))
-        .unwrap_or_default()
+    let found = Copy::open(out).and_then(|copy| copy.regions_of(account));
+    let mut regions = found.unwrap_or_default();
+    // Somebody else can have made the copy.
+    regions.retain(|name| check_region_name(name).is_ok());
+    regions
+}
+
+/// Whether a sync of the account of this copy reads the same regions without looking for them.
+pub fn are_known(out: &Path) -> bool {
+    let account = Copy::open(out).and_then(|copy| copy.account());
+    account.is_ok_and(|account| account.is_some_and(|account| !of_copy(out, &account).is_empty()))
 }
 
 /// Looks for the regions in use, and lets the user choose if there are several. `own` is the region

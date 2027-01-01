@@ -11,18 +11,19 @@ use std::collections::BTreeSet;
 use std::convert::Infallible;
 use std::env;
 use std::error::Error;
-use std::fmt::Write as _;
+use std::fmt::{self, Write as _};
 use std::fs;
-use std::io;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::process::{self, ExitCode};
 use std::time::Instant;
 
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use clap_complete::{Shell, generate};
 use cloudlore_aws::{
     Allowlist, Client, CollectError, DEFAULT, Login, Plan, Profile, Progress, START_REGION, Strict,
-    Sync, asked_once, available_services, check_region_name, planned_calls, read_only_policies,
+    Sync, asked_once, available_services, check_region_name, planned_calls, quote,
+    read_only_policies,
 };
 use cloudlore_core::{
     AskError, Copy, Output, REGIONS_KNOWN, check_output_folder, hash, is_copy, is_home,
@@ -30,6 +31,9 @@ use cloudlore_core::{
 };
 use regions::{Found, is_someone_there};
 use say::{answer, say, warn};
+
+/// Where a copy is if nobody names another folder.
+const DEFAULT_OUT: &str = "cloudlore";
 
 const START: &str = "\
 Start with:
@@ -114,6 +118,8 @@ enum Command {
     /// Run one SQL query on the copy. It can only read.
     Sql {
         /// Without it, shows the tables and example queries
+        // It can start with a comment, which has the same two dashes as an option.
+        #[arg(allow_hyphen_values = true)]
         query: Option<String>,
         #[command(flatten)]
         from: From,
@@ -149,7 +155,7 @@ impl From {
         // An agent that followed a path is somewhere below it.
         let here = env::current_dir().unwrap_or_default();
         let above = here.ancestors().find(|folder| is_copy(folder));
-        above.map_or_else(|| PathBuf::from("cloudlore"), Path::to_owned)
+        above.map_or_else(|| PathBuf::from(DEFAULT_OUT), Path::to_owned)
     }
 
     fn open(&self) -> Result<Copy, AskError> {
@@ -181,7 +187,7 @@ fn without_last_comma(names: &mut Vec<String>) {
 struct Options {
     /// Folder for the copy. An earlier copy there is replaced, but never one with files that
     /// somebody added or changed.
-    #[arg(long, default_value = "cloudlore")]
+    #[arg(long, default_value = DEFAULT_OUT)]
     out: PathBuf,
     /// Services to copy, separated by commas. By default, all that cloudlore covers.
     #[arg(long, value_delimiter = ',', value_parser = service_name)]
@@ -197,13 +203,36 @@ struct Options {
     test_allowlist: Option<PathBuf>,
 }
 
+/// An argument that only cloudlore can tell is wrong.
+#[derive(Debug)]
+struct WrongArgument(String);
+
+impl fmt::Display for WrongArgument {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Error for WrongArgument {}
+
+impl WrongArgument {
+    fn from(error: &impl Error) -> Self {
+        Self(error.to_string())
+    }
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     match run(Cli::parse().command).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             warn(format!("Error: {error}"));
-            ExitCode::FAILURE
+            if error.is::<WrongArgument>() {
+                // As clap does for those that it finds itself.
+                ExitCode::from(2)
+            } else {
+                ExitCode::FAILURE
+            }
         }
     }
 }
@@ -288,6 +317,14 @@ fn print_plan(work: &Work, looks: bool) -> Result<(), Box<dyn Error>> {
             let _ = write!(text, ", except those of {}", once.join(", "));
         }
         text += ".\n";
+        if looks && regions::are_known(&work.out) {
+            let _ = writeln!(
+                text,
+                "The copy in {} knows its regions. A sync of the same account reads those, and \
+                 does not send the calls that find the regions.",
+                shown(&work.out)
+            );
+        }
     }
     print(&text)
 }
@@ -391,6 +428,8 @@ fn save_skill(into: &Path, text: &str) -> Result<(), Box<dyn Error>> {
     let mut replaced = None;
     // Never replace a skill that someone else wrote or changed.
     match fs::read_to_string(&file) {
+        // An earlier version left an empty one if it was stopped while it wrote.
+        Ok(old) if old.is_empty() => {}
         Ok(old) if !is_sealed(&old) => {
             let file = file.display();
             return Err(format!(
@@ -414,7 +453,7 @@ fn save_skill(into: &Path, text: &str) -> Result<(), Box<dyn Error>> {
         Err(_) => {}
     }
     fs::create_dir_all(into.join("cloudlore")).map_err(error)?;
-    fs::write(&file, text).map_err(error)?;
+    write_whole(&file, text).map_err(error)?;
     say(format!("Saved {}", file.display()));
     if let Some(folder) = replaced {
         say(format!(
@@ -423,6 +462,28 @@ fn save_skill(into: &Path, text: &str) -> Result<(), Box<dyn Error>> {
         ));
     }
     Ok(())
+}
+
+/// Writes a file next to it first, because half a skill would count as one that someone changed.
+fn write_whole(file: &Path, text: &str) -> io::Result<()> {
+    // A link stays one.
+    let file = match fs::canonicalize(file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => file.to_owned(),
+        found => found?,
+    };
+    let new = file.with_file_name(format!(".SKILL.md.{}", process::id()));
+    let write = || {
+        let mut to = fs::File::create_new(&new)?;
+        to.write_all(text.as_bytes())?;
+        to.sync_all()?;
+        fs::rename(&new, &file)
+    };
+    write().inspect_err(|error| {
+        if error.kind() != io::ErrorKind::AlreadyExists {
+            // The first error says more.
+            let _ = fs::remove_file(&new);
+        }
+    })
 }
 
 /// The folder of the copy that a skill is about, as the shell needs it.
@@ -443,7 +504,7 @@ struct Work {
 impl Work {
     fn prepare(options: &Options, regions: &[String]) -> Result<Self, Box<dyn Error>> {
         for name in regions {
-            check_region_name(name)?;
+            check_region_name(name).map_err(|error| WrongArgument::from(&error))?;
         }
         let allowlist = match &options.test_allowlist {
             Some(path) => {
@@ -464,7 +525,12 @@ impl Work {
         services.dedup();
         let mut plans = Vec::new();
         for service in &services {
-            plans.extend(Plan::load(service)?);
+            plans.extend(match Plan::load(service) {
+                Err(error) if !options.only.is_empty() => {
+                    return Err(WrongArgument::from(&error).into());
+                }
+                plans => plans?,
+            });
         }
         Ok(Self {
             allowlist,
@@ -563,8 +629,9 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
         .filter(|row| row.status.is_gap())
         .count();
     say(format!(
-        "Done: {} resources, {gaps} gaps -> {}",
-        snapshot.resources.len(),
+        "Done: {}, {} -> {}",
+        counted(snapshot.resources.len(), "resource"),
+        counted(gaps, "gap"),
         shown(&work.out)
     ));
     if let Some(changes) = snapshot
@@ -573,7 +640,8 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
         .and_then(cloudlore_core::Changes::summary)
     {
         say(format!(
-            "Since the copy before: {changes}. `cloudlore diff` shows more."
+            "Since the copy before: {changes}. `{}` shows more.",
+            diff_command(&work.out)
         ));
     }
     if let Some(note) = &compared {
@@ -583,6 +651,19 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
         say(format!("See {}", shown(&work.out.join("COVERAGE.md"))));
     }
     Ok(true)
+}
+
+fn counted(count: usize, what: &str) -> String {
+    format!("{count} {what}{}", if count == 1 { "" } else { "s" })
+}
+
+/// `diff` finds a copy in the usual place by itself.
+fn diff_command(out: &Path) -> String {
+    let mut command = "cloudlore diff".to_owned();
+    if out != Path::new(DEFAULT_OUT) {
+        let _ = write!(command, " --from {}", quote(&shown(out)));
+    }
+    command
 }
 
 fn shown(path: &Path) -> String {

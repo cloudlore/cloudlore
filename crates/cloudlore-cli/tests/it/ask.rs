@@ -163,6 +163,26 @@ fn a_query_that_needs_too_much_memory_is_stopped() {
     text(&run(home.path(), &["sql", &query(90), "--from", "out"]));
 }
 
+/// The examples in `AGENTS.md` start with a comment.
+#[test]
+fn a_query_may_start_with_a_comment() {
+    let (home, aws) = (TempDir::new(), account());
+    text(&sync(home.path(), &aws.url));
+    let query = "-- All names\nSELECT name FROM resources";
+    for args in [
+        ["sql", query, "--from", "out"],
+        ["sql", "--from", "out", query],
+    ] {
+        let answer = text(&run(home.path(), &args));
+        assert!(answer.starts_with("name\n"), "{args:?}: {answer}");
+    }
+    for args in [&["sql", "--help"][..], &["sql", "--from", "out"]] {
+        let answer = text(&run(home.path(), args));
+        assert!(!answer.starts_with("name\n"), "{args:?}: {answer}");
+    }
+    assert!(text(&run(home.path(), &["sql", "--help"])).contains("Usage: cloudlore sql"));
+}
+
 #[test]
 fn a_reader_may_stop_early() {
     let (home, aws) = (TempDir::new(), account());

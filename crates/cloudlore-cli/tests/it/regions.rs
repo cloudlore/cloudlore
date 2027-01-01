@@ -150,6 +150,20 @@ fn without_a_terminal_all_regions_in_use_are_read_and_remembered() {
     let both = show("queue/jobs");
     assert!(both.contains(ids[0]) && both.contains(ids[2]), "{both}");
 
+    // The plan has the calls that look, because it cannot know the account of the next sync.
+    let plan = |out: &str| {
+        let output = sync(home.path(), &aws, &["--dry-run"]);
+        assert!(output.status.success(), "{out}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let known = "\nThe copy in out knows its regions. A sync of the same account reads those, and \
+        does not send the calls that find the regions.\n";
+    assert!(plan("with a copy").contains(known));
+    let moved = home.path().join("moved");
+    fs::rename(home.path().join("out"), &moved).unwrap();
+    assert!(!plan("without one").contains("knows its regions"));
+    fs::rename(&moved, home.path().join("out")).unwrap();
+
     // Another region is in use now, but nobody looks again.
     let aws = account(&[("ap-south-1", &["new"]), ("us-east-1", &["jobs"])]);
     let output = sync(home.path(), &aws, &[]);
