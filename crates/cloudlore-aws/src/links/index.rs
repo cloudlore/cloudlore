@@ -170,6 +170,11 @@ impl<'a> Lookup<'a, '_> {
         }
         let mut found = Vec::new();
         let lower = setting.to_lowercase();
+        // `DbClusterIdentifier` is about a database, and not about a cluster of ECS.
+        let is_longer = |hint: &str| {
+            let mut others = NAMED_WITH_HINT.iter().map(|(other, ..)| *other);
+            others.any(|other| other != hint && other.contains(hint) && lower.contains(other))
+        };
         // A list of security groups is often one text. A name can have a comma too.
         let parts = text.split(',').filter(|part| part.len() < text.len());
         for name in std::iter::once(text).chain(parts).map(str::trim) {
@@ -179,7 +184,7 @@ impl<'a> Lookup<'a, '_> {
             found.extend(NAMED_IN_SETTINGS.iter().flat_map(named));
             let hinted = NAMED_WITH_HINT
                 .iter()
-                .filter(|(hint, ..)| lower.contains(hint));
+                .filter(|(hint, ..)| lower.contains(hint) && !is_longer(hint));
             found.extend(hinted.flat_map(|(_, service, kind)| self.named(service, kind, name)));
         }
         found

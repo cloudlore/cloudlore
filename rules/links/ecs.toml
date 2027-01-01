@@ -80,10 +80,10 @@ field = "DescribeServices.roleArn"
 kind = "assumes_role"
 note = "for ECS itself"
 
-# If one of these goes off, ECS goes back to the version before.
+# If one of these goes off, ECS stops the deployment. It can also go back to the version before.
 [[link]]
 type = "service"
-field = "DescribeServices.deploymentConfiguration.alarms.alarmNames"
+field = "DescribeServices.deploymentConfiguration.alarms[enable=true].alarmNames"
 kind = "mentions"
 names = "cloudwatch/alarm"
 or_names = ["cloudwatch/composite-alarm", "cloudwatch/log-alarm"]

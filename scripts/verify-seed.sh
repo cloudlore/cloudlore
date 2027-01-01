@@ -36,7 +36,7 @@ is "public bucket" '"Principal":"*"' s3api get-bucket-policy --bucket website-cl
 is "function role" role/worker-role lambda get-function-configuration --function-name worker --query Role
 is "function secret" CANARY-01 lambda get-function-configuration --function-name worker --query Environment.Variables.API_TOKEN
 is "function trigger" :jobs lambda list-event-source-mappings --query 'EventSourceMappings[].EventSourceArn'
-is "listener" targetgroup/web elbv2 describe-listeners --load-balancer-arn "$(aws elbv2 describe-load-balancers --names web --query 'LoadBalancers[0].LoadBalancerArn' --output text)" --query 'Listeners[0].DefaultActions[0].TargetGroupArn'
+is "listener" targetgroup/web elbv2 describe-listeners --load-balancer-arn "$(aws elbv2 describe-load-balancers --names web --query 'LoadBalancers[0].LoadBalancerArn' --output text)" --query 'Listeners[?Port==`80`].DefaultActions[0].TargetGroupArn'
 is "web service" targetgroup/web ecs describe-services --cluster main --services web --query 'services[0].loadBalancers[0].targetGroupArn'
 is "default cluster shows only cron" service/default/cron ecs list-services --query 'serviceArns'
 is "task secret" CANARY-02 ecs describe-task-definition --task-definition web --query 'taskDefinition.containerDefinitions[0].environment[].value'

@@ -86,7 +86,7 @@ fn check(model: &Model, target: &Target, value: &Value, path: &str, found: &mut 
         ("integer" | "long" | "short" | "byte", Value::Integer(number)) => {
             in_range("the number", *number, limit("smithy.api#range"));
             if limit("smithy.api#range").is_none()
-                && let Some((least, most)) = between(&documentation(&target.traits))
+                && let Some((least, most)) = limits(&documentation(&target.traits))
                 && !(least..=most).contains(number)
             {
                 found.push(format!(
@@ -153,16 +153,32 @@ fn most(model: &Model, call: &Call, name: &str) -> Option<i64> {
         .or_else(|| up_to(&call.documentation))
 }
 
-/// The numbers in "between 1 and 10". Many models only say the limit in a sentence.
-fn between(text: &str) -> Option<(i64, i64)> {
-    let rest = text.split_once("between ")?.1;
-    let (least, rest) = rest.split_once(" and ")?;
-    Some((number(least)?, number(rest)?))
+/// What a sentence says about a number, such as "between 1 and 10" or "the maximum value is 100".
+pub fn limits(text: &str) -> Option<(i64, i64)> {
+    // The text has HTML in it, and breaks lines anywhere.
+    let mut plain = String::new();
+    for part in text.split('<') {
+        plain.push_str(part.split_once('>').map_or(part, |(_, rest)| rest));
+    }
+    let words: Vec<&str> = plain.split_whitespace().collect();
+    let plain = words.join(" ").to_lowercase();
+    let after = |start: &str| {
+        let mut places = plain.split(start).skip(1);
+        places.find_map(number)
+    };
+    let both = plain.split("between ").skip(1).find_map(|rest| {
+        let (least, rest) = rest.split_once(" and ")?;
+        Some((number(least)?, number(rest)?))
+    });
+    let most = || {
+        let starts = ["maximum value is ", "maximum of ", "maximum: ", "maximum "];
+        starts.into_iter().find_map(after)
+    };
+    both.or_else(|| Some((after("minimum ").unwrap_or(0), most()?)))
 }
 
-/// The number at the start, such as `1,000` or `<code>10</code>`.
+/// The number at the start, such as `1,000`.
 fn number(text: &str) -> Option<i64> {
-    let text = text.trim_start_matches("<code>");
     let end = text.find(|c: char| !c.is_ascii_digit() && c != ',');
     let digits = text[..end.unwrap_or(text.len())].replace(',', "");
     digits.parse().ok()

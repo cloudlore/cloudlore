@@ -369,7 +369,7 @@
 "DescribeServices.taskSets.networkConfiguration.awsvpcConfiguration.subnets" = "in_network -> ec2/subnet by id"
 "DescribeServices.taskSets.loadBalancers.targetGroupArn" = "routes_to <- elbv2/target-group by arn"
 "DescribeServices.roleArn" = { link = "assumes_role -> iam/role by arn", detail = "for ECS itself" }
-"DescribeServices.deploymentConfiguration.alarms.alarmNames" = [
+"DescribeServices.deploymentConfiguration.alarms[enable=true].alarmNames" = [
     { link = "mentions -> cloudwatch/alarm by name", detail = "to stop a bad deployment" },
     { link = "mentions -> cloudwatch/composite-alarm by name", detail = "to stop a bad deployment" },
     { link = "mentions -> cloudwatch/log-alarm by name", detail = "to stop a bad deployment" },

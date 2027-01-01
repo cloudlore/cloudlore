@@ -332,7 +332,7 @@ impl OwnLinks<'_> {
     fn add_shared(&mut self, rule: &LinkRule, name: &str) {
         self.known.entry(name.to_owned()).or_insert(true);
         let link = FoundLink {
-            kind: rule.kind.clone(),
+            kind: if rule.reverse { "used_by" } else { &rule.kind }.to_owned(),
             to_ref: name.to_owned(),
             source_field: rule.field.clone(),
             detail: SHARED_NAME.to_owned(),

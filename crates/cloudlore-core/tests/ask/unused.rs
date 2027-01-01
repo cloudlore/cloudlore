@@ -786,4 +786,78 @@ fn alarms_and_scaling_are_no_use() {
     let text = used_by(&copy, "alarm/slow");
     let all = "- watches: cloudwatch/composite-alarm/all, sqs/queue/jobs";
     assert_eq!(section(&text, "Used by:"), [all]);
+    // A composite alarm needs it, and nobody asks whether an alarm or a policy is used.
+    for name in ["alarm/slow", "scaling-policy/busy"] {
+        assert!(!used_by(&copy, name).contains("None of these"), "{name}");
+    }
+}
+
+/// `used-by` and `unused` have to say the same.
+#[test]
+fn own_nodes_and_parts_are_no_use_for_used_by_either() {
+    let about = |mut from: RawResource, kind: &str, to: &str| {
+        link(&mut from, kind, to);
+        from
+    };
+    let vpc = "arn:aws:ec2:::vpc/main";
+    let mut routes = about(resource("ec2", "route-table", "public"), "in_network", vpc);
+    link(
+        &mut routes,
+        "routes_to",
+        "arn:aws:ec2:::internet-gateway/out",
+    );
+    let all = vec![
+        resource("rds", "db-cluster", "orders"),
+        about(
+            resource("rds", "db-instance", "orders-1"),
+            "member_of",
+            "arn:aws:rds:::db-cluster/orders",
+        ),
+        resource("ec2", "vpc", "main"),
+        routes,
+        about(
+            resource("ec2", "internet-gateway", "out"),
+            "attached_to",
+            vpc,
+        ),
+    ];
+    let copy = Copy::write("ask-own-nodes", all, Status::Ok);
+    let unused = open(&copy).unused(None).unwrap();
+    for (name, shown) in [("db-cluster/orders", "orders"), ("vpc/main", "main")] {
+        assert!(unused.contains(shown), "{unused}");
+        let text = used_by(&copy, name);
+        assert!(text.contains("None of these is a use."), "{text}");
+    }
+    let text = used_by(&copy, "db-cluster/orders");
+    assert!(text.contains("programs may know its address"), "{text}");
+}
+
+/// Two APIs can have one name. Neither is gone.
+#[test]
+fn a_shared_name_is_not_shown_as_gone() {
+    let mut alarm = resource("cloudwatch", "alarm", "errors");
+    link(&mut alarm, "watches", "shop-api");
+    alarm.links.last_mut().unwrap().by_wildcard = true;
+    let mut old = resource("cloudwatch", "alarm", "old");
+    link(&mut old, "watches", "gone-api");
+    let copy = Copy::write("ask-shared-name", vec![alarm, old], Status::Ok);
+    let text = show(&copy, "alarm/errors");
+    assert!(text.contains("- watches: shop-api\n"), "{text}");
+    let text = show(&copy, "alarm/old");
+    assert!(
+        text.contains("- watches: gone-api (not in this copy)\n"),
+        "{text}"
+    );
+    let text = copy.read("COVERAGE.md");
+    let (gone, open) = text
+        .split("## Links to things that were not collected")
+        .nth(1)
+        .unwrap()
+        .split_once("## Links with a wildcard")
+        .unwrap();
+    assert!(
+        gone.contains("gone-api") && !gone.contains("shop-api"),
+        "{text}"
+    );
+    assert!(open.contains("shop-api"), "{text}");
 }

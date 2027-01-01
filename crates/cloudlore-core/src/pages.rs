@@ -552,7 +552,8 @@ fn agents(
          - `role_use` says what a role is for, if a resource has several.\n\
          - Permission boundaries, the limits of an AWS organization, and the policies of the other resource, such as a bucket or a \
          key, are left out.\n\n\
-         If `is_pattern` is 1, only a wildcard leads there, which is no sign of use. Without a \
+         If `is_pattern` is 1, only a wildcard leads there, or several resources have that name. \
+         That is no sign of use. Without a \
          `to_name`, `to_ref` covers many resources or depends on who asks. If it is 0 and there is \
          no `to_name`, cloudlore did not collect that resource, or did not recognize it.\n\n\
          ## Files\n\n\

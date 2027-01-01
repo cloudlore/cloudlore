@@ -308,3 +308,22 @@ fn the_name_of_a_database_needs_a_setting_that_says_so() {
     assert_eq!(found("DB_INSTANCE"), 1);
     assert_eq!(found("Stage"), 0);
 }
+
+/// The longer hint says more.
+#[test]
+fn the_cluster_of_a_database_is_not_one_of_ecs() {
+    for (setting, wanted) in [("DbClusterIdentifier", "rds"), ("CLUSTER", "ecs")] {
+        let text = json!({ setting: "prod" }).to_string();
+        let mut all = vec![queue("own", json!({"Get": {"Secret": text}}), &[])];
+        for (service, kind) in [("ecs", "cluster"), ("rds", "db-cluster")] {
+            let mut other = queue("prod", json!({}), &[]);
+            other.resource.service = service.into();
+            other.resource.kind = kind.into();
+            other.resource.arn = Some(format!("arn:aws:{service}:::{kind}/prod"));
+            all.push(other);
+        }
+        let found: Vec<String> = links(all).into_iter().map(|(_, to, _)| to).collect();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains(wanted), "{found:?}");
+    }
+}

@@ -145,12 +145,12 @@ fn add_open_links(text: &mut String, links: &[PlacedLink<'_>]) {
     let (open, missing): (Vec<_>, Vec<_>) = links
         .iter()
         .filter(|link| link.to.is_none())
-        .partition(|link| link.link.is_pattern());
+        .partition(|link| link.link.is_pattern() || link.link.by_wildcard);
     for (title, note, links) in [
         ("Links to things that were not collected", "", missing),
         (
             "Links with a wildcard or a variable",
-            "They match nothing here, or too much to list. Resources that they cover do not \
+            "They match nothing here, or too much to list, or several resources here have the name. Resources that they cover do not \
              show them under `used-by`.\n\n",
             open,
         ),

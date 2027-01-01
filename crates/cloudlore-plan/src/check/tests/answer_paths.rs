@@ -158,6 +158,20 @@ fn another_part_of_an_arn_has_to_be_there() {
     ] {
         assert_eq!(link(&good.replace(from, to)), [why]);
     }
+    for (rule, why) in [
+        ("or_names = ['a']", "or_names needs names"),
+        (
+            "names = 'thing'\narn = 'arn:aws:x:::{}'",
+            "names and arn cannot be together",
+        ),
+        ("arn = 'arn:aws:x:::a'", "the ARN has no {}"),
+        (
+            &good.replace(" }", ", or_arn = 'arn:aws:x:::a' }"),
+            "with: or_arn has no {}",
+        ),
+    ] {
+        assert_eq!(link(rule), [format!("links: GetThing.Env.Value: {why}")]);
+    }
     let without = "arn = 'arn:aws:x:::{with}/{}'";
     assert_eq!(
         link(without),

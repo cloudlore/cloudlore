@@ -6,7 +6,9 @@ use std::fmt::Write as _;
 use super::network::Network;
 use super::text::Groups;
 use super::{AskError, Copy, MAX_DETAIL, POLICY_KINDS, Resource};
-use crate::database::{BY_ADDRESS, FROM_USED, MAY_KNOW, MAY_LOG_IN, STARTS, USER, is_own_part};
+use crate::database::{
+    BY_ADDRESS, FROM_USED, MAY_KNOW, MAY_LOG_IN, STARTS, USER, is_own_part, not_used,
+};
 use crate::markdown::{cut, value};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -43,6 +45,12 @@ impl Copy {
         Ok(doubts)
     }
 
+    /// Whether `unused` has it in one of its lists.
+    fn is_unused(&self, resource: &Resource) -> rusqlite::Result<bool> {
+        let query = format!("r.id = ?1 AND {}", not_used());
+        Ok(!self.resources(&query, &resource.id)?.is_empty())
+    }
+
     /// Follows the links of a resource, and then those of what it finds. Policies are left out.
     /// `none` is what to say if there are no links.
     pub(super) fn links(
@@ -60,22 +68,20 @@ impl Copy {
         let own_use = match direction {
             Direction::Uses => String::new(),
             Direction::UsedBy => format!(
-                "UNION SELECT kind, detail, to_id, to_ref, source_field, 1 FROM links
+                "UNION SELECT kind, detail, to_id, to_ref, source_field, 1,
+                     to_id IS NULL AND is_pattern FROM links
                  WHERE from_id = ?1 AND kind IN {FROM_USED}"
             ),
         };
         let mut query = self.db.prepare(&format!(
-            "SELECT DISTINCT kind, detail, {other}, to_ref, source_field, 0 FROM links
+            "SELECT DISTINCT kind, detail, {other}, to_ref, source_field, 0,
+                 {other} IS NULL AND is_pattern FROM links
              WHERE {this} = ?1 AND kind NOT IN {POLICY_KINDS} {own_use} ORDER BY kind, detail"
         ))?;
         let mut waiting = VecDeque::from([resource.clone()]);
         let mut seen = HashSet::from([resource.id.clone()]);
         // What to say, and who it is said about. Those of the resource itself come first.
         let (mut direct, mut indirect) = (Groups::default(), Groups::default());
-        let mut has_use = direction == Direction::Uses;
-        // This resource and its own parts. What only watches it can be used by others, and that is no
-        // use of this one.
-        let mut whole = HashSet::from([resource.id.clone()]);
         while let Some(at) = waiting.pop_front() {
             let is_first = at.id == resource.id;
             let mut rows = query.query([&at.id])?;
@@ -99,17 +105,17 @@ impl Copy {
                     && end
                         .as_ref()
                         .is_some_and(|end| is_own_part(&at.full_kind(), &kind, &end.full_kind()));
-                has_use |= whole.contains(&at.id)
-                    && (is_first || !is_own_use)
-                    && !(is_part || is_about(&kind, end.as_ref()));
-                if let Some(end) = end.as_ref().filter(|_| is_part && whole.contains(&at.id)) {
-                    whole.insert(end.id.clone());
-                }
                 let label = if let Some(end) = &end {
                     end.label()
                 } else {
                     let to = value(&cut(&row.get::<_, String>(3)?, 300));
-                    format!("{to} (not in this copy)")
+                    // Several here have the name, and nobody knows which one it is.
+                    let is_shared = row.get(6)? && !to.contains(['*', '?', '$']);
+                    if is_shared {
+                        to
+                    } else {
+                        format!("{to} (not in this copy)")
+                    }
                 };
                 let mut what = match (direction, is_first) {
                     (_, true) => kind.clone(),
@@ -142,7 +148,7 @@ impl Copy {
         let found = Found {
             direct,
             indirect,
-            has_use,
+            is_unused: direction == Direction::UsedBy && self.is_unused(resource)?,
         };
         found.write(text, direction, none);
         Ok(())
@@ -154,8 +160,8 @@ struct Found {
     direct: Groups,
     /// Through those above
     indirect: Groups,
-    /// Whether any of it is a use of the resource
-    has_use: bool,
+    /// Whether `unused` lists the resource all the same. It knows which links say nothing about use.
+    is_unused: bool,
 }
 
 impl Found {
@@ -163,7 +169,7 @@ impl Found {
         let Self {
             direct,
             indirect,
-            has_use,
+            is_unused,
         } = self;
         let title = match direction {
             Direction::Uses => "Uses",
@@ -175,7 +181,7 @@ impl Found {
             let _ = writeln!(text, "{title}:");
             direct.write(text);
         }
-        if !has_use && !direct.is_empty() {
+        if is_unused && !direct.is_empty() {
             let _ = writeln!(text, "None of these is a use. Other than that: {none}");
         }
         if !indirect.is_empty() {
@@ -189,10 +195,4 @@ impl Found {
             );
         }
     }
-}
-
-/// What is only about a resource, or made it: an alarm, what scales it, or a stack.
-fn is_about(kind: &str, from: Option<&Resource>) -> bool {
-    let is_stack = || from.is_some_and(|from| from.full_kind() == "cloudformation/stack");
-    ["scales", "watches"].contains(&kind) || kind == "contains" && is_stack()
 }

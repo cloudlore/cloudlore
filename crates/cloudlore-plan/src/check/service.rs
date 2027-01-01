@@ -175,19 +175,44 @@ pub fn fixed_regions(plan: &Table) -> Vec<String> {
     if plan.get("global") == Some(&Value::Boolean(true)) {
         return Vec::new();
     }
-    let is_fixed = |find: &&Table| {
+    let mut found = Vec::new();
+    for find in finds(plan) {
+        let kind = find.get("type").and_then(Value::as_str).unwrap_or_default();
         let arns = ["arn", "arn_like"].into_iter();
         let mut arns = arns.filter_map(|name| find.get(name)?.as_str());
-        arns.any(|arn| {
-            let region = arn.split(':').nth(3).unwrap_or_default();
-            arn.starts_with("arn:") && !region.is_empty() && region != "{region}"
-        })
-    };
-    let wrong = finds(plan).into_iter().filter(is_fixed);
-    let kinds = wrong.filter_map(|find| find.get("type")?.as_str());
-    kinds
-        .map(|kind| format!("type `{kind}`: only a global plan can have a region in its ARN"))
-        .collect()
+        let refs = find.get("refs").and_then(Value::as_array);
+        let mut refs = refs.into_iter().flatten().filter_map(Value::as_str);
+        for (is_fixed, place) in [
+            (arns.any(has_region), "its ARN"),
+            (refs.any(has_region), "refs"),
+        ] {
+            if is_fixed {
+                found.push(format!(
+                    "type `{kind}`: only a global plan can have a region in {place}"
+                ));
+            }
+        }
+    }
+    found
+}
+
+/// Whether a text names a region, such as `us-east-1`.
+pub fn has_region(text: &str) -> bool {
+    text.split([':', '.', '/']).any(|part| {
+        let parts: Vec<&str> = part.split('-').collect();
+        let is_word =
+            |word: &&str| !word.is_empty() && word.bytes().all(|b| b.is_ascii_lowercase());
+        match parts.as_slice() {
+            [area, middle @ .., number] => {
+                area.len() == 2
+                    && is_word(area)
+                    && !middle.is_empty()
+                    && middle.iter().all(is_word)
+                    && number.parse::<u8>().is_ok()
+            }
+            _ => false,
+        }
+    })
 }
 
 /// Without these, the check above has nothing to compare.

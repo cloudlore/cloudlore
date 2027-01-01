@@ -1,6 +1,7 @@
 //! Finds paths that lead nowhere. cloudlore would silently find nothing there.
 
 use super::files::{Entry, Fields, Plan, Rules, TypedField};
+use super::service::has_region;
 use super::{answer_of, call_of};
 use crate::answer::{ANY_DEPTH, Answer};
 use crate::model::Model;
@@ -81,14 +82,32 @@ pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
         }));
     }
     for link in &rules.links.link {
-        let why = wrong_part(link);
+        let why = wrong_target(link);
         found.extend(why.map(|why| format!("links: {}: {why}", link.field)));
     }
     found
 }
 
-/// What is wrong with the second part of the ARN in a link.
-fn wrong_part(link: &TypedField) -> Option<String> {
+/// What is wrong with how a link finds the other resource.
+fn wrong_target(link: &TypedField) -> Option<String> {
+    let text = |why: &str| Some(why.to_string());
+    if link.names.is_none() && !link.or_names.is_empty() {
+        return text("or_names needs names");
+    }
+    if link.names.is_some() && link.arn.is_some() {
+        return text("names and arn cannot be together");
+    }
+    let or_arn = link.with.as_ref().and_then(|with| with.or_arn.as_deref());
+    if [link.arn.as_deref(), or_arn]
+        .into_iter()
+        .flatten()
+        .any(has_region)
+    {
+        return text("an ARN needs {region}, not a fixed one");
+    }
+    if link.arn.as_ref().is_some_and(|arn| !arn.contains("{}")) {
+        return text("the ARN has no {}");
+    }
     let has_place = link.arn.as_ref().is_some_and(|arn| arn.contains("{with}"));
     let Some(with) = &link.with else {
         return has_place.then(|| "nothing gives a value for {with}".to_string());
@@ -97,12 +116,11 @@ fn wrong_part(link: &TypedField) -> Option<String> {
     if !rest.is_some_and(|rest| rest.starts_with('.')) {
         return Some(format!("with: it does not start with {}", with.at));
     }
-    if with
-        .or_arn
-        .as_ref()
-        .is_some_and(|arn| arn.contains("{with}"))
-    {
-        return Some("with: or_arn is for when there is no {with}".to_string());
+    if or_arn.is_some_and(|arn| !arn.contains("{}")) {
+        return text("with: or_arn has no {}");
+    }
+    if or_arn.is_some_and(|arn| arn.contains("{with}")) {
+        return text("with: or_arn is for when there is no {with}");
     }
     (!has_place).then(|| "with: the ARN has no {with}".to_string())
 }
@@ -117,14 +135,19 @@ fn one_level<'a>(model: &Model, plan: &Plan, kind: &str, field: &'a str) -> Opti
             let Some(answer) = answer_of(model, plan, entry) else {
                 continue;
             };
-            for (at, next) in steps.iter().enumerate().skip(1) {
-                let start = fields.whole_path(&steps[..at].join("."));
+            for (at, next) in steps.iter().enumerate() {
+                // First the item itself. The whole answer never comes again inside itself.
+                let start = if at == 0 {
+                    fields.whole_path(".")
+                } else {
+                    fields.whole_path(&steps[..at].join("."))
+                };
                 let places = answer.find(&start).unwrap_or_default();
                 let is_deep = places
                     .into_iter()
                     .any(|place| answer.is_inside_itself(place));
                 if is_deep && *next != ANY_DEPTH {
-                    return Some(steps[at - 1]);
+                    return Some(if at == 0 { call } else { steps[at - 1] });
                 }
                 if *next == ANY_DEPTH {
                     break;

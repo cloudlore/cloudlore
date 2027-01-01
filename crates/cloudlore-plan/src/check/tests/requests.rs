@@ -132,4 +132,21 @@ fn a_page_is_not_larger_than_the_documentation_says() {
         most(1001),
         ["ListThings: input MaxResults: the number 1001 is not between 1 and 1000"]
     );
+    for (text, limits) in [
+        ("can be between\n   1 and 50.", Some((1, 50))),
+        (
+            "between <code>1</code> and\n <code>1,000</code>",
+            Some((1, 1000)),
+        ),
+        (
+            "The default is 50 and the maximum value is\n 100.",
+            Some((0, 100)),
+        ),
+        ("Constraints: minimum 20; maximum 50.", Some((20, 50))),
+        ("The maximum of 200 items", Some((0, 200))),
+        ("The maximum number of records to return", None),
+        ("The time between two calls and others", None),
+    ] {
+        assert_eq!(values::limits(text), limits, "{text}");
+    }
 }

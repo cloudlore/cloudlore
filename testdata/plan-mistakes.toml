@@ -1227,3 +1227,21 @@ with = { at = "DescribeAlarms.**[Namespace=AWS/ECS]", field = "Dimensions[Name=C
 new = '''
 '''
 expected = "nothing gives a value for {with}"
+
+[[mistake]]
+name = "scaling targets: a page larger than AWS allows"
+file = "plan/application-autoscaling.toml"
+old = '''
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "ecs", MaxResults = 50'''
+new = '''
+call = "DescribeScalableTargets"
+input = { ServiceNamespace = "ecs", MaxResults = 500'''
+expected = "is not between 1 and 50"
+
+[[mistake]]
+name = "an alarm finds its ECS service in one region only"
+file = "links/cloudwatch.toml"
+old = "arn:aws:ecs:{region}:{account}:service/"
+new = "arn:aws:ecs:us-east-1:{account}:service/"
+expected = "an ARN needs {region}"

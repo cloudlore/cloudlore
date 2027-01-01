@@ -381,6 +381,15 @@ fn only_a_global_plan_has_a_region_in_its_arns() {
     );
     let why = "ecs: type `cluster`: only a global plan can have a region in its ARN";
     assert!(found.iter().any(|problem| problem == why), "{found:?}");
+    let refs = "name = 'name'\nrefs = ['ecs.us-east-1.amazonaws.com/{name}']";
+    let found = run_with("fixed-region-ref", plan, "name = 'name'", refs);
+    let why = "ecs: type `cluster`: only a global plan can have a region in refs";
+    assert!(found.iter().any(|problem| problem == why), "{found:?}");
+    let link = "[[link]]\ntype = 'cluster'\nfield = 'ListClusters.name'\nkind = 'x'\n\
+        arn = 'arn:aws:ecs:us-east-1:{account}:cluster/{}'";
+    let found = run_with("fixed-region-link", "rules/links/ecs.toml", "", link);
+    let why = "ecs: links: ListClusters.name: an ARN needs {region}, not a fixed one";
+    assert!(found.iter().any(|problem| problem == why), "{found:?}");
 }
 
 #[test]
