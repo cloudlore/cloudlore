@@ -95,6 +95,67 @@ fn compare(before: &Snapshot, now: &Snapshot, rules: &FieldRules, sql: &str) -> 
     rows.chain(changes.notes).collect()
 }
 
+/// Cognito has the tags of a pool in its own field, and EKS one level deeper.
+#[test]
+fn a_changed_tag_is_one_change_wherever_the_settings_have_it() {
+    for (config, path) in [
+        ("UserPoolTags", "/UserPoolTags"),
+        ("IdentityPoolTags", "/IdentityPoolTags"),
+        ("cluster", "/cluster/tags"),
+    ] {
+        let pool = |team: &str| {
+            let tags = json!({"team": team});
+            let inner = match config {
+                "cluster" => json!({"tags": tags, "logs": {"tags": {"of": team}}}),
+                _ => tags,
+            };
+            let mut raw = raw(&json!({"Get": {config: inner}}), &json!([]));
+            raw.tags_path = Some(format!("Get{}", path.replace('/', ".")));
+            copy(vec![raw], &[])
+        };
+        let found = compare(&pool("a"), &pool("b"), &rules(), "");
+        let mut expected = vec!["tags.team: a -> b"];
+        if config == "cluster" {
+            // Not the tags of the cluster.
+            expected.push("Get.cluster.logs.tags.of: a -> b");
+        }
+        assert_eq!(found, expected, "{path}");
+    }
+}
+
+/// Auto scaling moves the thresholds of the alarms that it made.
+#[test]
+fn a_field_can_be_live_for_resources_with_such_a_name_only() {
+    let alarm = |name: &str, limit: u32| {
+        let mut raw = raw(&json!({"Get": {"Threshold": limit}}), &json!([]));
+        raw.name = name.into();
+        copy(vec![raw], &[])
+    };
+    let rules = FieldRules {
+        live_if_named: vec![LiveIfNamed {
+            service: "sqs".into(),
+            start: "TargetTracking-".into(),
+            fields: HashSet::from(["threshold".to_owned()]),
+        }],
+        ..rules()
+    };
+    for (name, expected) in [
+        ("own-TargetTracking-", vec!["Get.Threshold: 1 -> 2"]),
+        (
+            "TargetTracking-table/a",
+            vec![
+                "Counters and times that change by themselves, left out: 1. Threshold of \
+                 sqs/queue/TargetTracking-table/a.",
+            ],
+        ),
+    ] {
+        assert_eq!(
+            compare(&alarm(name, 1), &alarm(name, 2), &rules, ""),
+            expected
+        );
+    }
+}
+
 #[test]
 fn the_rest_of_a_tag_is_compared_also_if_a_tag_changed() {
     let tag = |name: &str, value: &str, at_launch: bool| json!({"Key": name, "Value": value, "PropagateAtLaunch": at_launch});

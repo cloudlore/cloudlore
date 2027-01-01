@@ -22,7 +22,7 @@ use crate::{Hider, RawResource, Snapshot};
 
 use calls::Calls;
 use compare::Compare;
-pub use rules::{FieldRules, KindRules};
+pub use rules::{FieldRules, KindRules, LiveIfNamed};
 
 /// Under this name, the tags of the earlier copy go through the hider.
 const TAGS: &str = "tags";

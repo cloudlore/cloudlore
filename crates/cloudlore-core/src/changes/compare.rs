@@ -286,11 +286,10 @@ impl Compare<'_> {
             summary: Vec::new(),
         }]);
         let shown = again.first().unwrap_or(now);
-        let live = self.rules.live.get(now.service());
         let mut fields = Fields {
-            live,
+            live: self.rules.live_in(now),
             ordered: &self.rules.ordered,
-            skips_tags: false,
+            tags: None,
             found: Vec::new(),
             live_count: 0,
             live_names: BTreeSet::new(),
@@ -335,7 +334,7 @@ impl Compare<'_> {
         if before.tags() != shown.tags() {
             if tags_worked(&self.before, before) && tags_worked(&self.now, now) {
                 fields.walk(TAGS, before.tags(), shown.tags());
-                fields.skips_tags = true;
+                fields.tags = Some((before.tags(), shown.tags()));
             } else {
                 self.skip(TAGS, now);
             }
