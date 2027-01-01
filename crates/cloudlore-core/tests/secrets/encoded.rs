@@ -19,6 +19,10 @@ fn a_secret_in_base64_is_found_in_the_middle_of_a_text() {
         base64(&[
             0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 75, 76, 74, 6, 0, 1, 2, 3,
         ]),
+        // Made on a Mac
+        base64(&[
+            0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 19, 75, 76, 74, 6, 0, 1, 2, 3,
+        ]),
         folded,
     ] {
         let text = format!("echo {code} | base64 -d > /c");

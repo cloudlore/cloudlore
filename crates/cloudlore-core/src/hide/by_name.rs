@@ -1,6 +1,6 @@
 //! What is a secret in some JSON because of the name it has.
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use super::tags::names_kms_key;
 use super::{HIDDEN, Hider};
@@ -137,15 +137,7 @@ impl Hider {
                         hide_inside(value);
                     }
                 }
-                // A key as JSON (RFC 7517) says with `kty` what it is, and its secret parts have one or
-                // two letters.
-                if map.contains_key("kty") {
-                    for name in ["d", "p", "q", "dp", "dq", "qi", "k"] {
-                        if let Some(part) = map.get_mut(name) {
-                            hide_inside(part);
-                        }
-                    }
-                }
+                hide_known_forms(map);
                 for (name, item) in map {
                     let lower = name.to_lowercase();
                     let kind = item.get("Type").and_then(Value::as_str);
@@ -250,6 +242,24 @@ impl Hider {
                 hide_inside(value);
             }
             _ => {}
+        }
+    }
+}
+
+/// What is a secret because of another field, which says what all of it is.
+fn hide_known_forms(map: &mut Map<String, Value>) {
+    // A key as JSON (RFC 7517) says with `kty` what it is, and its secret parts have one or two
+    // letters. In a secret of Kubernetes, the names can be any.
+    let secrets: &[&str] = if map.contains_key("kty") {
+        &["d", "p", "q", "dp", "dq", "qi", "k"]
+    } else if map.get("kind").and_then(Value::as_str) == Some("Secret") {
+        &["data", "stringData"]
+    } else {
+        &[]
+    };
+    for name in secrets {
+        if let Some(part) = map.get_mut(*name) {
+            hide_inside(part);
         }
     }
 }

@@ -295,3 +295,19 @@ fn an_argument_with_such_a_name_is_hidden_as_a_whole() {
         assert!(!clean.contains(SECRET), "{clean}");
     }
 }
+
+/// As `kubectl get secret -o json` prints it. In YAML, the same is hidden.
+#[test]
+fn a_secret_of_kubernetes_in_json_shows_only_its_names() {
+    let hider = Hider::new(Vec::new()).unwrap();
+    for field in ["data", "stringData"] {
+        let list = |kind: &str, value: &str| {
+            let one = json!({"kind": kind, "metadata": {"name": "db"}, field: {"a": value}});
+            json!({"kind": "List", "items": [one]}).to_string()
+        };
+        let clean = hider.text(&list("Secret", SECRET));
+        assert_eq!(clean.as_str(), list("Secret", "[hidden]"));
+        let other = list("ConfigMap", SECRET);
+        assert_eq!(hider.text(&other).as_str(), other);
+    }
+}
