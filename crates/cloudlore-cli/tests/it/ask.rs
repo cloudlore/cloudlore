@@ -79,10 +79,15 @@ fn refused(home: &Path, query: &str) -> String {
 }
 
 fn fails(home: &Path, args: &[&str]) -> String {
+    String::from_utf8(failed(home, args, Stdio::piped())).unwrap()
+}
+
+/// What it wrote to `stderr`, if that is a pipe of its own.
+fn failed(home: &Path, args: &[&str], stderr: Stdio) -> Vec<u8> {
     let mut child = cloudlore(home, "http://127.0.0.1:9")
         .args(args)
         .stdout(Stdio::null())
-        .stderr(Stdio::piped())
+        .stderr(stderr)
         .spawn()
         .unwrap();
     // On a slow computer it can take longer than cloudlore allows, but never this long.
@@ -96,7 +101,7 @@ fn fails(home: &Path, args: &[&str]) -> String {
     }
     let output = child.wait_with_output().unwrap();
     assert_eq!(output.status.code(), Some(1), "{args:?}");
-    String::from_utf8(output.stderr).unwrap()
+    output.stderr
 }
 
 #[test]
@@ -110,17 +115,33 @@ fn a_query_that_never_ends_is_stopped() {
 }
 
 /// SQLite can only stop between two steps, and this is one. It would need many minutes.
+const ENDLESS_STEP: &str = "WITH t(x) AS (SELECT hex(zeroblob(4000000)))
+    SELECT instr(x, substr(x, 1, 4000000) || '1') FROM t";
+
 #[test]
 fn a_single_function_that_never_ends_is_stopped() {
     let (home, aws) = (TempDir::new(), account());
     text(&sync(home.path(), &aws.url));
-    let query = "WITH t(x) AS (SELECT hex(zeroblob(4000000)))
-        SELECT instr(x, substr(x, 1, 4000000) || '1') FROM t";
-    let error = refused(home.path(), query);
+    let error = refused(home.path(), ENDLESS_STEP);
     assert!(
         error.starts_with("Error: the query took longer than 20 seconds"),
         "{error}"
     );
+}
+
+/// As after an agent is gone. Then nobody is left to stop the query.
+#[test]
+fn an_error_that_nobody_reads_still_ends_the_program() {
+    let (home, aws) = (TempDir::new(), account());
+    text(&sync(home.path(), &aws.url));
+    for args in [
+        ["show", "jobs", "--from", "nowhere"],
+        ["sql", ENDLESS_STEP, "--from", "out"],
+    ] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        failed(home.path(), &args, writer.into());
+    }
 }
 
 /// Somebody can hand over a copy that keeps every command busy.
