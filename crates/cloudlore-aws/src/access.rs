@@ -573,8 +573,8 @@ mod tests {
                 json!({
                     "RoleDetailList": [{"RoleName": "admin",
                         "AssumeRolePolicyDocument": {"Statement": statements}}],
-                    "UserDetailList": [{"Arn": USER, "UserName": "ann",
-                        "UserPolicyList": [{"PolicyDocument": ours()}]}],
+                    "UserDetailList": [{"Arn": USER, "UserName": "ann", "GroupList": "",
+                        "AttachedManagedPolicies": "", "UserPolicyList": [{"PolicyDocument": ours()}]}],
                 })
             };
             let found = judge(USER, &Details::of(&details(json!([deny]))));
