@@ -7,11 +7,13 @@ use std::ffi::OsString;
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions, TryLockError};
 use std::io::{self, Write as _};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+
+use rusqlite::Connection;
 
 use super::error::{WriteError, at};
 use super::{DATABASE, MARKER};
-use crate::folder::{Contents, Look, UNFINISHED, is_free};
+use crate::folder::{Contents, GITIGNORE, IGNORES, Look, UNFINISHED, is_free};
 
 /// Fails if writing to `out` would delete anything that cloudlore did not write.
 pub fn check_output_folder(out: &Path) -> Result<(), WriteError> {
@@ -34,6 +36,19 @@ fn clean(out: &Path) -> Result<PathBuf, WriteError> {
         return Err(WriteError::Home(out.to_owned()));
     }
     Ok(out.components().collect())
+}
+
+/// The same place without `..`. Such a path can lead through the copy itself, as in `out/../out`, and
+/// then it leads nowhere while the copy is replaced. The folder that holds the copy has to exist.
+fn without_way_back(out: &Path) -> Result<PathBuf, WriteError> {
+    let (Some(parent), Some(name)) = (out.parent(), out.file_name()) else {
+        return Err(WriteError::BadFolder(out.to_owned()));
+    };
+    if !parent.components().any(|part| part == Component::ParentDir) {
+        return Ok(out.to_owned());
+    }
+    let parent = fs::canonicalize(parent).map_err(at(parent))?;
+    Ok(parent.join(name))
 }
 
 /// Whether a path starts with `~` or `~name`, which only a shell understands.
@@ -124,12 +139,14 @@ impl Output {
     /// cleans up after a sync that was killed.
     pub fn open(out: &Path) -> Result<Self, WriteError> {
         let out = &*clean(out)?;
-        let (new, old) = (sibling(out, "new")?, sibling(out, "old")?);
+        sibling(out, "new")?;
         refuse_inside(out)?;
         refuse_disk(out)?;
         if let Some(parent) = out.parent().filter(|parent| !parent.as_os_str().is_empty()) {
             fs::create_dir_all(parent).map_err(at(parent))?;
         }
+        let out = &*without_way_back(out)?;
+        let (new, old) = (sibling(out, "new")?, sibling(out, "old")?);
         let lock = Lock::take(sibling(out, "lock")?, out)?;
         if is_free(out).map_err(at(out))? && is_own(&old) && old.join(DATABASE).is_file() {
             // Killed after moving the old copy away, and before the new one was in place.
@@ -151,6 +168,13 @@ impl Output {
             _lock: lock,
         };
         make_file(&output.new.join(MARKER), UNFINISHED)?;
+        make_file(&output.new.join(GITIGNORE), IGNORES)?;
+        // SQLite takes only about 500 characters, and it is better to know that before reading a
+        // whole account.
+        let db = output.new.join(DATABASE);
+        make_file(&db, "")?;
+        Connection::open(&db)?;
+        fs::remove_file(&db).map_err(at(&db))?;
         Ok(output)
     }
 }

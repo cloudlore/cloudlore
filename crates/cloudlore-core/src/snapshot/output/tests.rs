@@ -3,7 +3,6 @@
 use std::os::unix::fs::symlink;
 
 use super::*;
-use crate::folder::GITIGNORE;
 use crate::snapshot::tests::{foreign, home, names, snapshot, write};
 
 #[test]
@@ -281,6 +280,51 @@ fn a_folder_that_cannot_work_is_refused_before_anything_is_read() {
     ] {
         assert!(Output::open(&bad).is_err(), "{}", bad.display());
     }
+    assert!(names(&home).is_empty());
+    fs::remove_dir_all(&home).unwrap();
+}
+
+/// The copy is moved away for a moment, and then such a path leads nowhere.
+#[test]
+fn a_path_through_the_copy_itself_never_takes_it_away() {
+    let home = home("dot-dot");
+    let out = home.join("out");
+    for path in ["out/../out", "out/aws/../../out", "other/../out"] {
+        write(1, &out).unwrap();
+        fs::write(out.join("note"), "mine").unwrap();
+        assert!(write(1, &home.join(path)).is_err());
+        fs::remove_file(out.join("note")).unwrap();
+        write(1, &home.join(path)).unwrap();
+        assert!(out.join(DATABASE).is_file(), "{path}");
+        // It is the same folder, so also the same lock.
+        let output = Output::open(&home.join(path)).unwrap();
+        assert!(matches!(Output::open(&out), Err(WriteError::Busy(_))));
+        drop(output);
+    }
+    assert_eq!(names(&home), ["other", "out"]);
+    fs::remove_dir_all(&home).unwrap();
+}
+
+/// A sync finds that out before it reads the account.
+#[test]
+fn a_path_that_is_too_long_for_the_database_is_refused_at_once() {
+    let home = home("long");
+    let long = home
+        .join("x".repeat(200))
+        .join("y".repeat(200))
+        .join("z".repeat(100));
+    let result = Output::open(&long).map(|_| ());
+    assert!(matches!(result, Err(WriteError::Database(_))), "{result:?}");
+    assert_eq!(names(long.parent().unwrap()).len(), 0);
+    fs::remove_dir_all(&home).unwrap();
+}
+
+#[test]
+fn git_ignores_a_copy_that_is_not_finished() {
+    let home = home("unfinished");
+    let output = Output::open(&home.join("out")).unwrap();
+    assert_eq!(names(&output.new), [MARKER, GITIGNORE]);
+    drop(output);
     assert!(names(&home).is_empty());
     fs::remove_dir_all(&home).unwrap();
 }

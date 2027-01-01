@@ -1,6 +1,6 @@
 //! Names of files and folders, made from names that AWS returned.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 const MAX_LENGTH: usize = 100;
 
@@ -9,6 +9,8 @@ const MAX_LENGTH: usize = 100;
 pub(crate) struct Names {
     /// Lower case, because macOS treats `Jobs` and `jobs` as the same file.
     used: HashSet<String>,
+    /// The last number that a name got. Thousands of servers can have the same one.
+    last: HashMap<String, usize>,
 }
 
 impl Names {
@@ -19,11 +21,12 @@ impl Names {
             return clean;
         }
         let hash = hash(original.as_bytes());
-        let mut candidate = format!("{clean}-{hash:016x}");
-        let mut extra = 1;
+        let unique = format!("{clean}-{hash:016x}");
+        let mut candidate = unique.clone();
+        let last = self.last.entry(unique.to_lowercase()).or_insert(1);
         while !self.used.insert(candidate.to_lowercase()) {
-            extra += 1;
-            candidate = format!("{clean}-{hash:016x}-{extra}");
+            *last += 1;
+            candidate = format!("{unique}-{last}");
         }
         candidate
     }
@@ -104,6 +107,17 @@ mod tests {
                     .all(|c| c.is_ascii_graphic() && c != '/' && c != '\\')
             );
         }
+    }
+
+    #[test]
+    fn names_that_are_taken_get_the_next_free_number() {
+        let mut names = Names::default();
+        let hash = hash(b"web");
+        names.claim(&format!("web-{hash:016x}-3"));
+        let claimed: Vec<String> = (0..4).map(|_| names.claim("web")).collect();
+        let expected = ["web", "web-HASH", "web-HASH-2", "web-HASH-4"];
+        let hash = format!("{hash:016x}");
+        assert_eq!(claimed, expected.map(|name| name.replace("HASH", &hash)));
     }
 
     #[test]

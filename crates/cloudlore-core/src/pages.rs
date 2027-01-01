@@ -584,7 +584,7 @@ fn agents(
          \x20 index.md                        one line for each resource\n\
          \x20 <type>/<name>/summary.md        main settings and links\n\
          \x20 <type>/<name>/config.json       all settings, under the name of the AWS call\n\
-         \x20 <type>/<name>/links, used-by    symlinks named <kind>__<type>__<name>\n\
+         \x20 <type>/<name>/links, used-by    symlinks named <kind>__<type>__<name>, if there are any\n\
          ```\n\n\
          Unusual names are changed in paths. The real name is in `summary.md` and the database.\n",
     );
