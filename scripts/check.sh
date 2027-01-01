@@ -11,4 +11,5 @@ cargo test --workspace --locked
 for f in scripts/*.sh; do bash -n "$f"; done
 sh -n install.sh
 ./scripts/check-install.sh >/dev/null
+python3 scripts/verify-copy.py --self-test
 echo "All checks passed"

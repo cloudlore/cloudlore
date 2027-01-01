@@ -24,7 +24,6 @@ could not be made.
 import argparse
 import collections
 import concurrent.futures
-import configparser
 import copy as copying
 import datetime
 import json
@@ -33,6 +32,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -175,6 +175,9 @@ class Aws:
         if endpoint:
             self.options += ["--endpoint-url", endpoint]
         self.environment = dict(os.environ, AWS_PAGER="", AWS_CLI_AUTO_PROMPT="off")
+        # An address in the config file must not count, and one in the environment must.
+        ignored = "false" if os.environ.get("AWS_ENDPOINT_URL") else "true"
+        self.environment["AWS_IGNORE_CONFIGURED_ENDPOINT_URLS"] = ignored
         self.environment.setdefault("AWS_RETRY_MODE", "standard")
         self.environment.setdefault("AWS_MAX_ATTEMPTS", "6")
         self.slots = threading.Semaphore(PARALLEL)
@@ -2125,23 +2128,45 @@ def report(checker, found, gone, mask):
     return 0
 
 
-def refuse_history(profile):
+# In any section, because the CLI reads the names of sections in its own way, and takes the profile from
+# more than one place. A line of the file is enough, so a file that this script cannot parse is no way out.
+HISTORY = re.compile(rb"^\s*cli_history\s*[=:]\s*enabled\s*$", re.IGNORECASE | re.MULTILINE)
+
+
+def keeps_history(text):
+    """Whether a config file of the AWS CLI makes it save every answer on disk."""
+    return bool(HISTORY.search(text.replace(b"\r", b"\n")))
+
+
+def config_files(environment):
+    """Both files, because the CLI takes settings from the credentials file too."""
+    for name, usual in (("AWS_CONFIG_FILE", "~/.aws/config"), ("AWS_SHARED_CREDENTIALS_FILE", "~/.aws/credentials")):
+        # The CLI itself replaces `~` and variables in such a path.
+        yield os.path.expanduser(os.path.expandvars(environment.get(name) or usual))
+
+
+def refuse_history(environment=os.environ):
     """With `cli_history` on, the CLI saves every answer on disk. Then this script must not run."""
-    config = configparser.RawConfigParser(strict=False)
-    path = os.environ.get("AWS_CONFIG_FILE") or os.path.expanduser("~/.aws/config")
-    try:
-        config.read(path)
-    except (configparser.Error, UnicodeDecodeError):
-        raise Stop("cannot read the AWS config file, so cannot rule out that the AWS CLI saves the answers") from None
-    name = profile or os.environ.get("AWS_PROFILE") or "default"
-    for section in ("default", name, f"profile {name}"):
-        if config.has_option(section, "cli_history") and config.get(section, "cli_history").strip() == "enabled":
-            raise Stop("the AWS config has cli_history = enabled, so the AWS CLI would save the answers on disk."
+    for path in config_files(environment):
+        try:
+            with open(path, "rb") as file:
+                text = file.read()
+        except FileNotFoundError:
+            continue
+        except OSError:
+            raise Stop("cannot read a config file of the AWS CLI, so cannot rule out that it saves the answers") from None
+        if keeps_history(text):
+            raise Stop("an AWS config file has cli_history = enabled, so the AWS CLI would save the answers on disk."
                        " Turn it off first.")
 
 
+# The whole address, because Python and the AWS CLI do not read odd ones such as
+# `http://localhost:1\\@127.0.0.1:2` in the same way.
+LOCAL = re.compile(r"https?://(127\.0\.0\.1|localhost)(:[0-9]{1,5})?/?\Z")
+
+
 def is_local(address):
-    return urllib.parse.urlparse(address).hostname in ("127.0.0.1", "localhost")
+    return bool(LOCAL.match(address))
 
 
 def main():
@@ -2160,7 +2185,7 @@ def main():
     for address in [*addresses, *([options.endpoint_url] if options.endpoint_url else [])]:
         if not is_local(address):
             raise Stop("another address for AWS is set, and it is not on this computer")
-    refuse_history(options.profile)
+    refuse_history()
     started = time.time()
     copy = Copy(options.copy)
     if not copy.meta.get("account") or not copy.meta.get("region"):
@@ -2273,12 +2298,15 @@ def self_test():
     check("no control characters", "\x1b" not in mask("a\x1b[2Jb") and "\n" not in mask("a\nb"))
     check("odd names are not shown", show_key("my secret = 5") == "{..}")
 
-    def refused(service, command, *args):
+    def stops(function, *args):
         try:
-            check_command(service, command, args)
+            function(*args)
         except (Stop, CallError):
             return True
         return False
+
+    def refused(service, command, *args):
+        return stops(check_command, service, command, args)
 
     for service, command in (("secretsmanager", "get-secret-value"), ("ssm", "get-parameter"), ("ssm", "get-parameters"),
                              ("s3api", "get-object"), ("lambda", "get-function"), ("logs", "get-log-events"),
@@ -2295,6 +2323,32 @@ def self_test():
     for service, names in COMMANDS.items():
         for command in names:
             check(f"allows {service} {command}", not refused(service, command))
+
+    on = "region = us-east-1\ncli_history = enabled\n"
+    for section in ("[default]", "[profile x]", '[profile "x"]', "[profile  x]", "[profile\tx]", "[x]", "[DEFAULT]"):
+        check(f"history in {section}", keeps_history(f"[profile other]\n{section}\n{on}".encode()))
+    for line in ("CLI_HISTORY=enabled", "cli_history: enabled", " cli_history = enabled ", "a = b\rcli_history=enabled\r"):
+        check(f"history as {line!r}", keeps_history(f"[default]\n{line}".encode()))
+    for line in ("", "cli_history = disabled", "# cli_history = enabled", "my_cli_history = enabled"):
+        check(f"no history in {line!r}", not keeps_history(f"[default]\n{line}\nregion = x\n".encode()))
+    home = os.path.expanduser("~")
+    check("the usual config files", list(config_files({})) == [f"{home}/.aws/config", f"{home}/.aws/credentials"])
+    check("other config files", list(config_files({"AWS_CONFIG_FILE": "~/a", "AWS_SHARED_CREDENTIALS_FILE": "$HOME/b"}))
+          == [f"{home}/a", os.path.expandvars("$HOME/b")])
+    with tempfile.TemporaryDirectory() as folder:
+        for name in ("AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE"):
+            files = {"AWS_CONFIG_FILE": f"{folder}/none", "AWS_SHARED_CREDENTIALS_FILE": f"{folder}/none"}
+            check("goes on without config files", not stops(refuse_history, files))
+            with open(f"{folder}/{name}", "w") as file:
+                file.write("[x]\ncli_history = enabled\n")
+            check(f"refuses history in {name}", stops(refuse_history, {**files, name: f"{folder}/{name}"}))
+            check("refuses a config file that it cannot read", stops(refuse_history, {**files, name: folder}))
+
+    for address in ("http://127.0.0.1:4566", "https://localhost:4566/", "http://localhost"):
+        check(f"local: {address}", is_local(address))
+    for address in ("http://localhost:1\\@127.0.0.1:2", "http://localhost:1#@127.0.0.1:2", "http://x@127.0.0.1", "http://0177.0.0.1",
+                    "http://localhost.example.com", "http://127.0.0.1.example.com", "http://127.0.0.1\n", "ftp://localhost", "localhost"):
+        check(f"not local: {address!r}", not is_local(address))
     for name in bad:
         print("FAILED:", name)
     print("Self-test failed" if bad else "Self-test passed")
