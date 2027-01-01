@@ -234,7 +234,11 @@ fn by_path(statement: &str) -> Option<String> {
 /// What the actions for a resource start with. Some have more names than the ARN has.
 fn prefixes(resource: &Resource) -> Vec<&str> {
     let service = resource.arn.as_deref().and_then(service_of);
-    let service = service.unwrap_or(&resource.service);
+    let service = match resource.service.as_str() {
+        // The ARN of a policy or a scheduled action says `autoscaling`.
+        own @ "application-autoscaling" => own,
+        own => service.unwrap_or(own),
+    };
     let more: &[&str] = match (service, resource.kind.as_str()) {
         ("iam", _) => &["sts"],
         ("ec2", "instance") => &["ssm", "ec2-instance-connect"],

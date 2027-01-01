@@ -108,8 +108,11 @@ impl Access {
         if !self.other_services.is_empty() {
             let _ = writeln!(
                 text,
-                "Left out: {} policies or roles that may use * but only with actions of other services.",
-                self.other_services.len()
+                "Left out: {} that may use * but only with actions of other services.",
+                match self.other_services.len() {
+                    1 => "1 policy or role".to_owned(),
+                    count => format!("{count} policies or roles"),
+                }
             );
         }
         write_limits(text, &self.limits);
