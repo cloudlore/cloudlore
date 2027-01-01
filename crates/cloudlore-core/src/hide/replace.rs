@@ -17,6 +17,8 @@ use super::{HIDDEN, Hider};
 ///
 /// The group `line` goes on up to the end of the line, or to the quote around it.
 ///
+/// If the group `first` is a key in base64, nothing behind it is a part of the value.
+///
 /// After the group `open`, all goes up to the brace that belongs to that one. After `marker`, all goes
 /// up to the line that has only that.
 pub(super) fn replace(
@@ -55,10 +57,13 @@ pub(super) fn replace(
         };
         let behind = found.get(2).filter(|_| replacement.ends_with("${2}"));
         let behind = behind.or_else(|| found.name("end"));
-        let to = behind.map_or(whole.end(), |behind| behind.start());
+        // `KEY=aB3= run` has no name in front of `run`.
+        let first = found.name("first").filter(|first| is_code(first.as_str()));
+        let end = first.map_or(whole.end(), |first| first.end());
+        let to = behind.map_or(end, |behind| behind.start());
         let value = text.get(from..to).unwrap_or_default();
         if kept.is_none() && is_hidden(value) {
-            at = whole.end();
+            at = end;
             continue;
         }
         // In "the password Summer24pass: for all", it is no name. The value of one is hidden by then.
@@ -86,7 +91,7 @@ pub(super) fn replace(
                 let closing = value.len() - value.trim_end_matches('*').len();
                 end - closing.min(marks)
             } else {
-                whole.end()
+                end
             };
             if ends_with_value && found.name("open").is_none() {
                 quotes.go_to(text, from);

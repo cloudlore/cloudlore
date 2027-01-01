@@ -228,11 +228,11 @@ pub(super) const NAMED: &[(&str, &str)] = &[
         "${start}[hidden]",
     ),
     // The value can look like one more name, as in `HASH_KEY=API_KEY: x`. Then the next word is hidden
-    // too. An option can stand between them.
+    // too. An option can stand between them. A key in base64 can end in a `=` too, see [`replace`].
     (
         concat!(
             named!(),
-            r#")(?:[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+(?:--?[a-z][a-z0-9_-]*[ \t]+|[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+)*)?[^\s&;,"'\\]+"#
+            r#")(?:(?:(?P<first>[^\s&;,"'\\]*[:=])|[^\s&;,"'\\]*[ \t]+[:=])[ \t]+(?:--?[a-z][a-z0-9_-]*[ \t]+|[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+){0,5})?[^\s&;,"'\\]+"#
         ),
         "${start}[hidden]",
     ),

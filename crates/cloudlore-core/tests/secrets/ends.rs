@@ -258,6 +258,15 @@ fn a_command_or_a_sentence_behind_a_password_stays() {
             "app --password=Zq7mRk2Lp9Xw start the app",
             "app --password=[hidden] start the app",
         ),
+        // A key in base64 ends in a `=`, and is no name with a value behind it.
+        (
+            "docker run -e API_KEY=Zq7mRk2Lp9XwZq7mRk2Lp9XwZq7mRk2Lp9XwZq7mRk2= -e A=b nginx",
+            "docker run -e API_KEY=[hidden] -e A=b nginx",
+        ),
+        (
+            "API_KEY=Zq7mRk2Lp9XwZq7mRk2Lp9== /opt/run.sh --all",
+            "API_KEY=[hidden] /opt/run.sh --all",
+        ),
         (
             "Credentials: see the page about access on the wiki",
             "Credentials: [hidden] the page about access on the wiki",
