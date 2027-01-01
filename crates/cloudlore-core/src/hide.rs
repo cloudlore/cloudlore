@@ -18,6 +18,7 @@ mod encoded;
 mod json;
 mod keys;
 mod looks;
+mod next_name;
 mod patterns;
 mod replace;
 mod safe;
@@ -32,12 +33,14 @@ pub use encoded::decode_base64;
 pub use safe::{SafeResource, SafeText};
 
 use arguments::{
-    ANY_ARGUMENT, ANY_OPTION, KEY_FILE, LOGIN_OPTION, PUBLIC_OPTION, SECRET_ARGUMENT, SECRET_OPTION,
+    ANY_ARGUMENT, ANY_OPTION, KEY_FILE, LOGIN_ARGUMENT, LOGIN_OPTION, PUBLIC_OPTION,
+    SECRET_ARGUMENT, SECRET_OPTION,
 };
 use by_name::{KEY_NAME, Names, PUBLIC_KEY_NAME, SECRET_KEY, SECRET_NAME};
 use encoded::{BASE64, ENCODED};
 use json::IMAGE;
 use keys::{KEY_ID, KEY_SECRET, MIXED_KEY};
+use next_name::NextName;
 use patterns::{NAMES, Pattern, patterns};
 use settings::Plain;
 use yaml::{YAML_NAME, YAML_PAIR, YAML_VALUE};
@@ -83,6 +86,7 @@ pub struct Hider {
     public_key_name: Regex,
     encoded: Regex,
     login_option: Regex,
+    login_argument: Regex,
     mixed_key: Regex,
     key_id: Regex,
     key_secret: Regex,
@@ -94,6 +98,7 @@ pub struct Hider {
     /// Names that have the word of a secret in them, and are about something else.
     other_word: Regex,
     plain: Plain,
+    next_name: NextName,
 }
 
 impl Hider {
@@ -139,6 +144,7 @@ impl Hider {
             public_key_name: compile(PUBLIC_KEY_NAME)?,
             encoded: compile(ENCODED)?,
             login_option: compile(LOGIN_OPTION)?,
+            login_argument: compile(LOGIN_ARGUMENT)?,
             mixed_key: compile(MIXED_KEY)?,
             key_id: compile(KEY_ID)?,
             key_secret: compile(KEY_SECRET)?,
@@ -149,6 +155,7 @@ impl Hider {
             basic: compile(r"(?i)\bbasic\s+$")?,
             other_word: compile("(?i)tokeni[sz](?:er|ation|ed?)|secretar(?:y|ies)|passwordless")?,
             plain: Plain::new()?,
+            next_name: NextName::new()?,
         })
     }
 

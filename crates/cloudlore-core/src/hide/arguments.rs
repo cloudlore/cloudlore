@@ -33,6 +33,10 @@ pub(super) const KEY_FILE: &str = concat!(
 /// Options whose value is a name and a password, as in `["-u", "name:password"]`.
 pub(super) const LOGIN_OPTION: &str = "^(?:-[a-zA-Z]{0,8}u|-U|--user|--proxy-user|--basic-auth)$";
 
+/// The same with the name in the same item, up to the password, as in `["--user=name:password"]`.
+pub(super) const LOGIN_ARGUMENT: &str =
+    r"^(?:-[sSfkLvigN]{0,8}u=?|-U=?|--(?:user|proxy-user|basic-auth)=)[^\s:]+:";
+
 impl Hider {
     /// A list can be a command, and then an option says what the next item is. `is_command` is for
     /// one that has the name of a command.
@@ -46,6 +50,10 @@ impl Hider {
         let is_curl = list
             .iter()
             .any(|item| item.as_str().is_some_and(|text| file_name(text) == "curl"));
+        let is_http = list.iter().any(|item| {
+            let name = item.as_str().map(file_name);
+            name.is_some_and(|name| ["http", "https", "xh", "xhs"].contains(&name))
+        });
         let mut after_option = false;
         let mut after_login = false;
         let mut last = String::new();
@@ -57,7 +65,9 @@ impl Hider {
             let attached = short.iter().find_map(|short| short.value_in(text));
             let attached = attached
                 .or_else(|| cookie_in(text, &last).filter(|_| is_curl))
-                .or_else(|| password_of_openssl(text, &last));
+                .or_else(|| password_of_openssl(text, &last))
+                .or_else(|| self.password_of_login_argument(text))
+                .or_else(|| password_of_httpie(text).filter(|_| is_http));
             let is_option = self.secret_option.is_match(text) && !self.public_option.is_match(text)
                 || short.iter().any(|short| short.is_followed(text));
             let is_login = self.login_option.is_match(text);
@@ -89,6 +99,12 @@ impl Hider {
             last = next;
         }
         self.hide_arguments(list, is_command);
+    }
+
+    /// Where the password starts in `--user=name:x`.
+    fn password_of_login_argument(&self, text: &str) -> Option<usize> {
+        let end = self.login_argument.find(text)?.end();
+        (end < text.len()).then_some(end)
     }
 
     /// Where the value starts, if an item is a name and a secret. One item is one argument, so all of
@@ -203,6 +219,14 @@ fn password_of_login(text: &str) -> Option<usize> {
         .map(|at| at + 1)
 }
 
+/// Where the password starts in `-aname:x`, for `http` and the programs like it. `-addr=:80` is another
+/// option.
+fn password_of_httpie(text: &str) -> Option<usize> {
+    let (name, password) = text.strip_prefix("-a")?.split_once(':')?;
+    let is_name = !name.is_empty() && !name.contains(['=', ' ']);
+    (is_name && !password.is_empty()).then(|| text.len() - password.len())
+}
+
 /// Whether a shell reads what follows as a whole command, as behind `-c`.
 fn is_shell(last: &str) -> bool {
     last.starts_with(['-', '/']) && last.ends_with(['c', 'C']) && last.len() < 6
@@ -283,6 +307,11 @@ const WITH_ARGUMENTS: &[&str] = &[
     "valkey-cli",
     "vault",
 ];
+
+/// Whether the patterns know a command with this name.
+pub(super) fn is_program(name: &str) -> bool {
+    WITH_ARGUMENTS.contains(&file_name(name)) || short_option(name).is_some()
+}
 
 /// The options for a password of commands where they have only one letter.
 #[derive(Clone, Copy)]

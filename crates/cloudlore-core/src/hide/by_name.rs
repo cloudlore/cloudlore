@@ -181,7 +181,7 @@ impl Hider {
         self.key_name.is_match(name) && !self.public_key_name.is_match(name)
     }
 
-    fn is_secret_name(&self, name: &str) -> bool {
+    pub(super) fn is_secret_name(&self, name: &str) -> bool {
         let name = self.other_word.replace_all(name, "x");
         self.secret_name.is_match(&name) || self.is_key(&name)
     }

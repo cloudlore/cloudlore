@@ -192,7 +192,7 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
         concat!(
             r"(\b(?:smbclient|rpcclient)",
             between!(),
-            r#"\s-U\s*\\*["']?[^\s%"'\\]+%)[^\s"'\\]+"#
+            r#"\s(?:-U\s*=?|--user(?:=|\s+))\\*["']?[^\s%"'\\]+%)[^\s"'\\]+"#
         ),
         "${1}[hidden]",
     ),

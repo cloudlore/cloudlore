@@ -561,3 +561,55 @@ fn a_secret_with_spaces_or_signs_is_hidden_in_a_command_that_is_a_list() {
     }
     assert!(leaks.is_empty(), "{}", leaks.join("\n"));
 }
+
+/// One item is one argument, so all of it behind the name belongs to the password.
+#[test]
+fn a_name_and_a_password_in_one_argument_can_have_a_space() {
+    for (program, start) in [
+        ("curl", "--user=ann:"),
+        ("curl", "--proxy-user=ann:"),
+        ("curl", "-uann:"),
+        ("curl", "-suann:"),
+        ("curl", "-u=ann:"),
+        ("curl", "-Uann:"),
+        ("http", "-aann:"),
+        ("/usr/bin/xh", "-aann:"),
+    ] {
+        for password in ["my pass", "my 'pass", "my\"pa ss", ":my pa:ss", "pa ss --x"] {
+            let clean = config(json!({"Command": [program, format!("{start}{password}"), "x"]}));
+            let wanted = format!("{start}[hidden]");
+            assert_eq!(clean, json!({"Command": [program, wanted, "x"]}));
+        }
+    }
+    for (program, option, name) in [
+        ("curl", "-u", "ann:"),
+        ("curl", "-su", "ann:"),
+        ("curl", "--user", "ann:"),
+        ("curl", "--proxy-user", "ann:"),
+        ("curl", "-U", "ann:"),
+        ("app", "--basic-auth", "ann:"),
+        ("http", "-a", "ann:"),
+        ("https", "--auth", "ann:"),
+        ("lftp", "-u", "ann,"),
+        ("smbclient", "-U", "ann%"),
+        ("smbclient", "--user", "ann%"),
+    ] {
+        for command in [
+            json!([program, option, format!("{name}my pa'ss"), "x"]),
+            json!([program, format!("{option}={name}my pa'ss"), "x"]),
+        ] {
+            let clean = config(json!({"Command": command})).to_string();
+            assert!(!clean.contains("my") && !clean.contains("ss"), "{clean}");
+        }
+    }
+    // Without a password there is nothing to hide.
+    for command in [
+        json!(["curl", "--user=ann", "x"]),
+        json!(["curl", "-uann", "x"]),
+        json!(["wget", "--user=ann", "x"]),
+        json!(["server", "http", "-addr=0.0.0.0:80"]),
+        json!(["http", "-address", "x"]),
+    ] {
+        assert_eq!(config(json!({"Command": command}))["Command"], command);
+    }
+}

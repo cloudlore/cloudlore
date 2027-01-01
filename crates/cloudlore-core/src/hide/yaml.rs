@@ -102,8 +102,10 @@ impl Hider {
             while let Some(line) = lines.next_if(|line| is_empty(line) || is_below(line)) {
                 below.push(line);
             }
-            // The other patterns do the same for one line, and know what is no secret after all.
-            if !is_value && below.iter().filter(|line| !is_empty(line)).count() < 2 {
+            // The other patterns do the same for one line, and know what is no secret after all. Those
+            // for `authorization` and `cookie` would take one more name for the value.
+            let few = if self.is_secret_name(name) { 2 } else { 1 };
+            if !is_value && below.iter().filter(|line| !is_empty(line)).count() < few {
                 clean.extend(below);
                 continue;
             }

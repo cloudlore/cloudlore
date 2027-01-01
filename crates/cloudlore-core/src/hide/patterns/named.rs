@@ -199,11 +199,11 @@ pub(super) const NAMED: &[(&str, &str)] = &[
         "${start}[hidden]",
     ),
     // The value can look like one more name, as in `HASH_KEY=API_KEY: x`. Then the next word is hidden
-    // too.
+    // too. An option can stand between them.
     (
         concat!(
             named!(),
-            r#")(?:[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+)*[^\s&;,"'\\]+"#
+            r#")(?:[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+(?:--?[a-z][a-z0-9_-]*[ \t]+|[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+)*)?[^\s&;,"'\\]+"#
         ),
         "${start}[hidden]",
     ),

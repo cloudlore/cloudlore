@@ -2,15 +2,15 @@
 
 use regex::Regex;
 
-use super::HIDDEN;
 use super::looks::{is_code, is_long_code, is_made_up, is_plain_path, is_random, is_variable};
-use super::settings::Plain;
+use super::{HIDDEN, Hider};
 
 /// Replaces every secret that `pattern` finds. Nothing if there is none.
 ///
 /// A pattern can also match something that only looks like a secret. Then it has one of the groups
 /// `keep`, `kms`, `file`, `ssh` and `image`, and the search goes on right behind that. So what
-/// follows it is still checked. The same goes for what [`Plain::is_setting`] finds, and for a value in one of
+/// follows it is still checked. The same goes for what `Plain::is_setting` and
+/// `NextName::is_in` find, and for a value in one of
 /// the groups `unsure`, `odd`, `made`, `any` and `long` that does not look like a secret, for a `path`, and for
 /// a variable as `all` of the value.
 ///
@@ -20,7 +20,7 @@ pub(super) fn replace(
     pattern: &Regex,
     replacement: &str,
     text: &str,
-    plain: &Plain,
+    hider: &Hider,
 ) -> Option<String> {
     let mut clean = String::new();
     let (mut done, mut at) = (0, 0);
@@ -31,7 +31,9 @@ pub(super) fn replace(
             let start = found.name("start")?;
             // It has no value of its own if it is the only thing that matched.
             let is_plain = start.end() < whole.end()
-                && plain.is_setting(&text[..start.end()], &text[start.end()..whole.end()]);
+                && hider
+                    .plain
+                    .is_setting(&text[..start.end()], &text[start.end()..whole.end()]);
             (is_plain || is_only_a_word(text, &found)).then_some(start)
         });
         // What another pattern hid can have a bracket behind it, which is no part of the value.
@@ -44,10 +46,17 @@ pub(super) fn replace(
         let behind = found.get(2).filter(|_| replacement.ends_with("${2}"));
         let behind = behind.or_else(|| found.name("end"));
         let to = behind.map_or(whole.end(), |behind| behind.start());
-        if kept.is_none() && text.get(from..to).is_some_and(is_hidden) {
+        let value = text.get(from..to).unwrap_or_default();
+        if kept.is_none() && is_hidden(value) {
             at = whole.end();
             continue;
         }
+        let is_next = || {
+            hider
+                .next_name
+                .is_in(value, text.get(to..).unwrap_or_default())
+        };
+        let kept = kept.or_else(|| start.filter(|_| is_next()));
         at = if let Some(kept) = kept {
             // It must go on, also if the start is empty.
             kept.end().max(at + usize::from(kept.is_empty()))

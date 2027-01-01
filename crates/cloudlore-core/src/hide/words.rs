@@ -221,7 +221,8 @@ macro_rules! set_variable {
             $command,
             r"\s+",
             option_name!(),
-            r"[ \t]+)"
+            // `\s` goes on into the next line, where a `=` can stand between the two.
+            r"[ \t]+(?:=[ \t]*)?)"
         )
     };
 }

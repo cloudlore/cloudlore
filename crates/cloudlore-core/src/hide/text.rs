@@ -87,7 +87,7 @@ impl Hider {
             {
                 continue;
             }
-            let changed = replace(&pattern.regex, pattern.replacement, &clean, &self.plain);
+            let changed = replace(&pattern.regex, pattern.replacement, &clean, self);
             if let Some(changed) = changed {
                 clean = Cow::Owned(changed);
                 has_name.fill(None);
