@@ -1,19 +1,20 @@
 //! Why a login failed, in words that help the user.
 
+use std::error::Error;
 use std::fs;
 
 use aws_credential_types::provider::error::CredentialsError;
 use thiserror::Error;
 
-use super::{CREDENTIAL_SOURCE, DEFAULT, Profile, set};
+use super::{CONFIG_FILES, CREDENTIAL_SOURCE, DEFAULT, Profile, START_REGION, set};
 use crate::client::{EndpointError, RegionError};
 
 /// Why a login did not work. Never holds a part of a key or the text of an answer.
 #[derive(Debug, Error)]
 pub enum LoginError {
     /// One of them can be there and still have a mistake in it.
-    #[error("your AWS config files cannot be read. Check ~/.aws/config and ~/.aws/credentials.")]
-    Files,
+    #[error("your AWS config files cannot be read. {}", where_to_look(.0.as_ref()))]
+    Files(Option<Mistake>),
     /// The name that the user gave, or that a variable has.
     #[error("there is no AWS profile called {0:?}{why}", why = why_unknown(.0))]
     NoProfile(String),
@@ -23,6 +24,19 @@ pub enum LoginError {
         with(.0.as_deref())
     )]
     Credentials(Option<String>),
+    /// The AWS library does not say why it could not renew this kind of login.
+    #[error(
+        "you are not logged in to AWS{}, or the login has expired. If it should still work, AWS may \
+         not have been reached to renew it, so check the network{}.",
+        with(.name.as_deref()),
+        and_proxy(*.proxy)
+    )]
+    NotRenewed {
+        /// The profile, if one was named.
+        name: Option<String>,
+        /// Where the proxy is set, such as the name of a variable.
+        proxy: Option<&'static str>,
+    },
     /// Nothing gave a login, but these profiles could have. Holds their names.
     #[error(
         "nothing says which AWS login to use, and the profile \"default\" has none. Name one of these \
@@ -30,12 +44,27 @@ pub enum LoginError {
     )]
     NotNamed(String),
     /// AWS answered with a clear no.
-    #[error("AWS refused the login{}: {code}. {}", with(.name.as_deref()), what_it_means(code))]
+    #[error("AWS refused the login{}: {code}. {}", with(.name.as_deref()), what_it_means(code, region))]
     Refused {
         /// The profile, if one was named.
         name: Option<String>,
         /// AWS's error code, and nothing else from the answer.
         code: String,
+        /// Where the login was sent.
+        region: String,
+    },
+    /// AWS never sends such an answer, so something in between did.
+    #[error(
+        "the answer to the login{} does not look like one of AWS. The network may want you to \
+         sign in on a page of its own, or a proxy may have refused the request. Check the network{}.",
+        with(.name.as_deref()),
+        and_proxy(*.proxy)
+    )]
+    NotAws {
+        /// The profile, if one was named.
+        name: Option<String>,
+        /// Where the proxy is set, such as the name of a variable.
+        proxy: Option<&'static str>,
     },
     /// The same login can work later.
     #[error(
@@ -52,13 +81,15 @@ pub enum LoginError {
     },
     /// No answer came, so the login itself may be good.
     #[error(
-        "could not reach AWS to log in{}. Check the network{}{}.{}",
+        "could not reach AWS to log in{}. Check the network{}.{}",
         with(.name.as_deref()),
-        .proxy.map(|variable| format!(", the proxy in {variable}")).unwrap_or_default(),
-        .region
-            .as_ref()
-            .map(|region| format!(", and whether the region {region:?} exists"))
-            .unwrap_or_default(),
+        match (.proxy, .region) {
+            (Some(place), Some(region)) => {
+                format!(", the proxy in {place}, and whether the region {region:?} exists")
+            }
+            (None, Some(region)) => format!(", and whether the region {region:?} exists"),
+            (proxy, None) => and_proxy(*proxy),
+        },
         match .proxy {
             Some(_) => "",
             None => " If it needs a proxy, set HTTPS_PROXY.",
@@ -100,8 +131,9 @@ pub enum LoginError {
     /// Holds the profile, if one was named.
     #[error(
         "the settings for the login{} do not work. Something is missing, or two of them contradict \
-         each other. Check ~/.aws/config and ~/.aws/credentials.",
-        with(.0.as_deref())
+         each other. Check {}.",
+        with(.0.as_deref()),
+        config_files()
     )]
     Settings(Option<String>),
     /// The two can be of different accounts, so cloudlore does not guess.
@@ -117,6 +149,12 @@ pub enum LoginError {
         /// The setting that the AWS library goes by.
         ours: &'static str,
     },
+    /// Other tools stop here too. Another login could be of another account.
+    #[error(
+        "AWS_ACCESS_KEY_ID is set, but AWS_SECRET_ACCESS_KEY is not. Set both or none of them, or \
+         choose a profile with --profile."
+    )]
+    HalfKeys,
     /// Holds the name of the profile.
     #[error(
         "there are two logins, the role in AWS_ROLE_ARN and the profile {0:?}. The AWS CLI takes the \
@@ -160,10 +198,61 @@ pub enum LoginError {
     /// The name of the region is checked before anything is sent.
     #[error(transparent)]
     Region(#[from] RegionError),
+    /// The same for the region of the portal that gives the login.
+    #[error("sso_region of the profile {name:?} is wrong: {error}")]
+    SsoRegion {
+        /// The profile, which can have it from its `sso-session`.
+        name: String,
+        /// What is wrong with the name.
+        error: RegionError,
+    },
+}
+
+/// A line that the AWS library cannot read.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Mistake {
+    file: String,
+    line: u32,
+}
+
+impl Mistake {
+    /// Nothing if the library does not say where it is. Its text also says what is wrong, and this
+    /// leaves that out.
+    pub(super) fn of(error: &dyn Error) -> Option<Self> {
+        let text = error.source()?.to_string();
+        let place = text.lines().next()?.strip_prefix("error parsing ")?;
+        let (file, line) = place.strip_suffix(':')?.rsplit_once(" on line ")?;
+        Some(Self {
+            file: file.to_owned(),
+            line: line.parse().ok()?,
+        })
+    }
+}
+
+fn where_to_look(mistake: Option<&Mistake>) -> String {
+    match mistake {
+        Some(Mistake { file, line }) => format!("There is a mistake in line {line} of {file}."),
+        None => format!("Check {}.", config_files()),
+    }
+}
+
+/// The files that the AWS library reads, as the user knows them.
+fn config_files() -> String {
+    let [config, credentials] = CONFIG_FILES.map(|(variable, usual)| match set(variable) {
+        Some(_) => format!("the file in {variable}"),
+        None => usual.to_owned(),
+    });
+    format!("{config} and {credentials}")
 }
 
 fn with(name: Option<&str>) -> String {
     name.map(|name| format!(" with the profile {name:?}"))
+        .unwrap_or_default()
+}
+
+fn and_proxy(place: Option<&str>) -> String {
+    place
+        .map(|place| format!(" and the proxy in {place}"))
         .unwrap_or_default()
 }
 
@@ -172,13 +261,17 @@ fn why_unknown(name: &str) -> String {
     if is_usual(name) {
         String::new()
     } else {
-        format!(". {UNUSUAL}")
+        format!(". {}", unusual())
     }
 }
 
-pub(super) const UNUSUAL: &str = "\
-    cloudlore cannot use a profile with a space or another unusual character in \
-    its name. Give it another name in ~/.aws/config and ~/.aws/credentials.";
+pub(super) fn unusual() -> String {
+    format!(
+        "cloudlore cannot use a profile with a space or another unusual character in its name. \
+         Give it another name in {}.",
+        config_files()
+    )
+}
 
 pub(super) fn is_usual(name: &str) -> bool {
     let is_usual = |c: char| c.is_ascii_alphanumeric() || "_-/.%@:+".contains(c);
@@ -200,19 +293,78 @@ fn is_busy(code: &str) -> bool {
         .contains(&code)
 }
 
-fn what_it_means(code: &str) -> &'static str {
-    match code {
+/// Nothing says that the login itself is bad. It did not reach AWS, or AWS has a problem.
+pub(super) fn may_work_later(error: &CredentialsError) -> bool {
+    let text = format!("{error:?}");
+    let text = text.as_str();
+    is_unreachable(text)
+        || is_broken(text)
+        || is_not_aws(text)
+        || code_in(text).is_some_and(is_busy)
+}
+
+/// A login of `aws login` was there, and AWS gave no new keys for it.
+fn is_renewal(text: &str) -> bool {
+    text.contains("RefreshFailed {")
+}
+
+fn is_unreachable(text: &str) -> bool {
+    text.contains("DispatchFailure") || text.contains("TimeoutError")
+}
+
+fn is_broken(text: &str) -> bool {
+    // The AWS library drops the status of a renewal.
+    let has_problem = text.contains("StatusCode(5")
+        || is_renewal(text) && text.contains("non_recoverable: false") && !is_not_aws(text);
+    code_in(text).is_none() && has_problem
+}
+
+/// An answer came, but no error of AWS and nothing that the AWS library can read.
+fn is_not_aws(text: &str) -> bool {
+    let is_strange = text.contains("raw: Response {") || text.contains("malformed JSON");
+    // This one is from the server that cloudlore runs on, and not about the network.
+    let is_from_here = text.contains("FailedToLoadToken");
+    is_strange && !is_from_here && code_in(text).is_none() && !text.contains("StatusCode(5")
+}
+
+/// The error code of AWS in the text of an error.
+fn code_in(text: &str) -> Option<&str> {
+    let code = text.split("code: Some(\"").nth(1)?.split('"').next()?;
+    let is_plain = code.bytes().all(|b| b.is_ascii_alphanumeric());
+    (is_plain && (1..=60).contains(&code.len())).then_some(code)
+}
+
+fn what_it_means(code: &str, region: &str) -> String {
+    let meaning = match code {
         "AccessDenied" | "ForbiddenException" => {
             "The role may not exist, or it does not trust this login."
         }
         "ExpiredToken" | "ExpiredTokenException" => "The login has expired.",
+        // Only the renewal of `aws login` has this code.
+        "AccessDeniedException" => {
+            "The login may not get new keys. It lacks the permission signin:CreateOAuth2Token."
+        }
+        // Every account has the first region.
+        "InvalidClientTokenId" if region == START_REGION => {
+            "AWS does not know these keys. They may be deleted."
+        }
         "InvalidClientTokenId" => {
-            "AWS does not know these keys here. They may be deleted, or the account does not use \
-             this region."
+            return format!(
+                "AWS does not know these keys here. They may be deleted, or the region {region:?} is \
+                 switched off for the account."
+            );
+        }
+        "RegionDisabledException" => {
+            return format!("The region {region:?} is switched off for the account.");
         }
         "SignatureDoesNotMatch" => "The secret key is wrong, or the clock of this computer is.",
+        "InvalidSignatureException"
+        | "RequestExpired"
+        | "RequestTimeTooSkewed"
+        | "SignatureExpired" => "Check that the clock of this computer is right.",
         _ => "Check the settings of the login.",
-    }
+    };
+    meaning.to_owned()
 }
 
 /// Only the kind of error is kept. Its text can have parts of answers, addresses and commands.
@@ -252,16 +404,23 @@ pub(super) fn why(
     // The types inside belong to libraries that cloudlore does not use itself. This text is never
     // shown.
     let text = format!("{error:?}");
+    let is_renewal = is_renewal(&text);
+    if is_renewal
+        && text.contains("non_recoverable: true")
+        && !text.contains("error: InsufficientPermissions")
+    {
+        return LoginError::Credentials(wanted);
+    }
     // The first is a server or container that has no login to give. Nobody asked AWS yet.
     let has_nothing = text.contains("CredentialsNotLoaded")
         || text.contains("Unhandled(Unhandled { source: DispatchFailure");
-    if has_nothing {
+    if has_nothing && !is_renewal {
         return no_login(wanted, known);
     }
     if text.contains("InvalidCertificate(") {
         return LoginError::Untrusted;
     }
-    if text.contains("DispatchFailure") || text.contains("TimeoutError") {
+    if is_unreachable(&text) {
         let is_portal = first.is_some_and(|login| login.starts_with("sso_"));
         return LoginError::Network {
             name: wanted,
@@ -269,12 +428,7 @@ pub(super) fn why(
             proxy,
         };
     }
-    let code = text.split("code: Some(\"").nth(1);
-    let code = code.and_then(|rest| rest.split('"').next());
-    let is_plain = |code: &&str| {
-        (1..=60).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric())
-    };
-    let code = code.filter(is_plain);
+    let code = code_in(&text);
     // Only a role asks for a code, and then AWS says no without one.
     let asks = |profile: &&&Profile| profile.has_role && profile.needs_mfa;
     if code == Some("AccessDenied")
@@ -282,11 +436,22 @@ pub(super) fn why(
     {
         return LoginError::Mfa(profile.name.clone());
     }
-    let is_broken = code.is_none() && text.contains("StatusCode(5");
-    if is_broken || code.is_some_and(is_busy) {
+    if is_broken(&text) || code.is_some_and(is_busy) {
         return LoginError::Busy {
             name: wanted,
             code: code.map(str::to_owned),
+        };
+    }
+    if is_not_aws(&text) {
+        return LoginError::NotAws {
+            name: wanted,
+            proxy,
+        };
+    }
+    if first == Some("sso_session") && text.contains("SourceExpired(") {
+        return LoginError::NotRenewed {
+            name: wanted,
+            proxy,
         };
     }
     match code {
@@ -301,6 +466,7 @@ pub(super) fn why(
         Some(code) => LoginError::Refused {
             name: wanted,
             code: code.to_owned(),
+            region: region.to_owned(),
         },
     }
 }

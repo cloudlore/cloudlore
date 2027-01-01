@@ -9,10 +9,10 @@ use serde_json::{Map, Value};
 use tokio::sync::Mutex;
 
 use super::answer::{Answer, merge, next_page, no_list, open_json, status};
-use super::paths::text_at;
 use super::{ACCESS_CALL, ACCESS_SERVICE, CollectError};
 use crate::access::{self, Access, Details};
-use crate::client::{CallError, Client, Place};
+use crate::client::{CallError, Client, Place, caller_call};
+use crate::login::Caller;
 use crate::rules::{Call, Plan, Service};
 
 /// Stops a list that never ends.
@@ -20,17 +20,8 @@ const MAX_PAGES: usize = 10_000;
 /// How long a login that AWS knows counts as known. Some service may refuse it a thousand times.
 const LOGIN_KNOWN: Duration = Duration::from_secs(30);
 
-pub(super) struct Identity {
-    pub(super) account: String,
-    pub(super) arn: String,
-}
-
-pub(super) async fn identity(client: &Client) -> Result<Identity, CollectError> {
+pub(super) async fn identity(client: &Client) -> Result<Caller, CollectError> {
     let sts = Service::sts()?;
-    let call = Call {
-        name: "GetCallerIdentity".to_owned(),
-        ..Call::default()
-    };
     let place = Place {
         account: "",
         region: client.region(),
@@ -40,17 +31,19 @@ pub(super) async fn identity(client: &Client) -> Result<Identity, CollectError> 
         region: client.region().to_owned(),
     };
     let answer = client
-        .call(&sts, &call, place, &Map::new())
+        .call(&sts, &caller_call(), place, &Map::new())
         .await
         .map_err(failed)?;
-    let account = text_at(&answer, "Account")
-        // It becomes a folder name.
-        .filter(|id| id.len() == 12 && id.chars().all(|c| c.is_ascii_digit()))
-        .ok_or_else(|| failed(CallError::Unreadable))?;
-    Ok(Identity {
-        account: account.to_owned(),
-        arn: text_at(&answer, "Arn").unwrap_or_default().to_owned(),
-    })
+    Caller::of(&answer).ok_or_else(|| failed(CallError::Unreadable))
+}
+
+/// Why nothing more can be asked.
+fn login_ended(error: &CallError) -> CollectError {
+    if *error == CallError::OtherLogin {
+        CollectError::OtherLogin
+    } else {
+        CollectError::LoginEnded
+    }
 }
 
 /// Asks one region, and follows pages.
@@ -104,7 +97,7 @@ impl Reader<'_> {
                 Err(CollectError::Offline(error))
             }
             Err(CollectError::Account { error, .. }) if error.is_login_problem() => {
-                Err(CollectError::LoginEnded)
+                Err(login_ended(&error))
             }
             _ => Ok(()),
         }
@@ -114,8 +107,12 @@ impl Reader<'_> {
     /// without an MFA code work everywhere except in IAM and most of STS. So this asks AWS whether
     /// it still knows the login, but not again for each of many refused calls.
     async fn stop_if_login_ended(&self, error: &CallError) -> Result<(), CollectError> {
-        if matches!(error, CallError::Aws { code, .. } if code.starts_with("ExpiredToken")) {
-            return Err(CollectError::LoginEnded);
+        let is_ended = match error {
+            CallError::Aws { code, .. } => code.starts_with("ExpiredToken"),
+            error => *error == CallError::OtherLogin,
+        };
+        if is_ended {
+            return Err(login_ended(error));
         }
         let login = self.known_login();
         let mut login = login.lock().await;
@@ -148,8 +145,10 @@ impl Reader<'_> {
             Err(CollectError::Account { error, .. }) if error.is_no_answer() => {
                 Err(CollectError::Offline(error))
             }
-            Err(CollectError::Account { error, .. }) if error.is_refusal() => {
-                Err(CollectError::LoginEnded)
+            Err(CollectError::Account { error, .. })
+                if error.is_refusal() || error == CallError::OtherLogin =>
+            {
+                Err(login_ended(&error))
             }
             Err(CollectError::Account { error, .. }) => Err(CollectError::LoginUnclear(error)),
             Err(other) => Err(other),

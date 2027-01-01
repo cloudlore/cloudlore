@@ -254,6 +254,81 @@ fn a_region_that_was_switched_off_is_left_out_with_a_note() {
     assert_eq!(rows(home.path(), REGION), ["eu-west-1"]);
 }
 
+/// In a private network, or behind a firewall, often only the own region can be reached. Each question to
+/// the others takes a minute to fail.
+#[test]
+fn a_region_that_gives_no_answer_is_left_out_and_named() {
+    let is_open = Arc::new(AtomicBool::new(false));
+    let switch = Arc::clone(&is_open);
+    let aws = FakeAws::start_in_regions(move |region, call, _| {
+        let is_lost = region != "eu-west-1" && !switch.load(Ordering::SeqCst);
+        match (region, call) {
+            (_, "DescribeRegions") => Some(switched_on(&["ap-south-1", "eu-west-1", "us-east-1"])),
+            _ if is_lost => Some((HANGS_UP, String::new())),
+            ("us-east-1", _) => region_with(region, &[], call),
+            _ => region_with(region, &["jobs"], call),
+        }
+    });
+    let home = TempDir::new();
+    let run = |region: &str| {
+        cloudlore(home.path(), &aws.url)
+            .env("AWS_REGION", region)
+            .args(["sync", "--only", "sqs", "--out", "out", "--test-allowlist"])
+            .arg(workspace("testdata/allowlist.toml"))
+            .output()
+            .unwrap()
+    };
+    let output = run("eu-west-1");
+    assert!(output.status.success(), "{output:?}");
+    let note = "No answer from ap-south-1, us-east-1, so nothing there is read.";
+    assert!(contains(&output.stdout, note), "{output:?}");
+    let jobs = ["arn:aws:sqs:eu-west-1:111122223333:jobs"];
+    assert_eq!(rows(home.path(), IDS), jobs);
+    // The five tries of one question, and one of each other.
+    let calls = aws.calls().into_iter().zip(aws.scopes());
+    let lost = calls.filter(|(_, scope)| scope.starts_with("us-east-1/"));
+    assert_eq!(lost.count(), 5 + 6);
+    // The copy says what it does not have.
+    let gaps = "SELECT region || ' ' || call || ': ' || reason FROM coverage
+         WHERE status = 'failed' ORDER BY region";
+    let why = "ListQueues: AWS did not answer in this region, so nothing was asked there";
+    assert_eq!(
+        rows(home.path(), gaps),
+        [format!("ap-south-1 {why}"), format!("us-east-1 {why}")]
+    );
+    assert_eq!(rows(home.path(), REGION), ["eu-west-1"]);
+
+    // Nobody chose that, so the next sync looks again.
+    is_open.store(true, Ordering::SeqCst);
+    let output = run("eu-west-1");
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(rows(home.path(), REGION), ["ap-south-1,eu-west-1"]);
+    assert_eq!(rows(home.path(), IDS).len(), 2);
+    // Now the copy has it, and a copy without it must not replace that one.
+    is_open.store(false, Ordering::SeqCst);
+    let output = sync(home.path(), &aws, &["--choose"]);
+    assert!(!output.status.success(), "{output:?}");
+    assert_eq!(rows(home.path(), IDS).len(), 2);
+}
+
+/// In a private network each service has an address of its own, and some are missing.
+#[test]
+fn a_region_where_one_service_gives_no_answer_is_still_read() {
+    for silent in ["DescribeInstances", "GetResources"] {
+        let aws = FakeAws::start_in_regions(move |region, call, _| match (region, call) {
+            (_, "DescribeRegions") => Some(switched_on(&["eu-west-1", "us-east-1"])),
+            ("eu-west-1", call) if call == silent => Some((HANGS_UP, String::new())),
+            ("eu-west-1", _) => region_with(region, &["jobs"], call),
+            _ => region_with(region, &[], call),
+        });
+        let home = TempDir::new();
+        let output = sync(home.path(), &aws, &[]);
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(rows(home.path(), REGION), ["eu-west-1"], "{silent}");
+        assert_eq!(rows(home.path(), IDS).len(), 1, "{silent}");
+    }
+}
+
 /// `--choose` looks again, and must not forget what the copy has if one region does not answer.
 #[test]
 fn looking_again_never_drops_a_region_of_the_copy_silently() {

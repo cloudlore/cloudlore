@@ -501,18 +501,15 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
             .map(String::as_str),
         _ => None,
     };
-    let login = Login::start(profile, first).await?;
-    let mut client = Client::new(
-        work.allowlist,
-        login.endpoint,
-        login.credentials,
-        &login.region,
-    )?;
+    let login =
+        progress::with_note(progress::LOGIN_NOTE, Box::pin(Login::start(profile, first))).await?;
+    let mut client = Client::new(work.allowlist, login.endpoint, login.keys, &login.region)?;
     if work.is_verbose {
         let start = Instant::now();
         client = client.watched(move |sent| progress::show_request(sent, start.elapsed()));
     }
-    let account = Sync::start(&client, &work.plans, work.strict).await;
+    let account = Sync::start(&client, &work.plans, work.strict);
+    let account = progress::with_note("Still waiting for AWS to answer.", account).await;
     if let Err(CollectError::NotReadOnly(_)) = account {
         let [allow, deny] = read_only_policies();
         println!("A role with only these two policies works. The first one:\n\n{allow}");
@@ -527,6 +524,7 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
     );
     let own = login.has_region.then_some(login.region.as_str());
     let before = regions::of_copy(&work.out, account.account());
+    let mut no_answer = BTreeSet::new();
     let (regions, is_known) = match wanted {
         Wanted::These(names) => (names, true),
         Wanted::SameAsBefore if !before.is_empty() => {
@@ -537,6 +535,13 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
             match regions::find(&account, own, &before).await? {
                 Found::These(regions) => (regions, true),
                 Found::OnlySetup(region) => (BTreeSet::from([region]), false),
+                Found::Partly {
+                    regions,
+                    no_answer: silent,
+                } => {
+                    no_answer = silent;
+                    (regions, false)
+                }
                 Found::NoneChosen => {
                     println!("No region chosen, so nothing was copied.");
                     return Ok(false);
@@ -548,7 +553,10 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
     println!("Reading {} ...", names.join(", "));
     let bar = progress::Bar::new(!work.is_verbose);
     let show = |progress: Progress<'_>| bar.set(progress);
-    let mut snapshot = bar.during(account.collect(&regions, &show)).await?;
+    let is_asking = || client.is_waiting_for_keys();
+    let mut snapshot = bar
+        .during(is_asking, account.collect(&regions, &no_answer, &show))
+        .await?;
     if is_known {
         let known = (REGIONS_KNOWN.to_owned(), "true".to_owned());
         snapshot.meta.extend([known]);

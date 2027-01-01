@@ -1,19 +1,23 @@
 //! Finds AWS profiles and logs in with one, using the user's own AWS setup.
 
 mod error;
+mod keys;
 
 use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::net::IpAddr;
+use std::time::Duration;
 
 use aws_config::profile::{self, ProfileFileCredentialsProvider};
 use aws_config::provider_config::ProviderConfig;
+use aws_config::retry::RetryConfig;
+use aws_config::timeout::TimeoutConfig;
 use aws_config::{BehaviorVersion, Region, SdkConfig};
 use aws_credential_types::Credentials;
 use aws_credential_types::credential_feature::AwsCredentialFeature;
-use aws_credential_types::provider::ProvideCredentials;
 use aws_credential_types::provider::error::CredentialsError;
+use aws_credential_types::provider::{ProvideCredentials, SharedCredentialsProvider};
 use aws_runtime::env_config::file::EnvConfigFiles;
 use aws_smithy_http_client::Connector;
 use aws_smithy_http_client::proxy::ProxyConfig;
@@ -23,12 +27,19 @@ use aws_types::os_shim_internal::{Env, Fs};
 use hyper_util::client::proxy::matcher::Matcher;
 use url::{Host, Url};
 
-use crate::client::{Certificates, Endpoint, EndpointError, check_region_name};
+use crate::client::{Certificates, Endpoint, EndpointError, check_region_name, plain_url};
 
-use error::{UNUSUAL, is_usual, why};
+use error::{Mistake, is_usual, unusual, why};
 
 pub use error::LoginError;
+pub use keys::Keys;
+pub(crate) use keys::{Caller, Need, end_soon, have_ended};
 
+/// The variables that name the files with profiles, and where these files usually are.
+const CONFIG_FILES: [(&str, &str); 2] = [
+    ("AWS_CONFIG_FILE", "~/.aws/config"),
+    ("AWS_SHARED_CREDENTIALS_FILE", "~/.aws/credentials"),
+];
 const METADATA_ENDPOINT: &str = "ec2_metadata_service_endpoint";
 /// Other addresses are refused, so a login that needs a proxy only works with one of these.
 const PROXY_VARIABLES: [[&str; 2]; 2] =
@@ -45,12 +56,9 @@ pub const START_REGION: &str = "us-east-1";
 /// Which profiles the AWS library leaves out because of their name, and why. Nothing if there are
 /// none, or if a file cannot be read, which [`profiles`] reports.
 pub fn left_out_profiles() -> Option<String> {
-    let files = [
-        ("AWS_CONFIG_FILE", "~/.aws/config", Some("profile")),
-        ("AWS_SHARED_CREDENTIALS_FILE", "~/.aws/credentials", None),
-    ];
+    let prefixes = [Some("profile"), None];
     let mut names: Vec<String> = Vec::new();
-    for (setting, usual, prefix) in files {
+    for ((setting, usual), prefix) in CONFIG_FILES.into_iter().zip(prefixes) {
         let path = variable(setting).unwrap_or_else(|| usual.to_owned());
         let path = match (path.strip_prefix("~/"), env::home_dir()) {
             (Some(rest), Some(home)) => home.join(rest),
@@ -78,7 +86,7 @@ pub fn left_out_profiles() -> Option<String> {
             }
         }
     }
-    (!names.is_empty()).then(|| format!("Left out: {}. {UNUSUAL}", names.join(", ")))
+    (!names.is_empty()).then(|| format!("Left out: {}. {}", names.join(", "), unusual()))
 }
 
 /// A profile as written in the user's config files. Reading it does not contact AWS.
@@ -90,6 +98,8 @@ pub struct Profile {
     pub account: Option<String>,
     /// Nothing if the setting is missing or empty.
     pub region: Option<String>,
+    /// Where AWS's portal for the login is. The profile has it, or its `sso-session`.
+    sso_region: Option<String>,
     /// The profile whose login this one builds on.
     source: Option<String>,
     /// Whether it takes on a role with that login.
@@ -116,6 +126,7 @@ impl Profile {
             name: name.to_owned(),
             account: account.map(str::to_owned),
             region: region.map(str::to_owned),
+            sso_region: None,
             source: None,
             has_role: false,
             token_file: None,
@@ -139,7 +150,7 @@ impl Profile {
 pub async fn profiles() -> Result<Vec<Profile>, LoginError> {
     let load = async |files: EnvConfigFiles| {
         let set = profile::load(&Fs::real(), &Env::real(), &files, None).await;
-        set.map_err(|_| LoginError::Files)
+        set.map_err(|error| LoginError::Files(Mistake::of(&error)))
     };
     let set = load(EnvConfigFiles::default()).await?;
     let credentials = EnvConfigFiles::builder().include_default_credentials_file(true);
@@ -168,8 +179,12 @@ pub async fn profiles() -> Result<Vec<Profile>, LoginError> {
                 // Without a role, the CLI does not look at this.
                 (has(CREDENTIAL_SOURCE), CREDENTIAL_SOURCE),
             ];
+            let session = get("sso_session");
+            let session = session.and_then(|session| set.sso_session(&session));
+            let of_session = session.and_then(|session| session.get("sso_region"));
             Some(Profile {
                 name: name.to_owned(),
+                sso_region: of_session.map(str::to_owned).or_else(|| get("sso_region")),
                 has_role: has("role_arn") && !has_token,
                 token_file: get("web_identity_token_file"),
                 logins: logins
@@ -200,7 +215,7 @@ pub async fn profiles() -> Result<Vec<Profile>, LoginError> {
 /// A login, and where to send requests with it.
 pub struct Login {
     /// No call was made with them yet, so AWS may still refuse them.
-    pub credentials: Credentials,
+    pub keys: Keys,
     /// [`START_REGION`] if nothing says a region.
     pub region: String,
     /// Whether the user or their setup named it.
@@ -227,10 +242,14 @@ impl Login {
         // Before anything is sent. The login itself also talks to AWS, and would go to a bad
         // address too.
         refuse_other_addresses(&chain)?;
+        if profile.is_none() && has_half_keys() {
+            return Err(LoginError::HalfKeys);
+        }
         // Keys in environment variables normally win over the profile.
         let uses_profile = profile.is_some() || !has_keys_in_variables();
         if uses_profile {
             refuse_two_logins(&chain)?;
+            check_sso_region(&chain)?;
         }
         refuse_role_and_profile(profile, &chain)?;
 
@@ -261,6 +280,10 @@ impl Login {
         let load = |region: Option<String>| {
             let mut loader = aws_config::defaults(BehaviorVersion::latest())
                 .http_client(http.clone())
+                .timeout_config(time_limits())
+                // Otherwise the library reads the settings for it, and panics if it does not know a
+                // value, such as `legacy`.
+                .retry_config(RetryConfig::standard())
                 .profile_name(&current);
             if let Some(region) = region {
                 loader = loader.region(Region::new(region));
@@ -278,18 +301,34 @@ impl Login {
         let region = config.region().cloned();
         let region = region.unwrap_or_else(|| Region::from_static(START_REGION));
 
-        let credentials = credentials(profile, &region, http, &config)
-            .await
+        let start = match source_of_keys(profile, &region, http, &config) {
+            Some(source) => source
+                .provide_credentials()
+                .await
+                .map(|keys| (keys, source)),
+            None => Err(CredentialsError::not_loaded_no_source()),
+        };
+        let (keys, source) = start
             .map_err(|error| why(&error, &chain, &known, wanted, region.as_ref(), proxy_place))?;
 
         Ok(Self {
-            source: source(&credentials, &current),
-            credentials,
+            source: source_name(&keys, &current),
+            keys: Keys::new(keys, source),
             region: region.as_ref().to_owned(),
             has_region,
             endpoint,
         })
     }
+}
+
+/// For each try of a request to AWS that the login makes. There are three. The AWS library sets no limit
+/// for an answer. None of this is about the program in `credential_process`, which can wait for a
+/// person.
+fn time_limits() -> TimeoutConfig {
+    TimeoutConfig::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .operation_attempt_timeout(Duration::from_secs(20))
+        .build()
 }
 
 /// The region that the user or their setup names.
@@ -312,39 +351,34 @@ fn chosen_region(
         .or_else(|| chain.iter().find_map(|profile| profile.region.clone()))
 }
 
-/// The login of the profile that the user picked, or else what the AWS library finds.
-async fn credentials(
+/// Gives the keys of the profile that the user picked, or else those that the AWS library finds.
+fn source_of_keys(
     profile: Option<&str>,
     region: &Region,
     http: SharedHttpClient,
     config: &SdkConfig,
-) -> Result<Credentials, CredentialsError> {
-    match profile {
-        // The user picked this profile, so using another account would be a nasty surprise.
-        Some(name) => {
-            let settings = ProviderConfig::without_region()
-                .with_region(Some(region.clone()))
-                .with_http_client(http);
-            ProfileFileCredentialsProvider::builder()
-                .configure(&settings)
-                .profile_name(name)
-                .build()
-                .provide_credentials()
-                .await
-        }
-        None => match config.credentials_provider() {
-            Some(provider) => provider.provide_credentials().await,
-            None => Err(CredentialsError::not_loaded_no_source()),
-        },
-    }
+) -> Option<SharedCredentialsProvider> {
+    let Some(name) = profile else {
+        return config.credentials_provider();
+    };
+    // The user picked this profile, so using another account would be a nasty surprise.
+    let settings = ProviderConfig::without_region()
+        .with_region(Some(region.clone()))
+        .with_http_client(http)
+        .with_timeout_config(time_limits())
+        .with_retry_config(RetryConfig::standard());
+    let source = ProfileFileCredentialsProvider::builder()
+        .configure(&settings)
+        .profile_name(name);
+    Some(SharedCredentialsProvider::new(source.build()))
 }
 
 /// Where a login comes from, as the user knows it.
-fn source(credentials: &Credentials, profile: &str) -> String {
+fn source_name(keys: &Credentials, profile: &str) -> String {
     use AwsCredentialFeature::{
         CredentialsEnvVars, CredentialsHttp, CredentialsImds, CredentialsProfile,
     };
-    let from = credentials.get_property::<Vec<AwsCredentialFeature>>();
+    let from = keys.get_property::<Vec<AwsCredentialFeature>>();
     let is = |one: &AwsCredentialFeature| from.is_some_and(|all| all.contains(one));
     // A profile can also use one of the others.
     if is(&CredentialsProfile) {
@@ -401,8 +435,20 @@ fn has_role_in_variables() -> bool {
 
 /// The same variables that the AWS library looks at.
 fn has_keys_in_variables() -> bool {
-    let is_set = |name| set(name).is_some_and(|value| !value.trim().is_empty());
-    is_set("AWS_ACCESS_KEY_ID") && (is_set("AWS_SECRET_ACCESS_KEY") || is_set("SECRET_ACCESS_KEY"))
+    has_text("AWS_ACCESS_KEY_ID") && has_secret_key()
+}
+
+/// The AWS library would pass over them without a word and take another login.
+fn has_half_keys() -> bool {
+    has_text("AWS_ACCESS_KEY_ID") && !has_secret_key()
+}
+
+fn has_secret_key() -> bool {
+    has_text("AWS_SECRET_ACCESS_KEY") || has_text("SECRET_ACCESS_KEY")
+}
+
+fn has_text(name: &str) -> bool {
+    set(name).is_some_and(|value| !value.trim().is_empty())
 }
 
 /// The address that the user wants instead of AWS, and the name of the setting. One that cannot be
@@ -466,6 +512,22 @@ fn refuse_two_logins(chain: &[&Profile]) -> Result<(), LoginError> {
         };
     }
     Ok(())
+}
+
+/// The AWS library says that the login has ended if it cannot use the name.
+fn check_sso_region(chain: &[&Profile]) -> Result<(), LoginError> {
+    let Some(last) = chain.last() else {
+        return Ok(());
+    };
+    let is_portal = |login: &&str| login.starts_with("sso_");
+    let region = last.sso_region.as_deref();
+    let region = region.filter(|_| last.logins.first().is_some_and(is_portal));
+    region.map_or(Ok(()), |region| {
+        check_region_name(region).map_err(|error| LoginError::SsoRegion {
+            name: last.name.clone(),
+            error,
+        })
+    })
 }
 
 /// The role in the variables and the login of the profile can be of two accounts.
@@ -607,8 +669,12 @@ fn http_client(
             if address.to_ascii_lowercase().starts_with("socks") {
                 return Err(LoginError::Socks(place));
             }
+            // As the requests to AWS read it. The library behind `ProxyConfig` ends a password at
+            // the first `@`.
+            let address = Url::parse(&with_scheme(address));
+            let address = address.map_err(|_| LoginError::Proxy(place))?;
             let proxy =
-                ProxyConfig::https(with_scheme(address)).map_err(|_| LoginError::Proxy(place))?;
+                ProxyConfig::https(address.as_str()).map_err(|_| LoginError::Proxy(place))?;
             proxy.no_proxy(no_proxy(variable))
         }
     };
@@ -631,7 +697,7 @@ fn http_client(
 
 /// Whether an address is on this machine, or one of `own`.
 fn is_here_or(address: &str, own: &[&str]) -> bool {
-    let Ok(url) = Url::parse(address) else {
+    let Some(url) = plain_url(address) else {
         return false;
     };
     let ip = match url.host() {

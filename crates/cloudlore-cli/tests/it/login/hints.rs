@@ -1,9 +1,15 @@
 //! What the error says when a login or a setting does not work.
 
-use std::fs;
+use std::net::TcpListener;
+use std::process::Stdio;
 use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+use std::{fs, thread};
 
-use super::{KEYS, ROLE, refused, refused_with, stranger};
+use serde_json::json;
+
+use super::renewal::{login_session, time_in};
+use super::{KEYS, ROLE, command, refused, refused_with, stranger, synced};
 use crate::common::{FakeAws, TempDir};
 
 #[test]
@@ -249,6 +255,131 @@ fn a_busy_aws_is_not_called_a_refusal() {
     }
 }
 
+const NOT_LOGGED_IN: &str = "you are not logged in to AWS";
+const PAGE: &str = "<html>canary-text</html>";
+
+/// A login of the AWS CLI gets new keys every few minutes. This must not look like an ended login if
+/// only the network is down, and the reverse.
+#[test]
+fn a_login_of_the_aws_cli_that_cannot_be_renewed_says_why() {
+    let refused = |name: &str, value: &str| {
+        let home = TempDir::new();
+        let config = login_session(home.path(), 60);
+        let output = command(home.path(), &config, &[(name, value)])
+            .output()
+            .unwrap();
+        assert!(!output.status.success(), "{output:?}");
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(!error.contains("aws login"), "{error}");
+        assert!(!error.contains("canary-text"), "{error}");
+        error
+    };
+    let dead = "http://127.0.0.1:1";
+    for name in ["HTTPS_PROXY", "AWS_ENDPOINT_URL"] {
+        let error = refused(name, dead);
+        assert!(error.contains("could not reach AWS to log in"), "{error}");
+    }
+    let denied =
+        |why| json!({"__type": "AccessDeniedException", "error": why, "message": "canary-text"});
+    for (status, body, expected) in [
+        (400, denied("TOKEN_EXPIRED").to_string(), NOT_LOGGED_IN),
+        (
+            400,
+            denied("USER_CREDENTIALS_CHANGED").to_string(),
+            NOT_LOGGED_IN,
+        ),
+        (
+            400,
+            denied("INSUFFICIENT_PERMISSIONS").to_string(),
+            "may not get new keys",
+        ),
+        (503, "{}".to_owned(), "AWS did not answer the login"),
+        (200, PAGE.to_owned(), "does not look like one of AWS"),
+        (403, PAGE.to_owned(), "does not look like one of AWS"),
+    ] {
+        let aws = FakeAws::start_with_one_answer(status, body.leak());
+        let error = refused("AWS_ENDPOINT_URL", &aws.url);
+        assert!(error.contains(expected), "{expected}: {error}");
+        assert_eq!(aws.calls()[0], "/v1/token");
+    }
+}
+
+/// The AWS library does not say why it got no new token.
+#[test]
+fn an_sso_session_that_cannot_be_renewed_may_lack_a_network() {
+    let config = "[default]\nregion = us-east-1\nsso_session = s\nsso_account_id = 111122223333\n\
+        sso_role_name = reader\n[sso-session s]\nsso_region = us-east-1\n\
+        sso_start_url = https://x.example/start\n";
+    let token = json!({
+        "accessToken": "canary-text", "expiresAt": "2020-01-01T00:00:00Z", "region": "us-east-1",
+        "startUrl": "https://x.example/start", "clientId": "c", "clientSecret": "canary-text",
+        "registrationExpiresAt": time_in(9999), "refreshToken": "canary-text",
+    });
+    let home = TempDir::new();
+    let mut command = command(
+        home.path(),
+        config,
+        &[("HTTPS_PROXY", "http://127.0.0.1:1")],
+    );
+    let cache = home.path().join(".aws/sso/cache");
+    fs::create_dir_all(&cache).unwrap();
+    let file = cache.join("a0f1490a20d0211c997b44bc357e1972deab8ae3.json");
+    fs::write(file, token.to_string()).unwrap();
+    let output = command.output().unwrap();
+    assert!(!output.status.success(), "{output:?}");
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert!(error.contains(NOT_LOGGED_IN), "{error}");
+    let hint = "check the network and the proxy in HTTPS_PROXY";
+    assert!(error.contains(hint), "{error}");
+    assert!(!error.contains("sso login"), "{error}");
+    assert!(!error.contains("canary-text"), "{error}");
+}
+
+/// Such as the page on which a hotel or a proxy wants a password.
+#[test]
+fn an_answer_that_is_not_from_aws_is_no_ended_login() {
+    let role = ("AWS_PROFILE", "role");
+    for status in [200, 302, 403, 407] {
+        let aws = FakeAws::start_with_one_answer(status, PAGE);
+        let error = refused(ROLE, &[role, ("AWS_ENDPOINT_URL", &aws.url)]);
+        assert!(
+            error.contains("does not look like one of AWS"),
+            "{status}: {error}"
+        );
+        assert!(!error.contains("canary-text"), "{error}");
+    }
+}
+
+#[test]
+fn a_wrong_clock_or_region_is_named() {
+    let answer = |code: &str| {
+        let error = format!("<Error><Code>{code}</Code><Message>canary-text</Message></Error>");
+        let text = format!("<ErrorResponse>{error}</ErrorResponse>");
+        FakeAws::start_with_one_answer(403, text.leak())
+    };
+    let keys = format!("[default]\n{KEYS}");
+    let role = ("AWS_PROFILE", "role");
+    let clock = "the clock of this computer";
+    let region = "region \"ap-east-1\"";
+    for (code, expected) in [
+        ("RequestExpired", clock),
+        ("RequestTimeTooSkewed", clock),
+        ("InvalidClientTokenId", region),
+        ("RegionDisabledException", region),
+    ] {
+        let aws = answer(code);
+        let url = ("AWS_ENDPOINT_URL", &*aws.url);
+        let there = ["--region", "ap-east-1"];
+        for error in [
+            refused_with(ROLE, &[role, url], &there),
+            refused_with(&keys, &[url], &there),
+        ] {
+            assert!(error.contains(expected), "{code}: {error}");
+            assert!(!error.contains("canary-text"), "{error}");
+        }
+    }
+}
+
 #[test]
 fn settings_that_are_missing_are_not_an_ended_login() {
     let config = "[default]\nregion = us-east-1\nsso_start_url = https://x.example/start\n\
@@ -263,6 +394,71 @@ fn settings_that_are_missing_are_not_an_ended_login() {
     }
 }
 
+/// `sso_region` says where AWS's portal is.
+#[test]
+fn a_wrong_region_of_sso_is_named_before_anything_is_sent() {
+    let (proxy, seen) = stranger();
+    let account = "sso_account_id = 111122223333\nsso_role_name = reader\n";
+    let portal = "sso_start_url = https://x.example/start\n";
+    for region in ["us_east_1", "eu-west-1x", "cn-north-1"] {
+        let portal = format!("sso_region = {region}\n{portal}");
+        for config in [
+            format!("[default]\nregion = us-east-1\n{portal}{account}"),
+            format!(
+                "[default]\nregion = us-east-1\nsso_session = s\n{account}[sso-session s]\n{portal}"
+            ),
+        ] {
+            let error = refused(&config, &[("HTTPS_PROXY", &proxy)]);
+            let expected = format!("sso_region of the profile \"default\" is wrong: {region:?}");
+            assert!(error.contains(&expected), "{error}");
+        }
+    }
+    assert_eq!(seen.load(Ordering::SeqCst), 0);
+}
+
+/// The AWS CLI stops here too. Another login could be of another account.
+#[test]
+fn half_a_login_in_variables_is_refused() {
+    let aws = super::aws();
+    let url = ("AWS_ENDPOINT_URL", &*aws.url);
+    let config = format!("[default]\n{KEYS}");
+    let half = ("AWS_ACCESS_KEY_ID", "canary-text");
+    for secret in [&[][..], &[("AWS_SECRET_ACCESS_KEY", "")]] {
+        let error = refused(&config, &[&[url, half][..], secret].concat());
+        let expected = "AWS_ACCESS_KEY_ID is set, but AWS_SECRET_ACCESS_KEY is not";
+        assert!(error.contains(expected), "{error}");
+        assert!(!error.contains("canary-text"), "{error}");
+    }
+    assert!(aws.calls().is_empty(), "{:?}", aws.calls());
+    // The user picked this one, so the variables do not count.
+    synced(&config, &[url, half], &["--profile", "default"]);
+    synced(&config, &[url, ("AWS_ACCESS_KEY_ID", "")], &[]);
+}
+
+#[test]
+fn a_config_file_that_cannot_be_read_is_named_with_its_line() {
+    let broken = "[default]\nregion = us-east-1\ncanary-text\n";
+    let error = refused(broken, &[]);
+    assert!(error.contains("a mistake in line 3 of /"), "{error}");
+    assert!(error.contains("/.aws/config."), "{error}");
+    assert!(!error.contains("canary-text"), "{error}");
+    let home = TempDir::new();
+    let file = home.path().join("credentials");
+    fs::write(&file, broken).unwrap();
+    let file = file.to_str().unwrap();
+    let error = refused(
+        &format!("[default]\n{KEYS}"),
+        &[("AWS_SHARED_CREDENTIALS_FILE", file)],
+    );
+    assert!(error.contains(&format!("line 3 of {file}")), "{error}");
+    assert!(!error.contains("canary-text"), "{error}");
+    // Here the line is not known.
+    let half = "[default]\nregion = us-east-1\naws_access_key_id = canary-text\n";
+    let error = refused(half, &[("AWS_SHARED_CREDENTIALS_FILE", "/nowhere/file")]);
+    let expected = "Check ~/.aws/config and the file in AWS_SHARED_CREDENTIALS_FILE.";
+    assert!(error.contains(expected), "{error}");
+}
+
 /// The AWS library leaves these out without a word.
 #[test]
 fn a_profile_with_an_unusual_name_says_why_it_does_not_work() {
@@ -275,4 +471,64 @@ fn a_profile_with_an_unusual_name_says_why_it_does_not_work() {
     );
     let error = refused_with(&config, &[], &["--profile", "team"]);
     assert!(!error.contains("unusual"), "{error}");
+}
+
+/// The AWS library knows fewer values than the AWS CLI, and panics if it finds another one.
+#[test]
+fn settings_for_retries_never_stop_a_sync() {
+    let aws = FakeAws::start(|_, _| (200, super::NO_QUEUES.to_owned()));
+    let url = ("AWS_ENDPOINT_URL", &*aws.url);
+    for (name, value) in [
+        ("retry_mode", "legacy"),
+        ("retry_mode", "nonsense"),
+        ("max_attempts", "0"),
+        ("max_attempts", "-1"),
+        ("max_attempts", "x"),
+        ("max_attempts", " 3"),
+    ] {
+        let config = format!("[default]\n{KEYS}{name} = {value}\n");
+        synced(&config, &[url], &[]);
+        let variable = format!("AWS_{}", name.to_uppercase());
+        synced(
+            &format!("[default]\n{KEYS}"),
+            &[url, (&variable, value)],
+            &[],
+        );
+    }
+}
+
+/// A connection can stay open although nothing comes back, such as after a change of the network.
+#[test]
+fn a_login_that_gets_no_answer_says_so_and_ends() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    // Takes every connection and never says a word.
+    thread::spawn(move || listener.incoming().collect::<Vec<_>>());
+    let url = ("AWS_ENDPOINT_URL", &*url);
+    let named = [("AWS_PROFILE", "role"), url];
+    let start = Instant::now();
+    // Both at once, because it takes a minute.
+    let children = [(&named[..], &[][..]), (&[url], &["--profile", "role"])];
+    let children = children.map(|(variables, arguments)| {
+        let home = TempDir::new();
+        let mut command = command(home.path(), ROLE, variables);
+        let command = command.args(arguments).stderr(Stdio::piped());
+        (command.spawn().unwrap(), home)
+    });
+    for (mut child, _home) in children {
+        while child.try_wait().unwrap().is_none() {
+            if start.elapsed() > Duration::from_secs(100) {
+                child.kill().unwrap();
+                panic!("still waiting after 100 seconds");
+            }
+            thread::sleep(Duration::from_millis(200));
+        }
+        let output = child.wait_with_output().unwrap();
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            error.starts_with("Still waiting for the AWS login"),
+            "{error}"
+        );
+        assert!(error.contains("could not reach AWS to log in"), "{error}");
+    }
 }

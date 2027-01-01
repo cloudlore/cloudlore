@@ -14,9 +14,8 @@ use crate::missing::{self, Known};
 use crate::rules::{LinkRule, Plan, VersionUse};
 
 impl Sync<'_> {
-    pub(super) fn merge(&self, runs: Vec<Run<'_>>) -> Snapshot {
-        let mut regions: Vec<&str> = runs.iter().map(|run| run.reader.client.region()).collect();
-        regions.sort_unstable();
+    /// `regions` are those that were read. The others only have gaps.
+    pub(super) fn merge(&self, runs: Vec<Run<'_>>, regions: &[&str]) -> Snapshot {
         let services: Vec<&str> = self.plans.iter().map(|p| p.service.name.as_str()).collect();
         let mut meta = BTreeMap::from(
             [

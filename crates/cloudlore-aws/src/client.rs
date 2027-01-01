@@ -20,7 +20,7 @@ use url::{Host, Url};
 
 use crate::allowlist::{Allowlist, ApprovedCall, Refused};
 use crate::format;
-use crate::login::proxy_in_variables;
+use crate::login::{Caller, Keys, Need, end_soon, have_ended, proxy_in_variables};
 use crate::rules::{Call, Protocol, Service};
 
 const ATTEMPTS: u32 = 5;
@@ -70,7 +70,9 @@ pub enum EndpointError {
     #[error("{0} is not a valid address. It has to look like http://127.0.0.1:9297")]
     Invalid(String),
     /// The host that was refused.
-    #[error("cloudlore only talks to AWS or to this machine, not to {0}")]
+    #[error(
+        "cloudlore only talks to AWS, or to this machine as 127.0.0.1 or localhost, not to {0}"
+    )]
     NotLocal(String),
     /// The file is missing, has none, or has one that does not work.
     #[error("the certificates in AWS_CA_BUNDLE cannot be read")]
@@ -112,8 +114,10 @@ impl Endpoint {
         certificates: Certificates,
     ) -> Result<Self, EndpointError> {
         let invalid = || EndpointError::Invalid(setting.to_owned());
-        let url = Url::parse(address).map_err(|_| invalid())?;
-        if !matches!(url.scheme(), "http" | "https") {
+        let url = plain_url(address).ok_or_else(invalid)?;
+        // The login would use a path, and the calls would not.
+        let is_bare = url.path() == "/" && url.query().is_none() && url.fragment().is_none();
+        if !matches!(url.scheme(), "http" | "https") || !is_bare {
             return Err(invalid());
         }
         let local = match url.host() {
@@ -127,6 +131,21 @@ impl Endpoint {
         }
         Ok(Self::Local { url, certificates })
     }
+}
+
+/// Reads an address, but only if nobody can read its host in another way. The AWS library gets the text
+/// and not what was read here, and for macOS 0177.0.0.1 is 177.0.0.1, somewhere in the internet. So
+/// the scheme and the host must be written as they were read, without a user or a password, and only
+/// a port may come behind them.
+pub(crate) fn plain_url(address: &str) -> Option<Url> {
+    let url = Url::parse(address).ok()?;
+    let start = format!("{}://{}", url.scheme(), url.host_str()?);
+    let (found, rest) = address.split_at_checked(start.len())?;
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let port = rest.get(..end)?;
+    let is_port = |text: &str| text.bytes().all(|b| b.is_ascii_digit());
+    let is_plain = port.is_empty() || port.strip_prefix(':').is_some_and(is_port);
+    (is_plain && found.eq_ignore_ascii_case(&start)).then_some(url)
 }
 
 /// Why a call did not give an answer. Never holds response data.
@@ -167,6 +186,9 @@ pub enum CallError {
     /// Those regions have other addresses and other ARNs. Nothing was sent.
     #[error("AWS China and GovCloud are not supported yet")]
     Partition,
+    /// The keys ended, and the new ones are of another account, role or user.
+    #[error("the new keys of the login are not of the same account and role as the old ones")]
+    OtherLogin,
 }
 
 /// What some of AWS's error codes mean. It refuses requests that are more than a few minutes old, and
@@ -203,15 +225,22 @@ impl CallError {
 
     /// The login stopped working, so every later call would fail too.
     pub fn is_login_problem(&self) -> bool {
+        self.says_ended()
+            || *self == Self::OtherLogin
+            || matches!(self, Self::Aws { code, .. } if matches!(
+                code.as_str(),
+                "InvalidClientTokenId"
+                    | "UnrecognizedClientException"
+                    | "InvalidAccessKeyId"
+                    | "AuthFailure"
+            ))
+    }
+
+    /// The time of the keys is over. EC2 says `RequestExpired`, which can also mean a wrong clock.
+    fn says_ended(&self) -> bool {
         matches!(self, Self::Aws { code, .. } if matches!(
             code.as_str(),
-            "ExpiredToken"
-                | "ExpiredTokenException"
-                | "RequestExpired"
-                | "InvalidClientTokenId"
-                | "UnrecognizedClientException"
-                | "InvalidAccessKeyId"
-                | "AuthFailure"
+            "ExpiredToken" | "ExpiredTokenException" | "RequestExpired"
         ))
     }
 
@@ -262,7 +291,8 @@ impl CallError {
         matches!(self, Self::Aws { .. } | Self::Status(_)) && !self.is_temporary()
     }
 
-    fn is_temporary(&self) -> bool {
+    /// The same request can work later.
+    pub(crate) fn is_temporary(&self) -> bool {
         self.is_throttling()
             || match self {
                 Self::Aws { status, .. } | Self::Status(status) => *status >= 500,
@@ -301,8 +331,11 @@ pub struct Client {
     http: reqwest::Client,
     allowlist: Arc<Allowlist>,
     endpoint: Endpoint,
-    credentials: Credentials,
+    /// Shared by all regions.
+    keys: Arc<Keys>,
     region: String,
+    /// Where the login is known to work.
+    start_region: String,
     /// No request starts before this moment. Set when AWS says that we are too fast, because the
     /// account's own systems share its limits.
     not_before: Mutex<Instant>,
@@ -324,7 +357,7 @@ impl Client {
     pub fn new(
         allowlist: Allowlist,
         endpoint: Endpoint,
-        credentials: Credentials,
+        keys: impl Into<Keys>,
         region: &str,
     ) -> Result<Self, CallError> {
         if allowlist.is_local_only() && !matches!(endpoint, Endpoint::Local { .. }) {
@@ -356,8 +389,9 @@ impl Client {
             allowlist: Arc::new(allowlist),
             in_flight: Arc::new(Semaphore::new(IN_FLIGHT)),
             endpoint,
-            credentials,
+            keys: Arc::new(keys.into()),
             region: region.to_owned(),
+            start_region: region.to_owned(),
             not_before: Mutex::new(Instant::now()),
             next: Mutex::new(HashMap::new()),
         })
@@ -372,8 +406,9 @@ impl Client {
             allowlist: Arc::clone(&self.allowlist),
             in_flight: Arc::clone(&self.in_flight),
             endpoint: self.endpoint.clone(),
-            credentials: self.credentials.clone(),
+            keys: Arc::clone(&self.keys),
             region: region.to_owned(),
+            start_region: self.start_region.clone(),
             not_before: Mutex::new(Instant::now()),
             next: Mutex::new(HashMap::new()),
         })
@@ -384,6 +419,17 @@ impl Client {
     pub fn watched(mut self, watch: impl Fn(&Sent<'_>) + Send + Sync + 'static) -> Self {
         self.watch = Some(Arc::new(watch));
         self
+    }
+
+    /// Whether the source of the login is asked for new keys right now. It can ask a person, and all
+    /// requests wait for it.
+    pub fn is_waiting_for_keys(&self) -> bool {
+        self.keys.is_waiting()
+    }
+
+    /// New keys must be of this caller.
+    pub(crate) fn belongs_to(&self, caller: &Caller) {
+        self.keys.belong_to(caller);
     }
 
     /// The region that the user chose, or the one given to `in_region`.
@@ -407,7 +453,8 @@ impl Client {
         self.call_from(1, service, call, place, input).await
     }
 
-    /// For a request that got no answer in all its tries. If it gets none now, that is final.
+    /// For a request that got no answer in all its tries, or if another one to the same region did not.
+    /// If it gets none now, that is final.
     pub(crate) async fn call_once_more(
         &self,
         service: &Service,
@@ -419,8 +466,56 @@ impl Client {
             .await
     }
 
+    /// With new keys if the old ones end. Then it starts again.
     async fn call_from(
         &self,
+        first: u32,
+        service: &Service,
+        call: &Call,
+        place: Place<'_>,
+        input: &Map<String, Value>,
+    ) -> Result<Value, CallError> {
+        let mut keys = self.keys.current().await;
+        if end_soon(&keys)
+            && let Some(new) = self.new_keys(&keys, Need::Soon).await?
+        {
+            keys = new;
+        }
+        let answer = self.call_with(&keys, first, service, call, place, input);
+        let answer = answer.await;
+        let is_end =
+            |error: &CallError| error.says_ended() || error.is_login_problem() && have_ended(&keys);
+        if answer.as_ref().is_err_and(is_end)
+            && let Some(new) = self.new_keys(&keys, Need::Now).await?
+        {
+            let again = self.call_with(&new, first, service, call, place, input);
+            return again.await;
+        }
+        answer
+    }
+
+    /// Nothing if there are none, and then the answer to the old ones counts.
+    async fn new_keys(
+        &self,
+        old: &Arc<Credentials>,
+        need: Need,
+    ) -> Result<Option<Arc<Credentials>>, CallError> {
+        let caller_of = async |new: &Credentials| {
+            let sts = Service::sts().map_err(|_| CallError::BadInput)?;
+            let place = Place {
+                account: "",
+                region: &self.start_region,
+            };
+            let (call, input) = (caller_call(), Map::new());
+            let answer = self.call_with(new, 1, &sts, &call, place, &input);
+            Caller::of(&answer.await?).ok_or(CallError::Unreadable)
+        };
+        self.keys.instead_of(old, need, caller_of).await
+    }
+
+    async fn call_with(
+        &self,
+        keys: &Credentials,
         first: u32,
         service: &Service,
         call: &Call,
@@ -446,7 +541,7 @@ impl Client {
             let http = call.http.as_deref();
             let approved = self.allowlist.check(&service.name, &call.name, http)?;
             let start = Instant::now();
-            let result = self.send(service, approved, call, place, input).await;
+            let result = self.send(keys, service, approved, call, place, input).await;
             drop(permit);
             let error = result.as_ref().err();
             let is_tried_again =
@@ -525,6 +620,7 @@ impl Client {
 
     async fn send(
         &self,
+        keys: &Credentials,
         service: &Service,
         approved: ApprovedCall<'_>,
         call: &Call,
@@ -545,7 +641,7 @@ impl Client {
         };
         let url =
             Url::parse(&format!("{origin}{}", request.path)).map_err(|_| CallError::BadInput)?;
-        let signature = self.sign(service, place, &url, &request)?;
+        let signature = Self::sign(keys, service, place, &url, &request)?;
 
         let method = if request.method == "GET" {
             Method::GET
@@ -590,7 +686,7 @@ impl Client {
     }
 
     fn sign(
-        &self,
+        keys: &Credentials,
         service: &Service,
         place: Place<'_>,
         url: &Url,
@@ -608,7 +704,7 @@ impl Client {
         } else {
             place.region
         };
-        let identity = self.credentials.clone().into();
+        let identity = keys.clone().into();
         let params = v4::SigningParams::builder()
             .identity(&identity)
             .region(region)
@@ -636,6 +732,14 @@ impl Client {
             .headers()
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect())
+    }
+}
+
+/// Says whose login it is. Every login may ask this.
+pub(crate) fn caller_call() -> Call {
+    Call {
+        name: "GetCallerIdentity".to_owned(),
+        ..Call::default()
     }
 }
 

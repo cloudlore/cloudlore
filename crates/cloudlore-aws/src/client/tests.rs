@@ -12,7 +12,11 @@ fn only_the_region_that_was_chosen_is_shown() {
 
 #[test]
 fn only_this_machine_can_replace_aws() {
-    for address in ["http://127.0.0.1:9297", "https://localhost:1"] {
+    for address in [
+        "http://127.0.0.1:9297",
+        "https://localhost:1",
+        "HTTP://LocalHost/",
+    ] {
         assert!(local(address).is_ok(), "{address}");
     }
     for address in [
@@ -21,6 +25,19 @@ fn only_this_machine_can_replace_aws() {
         "https://localhost.example.com",
         "https://127.0.0.1@example.com",
         "http://0.0.0.0:1",
+        // The system can read these as another machine, or ask a name server.
+        "http://0177.0.0.1:1",
+        "http://127.0.0.1.:1",
+        "http://127.1:1",
+        "http://2130706433",
+        "http://%6cocalhost",
+        "http://localhost\\@example.com",
+        "http://localhost:80\\@example.com",
+        "http://local\thost",
+        "http:localhost",
+        "http://user@localhost",
+        " http://localhost",
+        "http://localhost:1 ",
         "ftp://localhost",
         "localhost:9297",
         "",
@@ -210,18 +227,17 @@ fn errors_are_sorted_by_what_to_do_next() {
 /// S3 refuses requests without the hash of the body.
 #[test]
 fn only_s3_gets_the_hash_of_the_body() {
-    let local = local("http://127.0.0.1:1").unwrap();
-    let client = client(local, "us-east-1").unwrap();
     let place = Place {
         account: "",
         region: "us-east-1",
     };
     let url = Url::parse("https://x.amazonaws.com/").unwrap();
+    let keys = Credentials::new("test", "test", None, None, "test");
     for (name, wanted) in [("s3", true), ("route53", false), ("sqs", false)] {
         let service = &crate::Plan::load(name).unwrap()[0].service;
         let route = (name != "sqs").then_some("GET /");
         let request = format::request(&service.protocol, "List", route, &Map::new()).unwrap();
-        let headers = client.sign(service, place, &url, &request).unwrap();
+        let headers = Client::sign(&keys, service, place, &url, &request).unwrap();
         let hashed = headers
             .iter()
             .any(|(name, _)| name == "x-amz-content-sha256");

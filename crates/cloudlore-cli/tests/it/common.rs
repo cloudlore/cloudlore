@@ -52,9 +52,43 @@ impl FakeAws {
         Self::serve("111122223333", answer)
     }
 
+    /// Also knows keys with another session token, as long as it starts with `TESTSESSION`. `answer`
+    /// gets that token in small letters, the call and its input.
+    pub fn start_with_keys(
+        answer: impl Fn(&str, &str, &Value) -> Option<(u16, String)> + Send + Sync + 'static,
+    ) -> Self {
+        Self::serve_requests("111122223333", move |request| {
+            let is_known = request.token.starts_with("testsession") && !request.is_refused;
+            // The request for new keys of `aws login` is signed in another way.
+            if is_known || request.target == "/v1/token" {
+                answer(&request.token, &request.target, &request.input)
+            } else {
+                Some((403, String::new()))
+            }
+        })
+    }
+
+    /// Gives this answer to every request, also to those that nobody signed.
+    pub fn start_with_one_answer(status: u16, body: &'static str) -> Self {
+        Self::serve_requests("111122223333", move |_| Some((status, body.to_owned())))
+    }
+
     fn serve(
         account: &'static str,
         answer: impl Fn(&str, &str, &Value) -> Option<(u16, String)> + Send + Sync + 'static,
+    ) -> Self {
+        Self::serve_requests(account, move |request| {
+            if request.is_refused || request.token != "testsession" {
+                return Some((403, String::new()));
+            }
+            let region = request.scope.split('/').next().unwrap();
+            answer(region, &request.target, &request.input)
+        })
+    }
+
+    fn serve_requests(
+        account: &'static str,
+        answer: impl Fn(&Request) -> Option<(u16, String)> + Send + Sync + 'static,
     ) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -70,24 +104,17 @@ impl FakeAws {
         let offline = AtomicBool::new(false);
         let serve = Arc::new(move |stream: TcpStream| {
             let mut stream = stream;
-            let Request {
-                target,
-                input,
-                scope,
-                is_refused,
-            } = Request::read(&stream, account);
-            let (status, reply) = if is_refused {
-                (403, String::new())
-            } else if offline.load(Ordering::Relaxed) {
+            let request = Request::read(&stream, account);
+            let (status, reply) = if offline.load(Ordering::Relaxed) {
                 (OFFLINE, String::new())
             } else {
-                let region = scope.split('/').next().unwrap();
-                answer(region, &target, &input).unwrap_or_else(|| match target.as_str() {
+                answer(&request).unwrap_or_else(|| match request.target.as_str() {
                     "GetCallerIdentity" => (200, identity(account)),
-                    "GetResources" => bulk_tags.lock().unwrap()(&input),
+                    "GetResources" => bulk_tags.lock().unwrap()(&request.input),
                     _ => (400, String::new()),
                 })
             };
+            let Request { target, scope, .. } = request;
             {
                 // Together, so that both logs have the same order.
                 let mut scopes = scopes.lock().unwrap();
@@ -145,6 +172,8 @@ struct Request {
     input: Value,
     /// The region and service that it was signed for.
     scope: String,
+    /// The session token, in small letters.
+    token: String,
     /// It is not signed, or a header is missing that AWS wants.
     is_refused: bool,
 }
@@ -156,10 +185,12 @@ impl Request {
         reader.read_line(&mut line).unwrap();
         if let Some(path) = line.strip_prefix("GET ") {
             target = path.split(' ').next().unwrap().to_owned();
+        } else if line.starts_with("POST /v1/token ") {
+            target = "/v1/token".to_owned();
         }
         line.clear();
         let mut scope = String::new();
-        let mut signed = 0;
+        let (mut is_signed, mut token) = (false, String::new());
         let (mut has_account, mut has_hash) = (false, false);
         while reader.read_line(&mut line).unwrap() > 2 {
             let header = line.trim().to_owned();
@@ -181,10 +212,10 @@ impl Request {
                     .collect::<Vec<_>>()
                     .join("/");
             }
-            signed += usize::from(
-                lower.starts_with("authorization: aws4-hmac-sha256 credential=testkey/")
-                    || lower == "x-amz-security-token: testsession",
-            );
+            is_signed |= lower.starts_with("authorization: aws4-hmac-sha256 credential=testkey/");
+            if let Some(value) = lower.strip_prefix("x-amz-security-token: ") {
+                token = value.to_owned();
+            }
             line.clear();
         }
         let mut body = vec![0; length];
@@ -208,7 +239,8 @@ impl Request {
             target,
             input,
             scope,
-            is_refused: signed != 2 || forgotten,
+            token,
+            is_refused: !is_signed || forgotten,
         }
     }
 }

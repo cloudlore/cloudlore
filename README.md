@@ -112,7 +112,7 @@ An account with a few hundred resources takes less than a minute. For Lambda, Cl
 
 **Something is missing.** `cloudlore coverage` says why. `cloudlore sync --verbose` shows each request with its time and error code, but no answers.
 
-**To remove everything.** Delete the folder `cloudlore`, and `.cloudlore.new`, `.cloudlore.old` and `.cloudlore.lock` next to it. Those are only there if a sync was stopped, and `.cloudlore.old` can be a whole copy. Then delete `~/.local/bin/cloudlore`, and `cloudlore` in the skills folder of your agent if you saved the skill there. Nothing else is written, except that AWS's own library can renew the login that `aws sso login` or `aws login` keeps in `~/.aws`.
+**To remove everything.** Delete the folder `cloudlore`, and `.cloudlore.new`, `.cloudlore.old` and `.cloudlore.lock` next to it. Those are only there if a sync was stopped, and `.cloudlore.old` can be a whole copy. Then delete `~/.local/bin/cloudlore`, and `cloudlore` in the skills folder of your agent if you saved the skill there. Nothing else is written, except that AWS's own library can renew the login that `aws sso login` or `aws login` keeps in `~/.aws`, or in the folder that `AWS_LOGIN_CACHE_DIRECTORY` names.
 
 ## More
 
