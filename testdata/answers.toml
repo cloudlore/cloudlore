@@ -293,7 +293,7 @@ lines = [
   "- logs/log-group: /tools/app, /tools/stack",
   "- rds/subnet-group: default",
   "- s3/bucket: private-cloudlore",
-  "- secretsmanager/secret: `events!connection/chat/*`, tools/stack",
+  "- secretsmanager/secret: tools/stack",
   "- sfn/activity: approve",
   "- sfn/state-machine: order-flow",
   "- sns/topic: alerts",

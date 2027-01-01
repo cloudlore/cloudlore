@@ -94,6 +94,8 @@ made_link = [
   # Its rule repeats what the listener does.
   { from = "elbv2/listener-rule/*", kind = "invokes", to = "cognito-idp/user-pool/people" },
   { from = "elbv2/listener-rule/*", kind = "invokes", to = "cognito-idp/user-pool-client/shop-web" },
+  # EventBridge reads the login of the connection from the secret that it made for it.
+  { from = "events/connection/chat", kind = "reads_from", to = "secretsmanager/secret/events!connection/chat/*" },
   { from = "efs/mount-target/fsmt-*", kind = "attached_to", to = "efs/file-system/files" },
   { from = "efs/mount-target/fsmt-*", kind = "in_network", to = "ec2/subnet/public-a" },
   { from = "efs/mount-target/fsmt-*", kind = "protected_by", to = "ec2/security-group/clicks-sg" },
