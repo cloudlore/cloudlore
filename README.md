@@ -35,14 +35,14 @@ curl -fsSL https://github.com/cloudlore/cloudlore/releases/latest/download/insta
 It checks the checksum and puts one file into `~/.local/bin`. [Read the script first](https://github.com/cloudlore/cloudlore/blob/main/install.sh) if you like. With Rust, you can build it yourself:
 
 ```bash
-cargo install --locked --git https://github.com/cloudlore/cloudlore --tag v0.1.0 cloudlore-cli
+cargo install --locked --git https://github.com/cloudlore/cloudlore --tag v0.2.0 cloudlore-cli
 ```
 
 To check that GitHub built a file from this code:
 
 ```bash
-gh attestation verify cloudlore-0.1.0-aarch64-apple-darwin.tar.gz --repo cloudlore/cloudlore \
-  --signer-workflow cloudlore/cloudlore/.github/workflows/release.yml --source-ref refs/tags/v0.1.0
+gh attestation verify cloudlore-0.2.0-aarch64-apple-darwin.tar.gz --repo cloudlore/cloudlore \
+  --signer-workflow cloudlore/cloudlore/.github/workflows/release.yml --source-ref refs/tags/v0.2.0
 ```
 
 **To update,** run the same install command again. cloudlore never looks for updates by itself. To hear about new versions, choose "Watch", "Custom", "Releases" on GitHub.
@@ -50,7 +50,7 @@ gh attestation verify cloudlore-0.1.0-aarch64-apple-darwin.tar.gz --repo cloudlo
 **If macOS blocks it.** The programs are not signed with an Apple certificate. The install command above is not affected. If you download a file with a browser instead, macOS says that it cannot check the program. Check the file as above, unpack it, and then take off the mark that the browser left:
 
 ```bash
-xattr -d com.apple.quarantine cloudlore-0.1.0-aarch64-apple-darwin/cloudlore
+xattr -d com.apple.quarantine cloudlore-0.2.0-aarch64-apple-darwin/cloudlore
 ```
 
 ## Start

@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.2.0 (2027-01-02)
 
 - Eight more services: EventBridge Scheduler, Application Auto Scaling, CloudWatch alarms and metric streams, EFS, Kinesis Data Streams, Data Firehose, WAF and Cognito.
 - `used-by` and `unused` know them: what a web ACL protects, which tasks and functions use a file system, who reads from a stream, what an alarm watches and tells, and what people sign in to.

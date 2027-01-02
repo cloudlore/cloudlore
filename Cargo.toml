@@ -3,7 +3,7 @@ members = ["crates/*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.94.1"
 license = "Apache-2.0"
@@ -69,6 +69,8 @@ regex-syntax.opt-level = 3
 aho-corasick.opt-level = 3
 memchr.opt-level = 3
 serde_json.opt-level = 3
+# Enough for the tests with a time limit, which share the machine with others. Checks of numbers stay on.
+cloudlore-core.opt-level = 1
 
 # A number that does not fit stops the program, and never ends up in a copy.
 [profile.release]
