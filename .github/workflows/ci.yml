@@ -42,6 +42,17 @@ jobs:
       # jobs run it.
       - run: cargo test --workspace --locked -- --skip a_long_text_does_not_take_long
 
+  # Before the merge, because the merge of a new version starts its release.
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # With the tags.
+          fetch-depth: 0
+      - run: ./scripts/release-version.sh
+
   plan:
     runs-on: ubuntu-24.04
     steps:
