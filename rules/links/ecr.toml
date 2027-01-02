@@ -17,3 +17,12 @@ kind = "assumes_role"
 type = "pull-through-cache-rule"
 field = "DescribePullThroughCacheRules.upstreamRoleArn"
 kind = "assumes_role"
+
+# ECR fills every repository below the prefix of a rule from another registry. The prefix ROOT, for all
+# repositories that no other rule is about, gives no link.
+[[link]]
+type = "repository"
+field = "DescribeRepositories.repositoryUri"
+kind = "reads_from"
+below = true
+if_found = true

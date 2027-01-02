@@ -1,6 +1,7 @@
 //! Takes ARNs and addresses apart, without knowing which resources there are.
 
 use cloudlore_core::glob;
+use std::borrow::Cow;
 
 /// Services whose ARNs hold only a name. In other ARNs a type comes before the name.
 const NO_TYPE_IN_ARN: &[&str] = &["s3", "sns", "sqs"];
@@ -137,6 +138,13 @@ pub(super) fn aws_host(url: &str) -> Option<String> {
     (plain && host.ends_with(".amazonaws.com")).then(|| host.to_owned())
 }
 
+/// The host of an address that has nothing else, such as the one of a function. A host with a path can
+/// belong to many.
+pub(super) fn only_host(text: &str) -> Option<String> {
+    let host = text.strip_prefix("https://")?;
+    plain_host(host.strip_suffix('/').unwrap_or(host))
+}
+
 /// How a DNS record may write the address of something else: in lower case, with a dot at the end
 /// or with `dualstack.` in front. Returns nothing for text that is not an address.
 pub(super) fn plain_host(text: &str) -> Option<String> {
@@ -147,4 +155,23 @@ pub(super) fn plain_host(text: &str) -> Option<String> {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'));
     let host = host.strip_prefix("dualstack.").unwrap_or(&host);
     valid.then(|| host.to_owned())
+}
+
+/// An image by the address that ECR gives its repository. ECR has others for the same images, for IPv6
+/// and with FIPS, such as `1.dkr-ecr.us-east-1.on.aws/app`.
+pub(super) fn plain_registry(image: &str) -> Cow<'_, str> {
+    let plain = || {
+        let (host, rest) = image.split_once('/')?;
+        let (account, host) = host.split_once(".dkr")?;
+        let region = match host.strip_suffix(".on.aws") {
+            Some(host) => host
+                .strip_prefix("-ecr.")
+                .or(host.strip_prefix("-ecr-fips.")),
+            None => host
+                .strip_prefix(".ecr-fips.")?
+                .strip_suffix(".amazonaws.com"),
+        }?;
+        Some(format!("{account}.dkr.ecr.{region}.amazonaws.com/{rest}"))
+    };
+    plain().map_or(Cow::Borrowed(image), Cow::Owned)
 }

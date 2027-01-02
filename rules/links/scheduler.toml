@@ -1,0 +1,42 @@
+# The input of a target is hidden, see rules/sensitive. What it names still gives mentions.
+[[link]]
+type = "schedule"
+field = "ListSchedules.GroupName"
+kind = "member_of"
+names = "schedule-group"
+
+[[link]]
+type = "schedule"
+field = "GetSchedule.Target.Arn"
+kind = "invokes"
+
+[[link]]
+type = "schedule"
+field = "GetSchedule.Target.RoleArn"
+kind = "assumes_role"
+
+[[link]]
+type = "schedule"
+field = "GetSchedule.Target.DeadLetterConfig.Arn"
+kind = "sends_failures_to"
+
+[[link]]
+type = "schedule"
+field = "GetSchedule.KmsKeyArn"
+kind = "encrypted_by"
+
+# For ECS, the target above is the cluster. This is what runs there.
+[[link]]
+type = "schedule"
+field = "GetSchedule.Target.EcsParameters.TaskDefinitionArn"
+kind = "runs"
+
+[[link]]
+type = "schedule"
+field = "GetSchedule.Target.EcsParameters.NetworkConfiguration.awsvpcConfiguration.Subnets"
+kind = "in_network"
+
+[[link]]
+type = "schedule"
+field = "GetSchedule.Target.EcsParameters.NetworkConfiguration.awsvpcConfiguration.SecurityGroups"
+kind = "protected_by"

@@ -1,6 +1,6 @@
 //! Writes lists, groups of lines and JSON for the answers.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use rusqlite::types::ValueRef;
@@ -13,7 +13,7 @@ use crate::markdown::is_invisible;
 #[derive(Default)]
 pub(super) struct Groups {
     order: Vec<String>,
-    names: BTreeMap<String, Vec<String>>,
+    names: BTreeMap<String, (Vec<String>, BTreeSet<String>)>,
 }
 
 impl Groups {
@@ -25,12 +25,13 @@ impl Groups {
     }
 
     pub(super) fn add(&mut self, what: String, name: String) {
-        let names = self.names.entry(what.clone()).or_default();
-        if names.is_empty() {
+        let (list, seen) = self.names.entry(what.clone()).or_default();
+        if list.is_empty() {
             self.order.push(what);
         }
-        if !names.contains(&name) {
-            names.push(name);
+        // There can be thousands, so this does not search the list.
+        if seen.insert(name.clone()) {
+            list.push(name);
         }
     }
 
@@ -40,9 +41,9 @@ impl Groups {
 
     pub(super) fn write(&self, text: &mut String) {
         for what in self.order.iter().take(MAX_LINES) {
-            let names = self.names.get(what).map(Vec::as_slice).unwrap_or_default();
+            let names = self.names.get(what).map(|(list, _)| list.as_slice());
             let _ = write!(text, "- {what}: ");
-            list(text, names.iter().cloned(), MAX_NAMES);
+            list(text, names.unwrap_or_default().iter().cloned(), MAX_NAMES);
         }
         left_out(text, self.order.len(), MAX_LINES);
     }

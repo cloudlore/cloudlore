@@ -15,36 +15,47 @@ const PUBLIC_BLOCKS: [&str; 4] = [
     "RestrictPublicBuckets",
 ];
 
+/// The instance profiles in the answers of IAM. Each has its role with the trust policy, which says who
+/// may take on the role and nothing about the profile.
+const PROFILES: [&str; 2] = ["ListInstanceProfiles", "InstanceProfileList"];
+
 /// The answer about public access to one bucket, or to all of an account.
-struct PublicBlock {
-    is_read: bool,
-    is_set: bool,
-    on: Vec<&'static str>,
+enum PublicBlock {
+    NotRead,
+    NotSet,
+    /// The names of those that are on.
+    Set(Vec<&'static str>),
 }
 
 impl PublicBlock {
     /// From the settings of a resource, if it is in the copy.
     fn of(config: Option<&Value>) -> Self {
-        let answer = config.and_then(|config| config.get("GetPublicAccessBlock"));
+        let answer = match config.and_then(|config| config.get("GetPublicAccessBlock")) {
+            // A text is there if the call did not work, see `Copy::config`.
+            None | Some(Value::String(_)) => return Self::NotRead,
+            Some(answer) if answer.is_object() => answer,
+            Some(_) => return Self::NotSet,
+        };
         let is_on = |name: &&str| {
-            let value = answer.and_then(|answer| answer.get(name));
+            let value = answer.get(name);
             value.is_some_and(|value| *value == Value::Bool(true) || *value == "true")
         };
-        Self {
-            // A text is there if the call did not work, see `Copy::config`.
-            is_read: answer.is_some_and(|answer| !answer.is_string()),
-            is_set: answer.is_some_and(Value::is_object),
-            on: PUBLIC_BLOCKS.into_iter().filter(is_on).collect(),
-        }
+        Self::Set(PUBLIC_BLOCKS.into_iter().filter(is_on).collect())
+    }
+
+    fn has(&self, name: &str) -> bool {
+        matches!(self, Self::Set(on) if on.contains(&name))
     }
 
     fn text(&self) -> String {
-        match self.on.len() {
-            _ if !self.is_read => "not read".to_owned(),
-            _ if !self.is_set => "not set".to_owned(),
-            0 => "all off".to_owned(),
-            4 => "all on".to_owned(),
-            _ => format!("only {} on", self.on.join(" and ")),
+        match self {
+            Self::NotRead => "not read".to_owned(),
+            Self::NotSet => "not set".to_owned(),
+            Self::Set(on) => match on.len() {
+                0 => "all off".to_owned(),
+                4 => "all on".to_owned(),
+                _ => format!("only {} on", on.join(" and ")),
+            },
         }
     }
 }
@@ -69,7 +80,7 @@ impl Copy {
             PublicBlock::of(Some(config)),
         ];
         let [account, own] = &all;
-        let has = |name: &str| all.iter().any(|block| block.on.contains(&name));
+        let has = |name: &str| all.iter().any(|block| block.has(name));
         let text = format!(
             "Block Public Access: of the account {}, of the bucket {}. ",
             account.text(),
@@ -83,7 +94,10 @@ impl Copy {
             effects.push("public access lists do not work");
         }
         let effect = match effects.as_slice() {
-            [] if all.iter().any(|block| !block.is_read) => {
+            [] if all
+                .iter()
+                .any(|block| matches!(block, PublicBlock::NotRead)) =>
+            {
                 "So a public policy or access list may not work.".to_owned()
             }
             [] => "So it does not stop a public policy or access list.".to_owned(),
@@ -152,7 +166,11 @@ pub(super) fn own_access(config: &Value, path: &mut String, found: &mut Vec<(Str
                     found.push((format!("{path}.AccessControlList"), others.into()));
                 }
             }
+            let is_profile = PROFILES.iter().any(|one| path.ends_with(one));
             for (name, inner) in map {
+                if is_profile && name == "Roles" {
+                    continue;
+                }
                 let length = path.len();
                 if !path.is_empty() {
                     path.push('.');
@@ -228,7 +246,7 @@ pub(super) fn about_part(access: Value, part: &Resource, takes_events: bool) -> 
 }
 
 /// Whom the settings in `access` let use a resource, apart from its own account. That one still needs
-/// a policy, and those are looked at elsewhere.
+/// a policy, and those are looked at elsewhere. Only `*` lets all of an account in without one.
 fn shared_with(access: &[(String, Value)], account: &str, is_role: bool) -> BTreeSet<String> {
     let mut who = BTreeSet::new();
     let entries = access.iter().filter_map(|(_, access)| access.as_array());
@@ -252,7 +270,9 @@ fn shared_with(access: &[(String, Value)], account: &str, is_role: bool) -> BTre
         let mut add = |name: &str, kind: &str| {
             // Every role for a service names it. What has the role has a link to it.
             let is_service = is_role && kind == "Service";
-            if name == "*" && !is_only_for(entry, account) {
+            if name == "*" && is_only_for(entry, account, &CALLER_KEYS) {
+                who.insert("anyone in this account".to_owned());
+            } else if name == "*" && !is_only_for(entry, account, &SOURCE_KEYS) {
                 let condition = entry.get("Condition").and_then(Value::as_object);
                 let has_condition = condition.is_some_and(|keys| !keys.is_empty());
                 let note = if has_condition {
@@ -285,15 +305,13 @@ fn shared_with(access: &[(String, Value)], account: &str, is_role: bool) -> BTre
     who
 }
 
-/// Whether a statement for everyone has a condition that only fits this account, as in the policy
-/// that every topic starts with.
-fn is_only_for(statement: &Value, account: &str) -> bool {
-    const KEYS: [&str; 4] = [
-        "aws:principalaccount",
-        "aws:sourceaccount",
-        "aws:sourceowner",
-        "kms:calleraccount",
-    ];
+/// The account of who asks.
+const CALLER_KEYS: [&str; 2] = ["aws:principalaccount", "kms:calleraccount"];
+/// The account of the resource that an AWS service asks for. Every topic starts with such a policy.
+const SOURCE_KEYS: [&str; 2] = ["aws:sourceaccount", "aws:sourceowner"];
+
+/// Whether a statement for everyone has a condition on one of `names` that only fits this account.
+fn is_only_for(statement: &Value, account: &str, names: &[&str]) -> bool {
     let Some(Value::Object(conditions)) = statement.get("Condition") else {
         return false;
     };
@@ -309,5 +327,5 @@ fn is_only_for(statement: &Value, account: &str) -> bool {
         })
         .filter_map(|(_, keys)| keys.as_object())
         .flatten()
-        .any(|(key, value)| KEYS.contains(&key.to_lowercase().as_str()) && is_ours(value))
+        .any(|(key, value)| names.contains(&key.to_lowercase().as_str()) && is_ours(value))
 }

@@ -1,0 +1,39 @@
+[[summary]]
+type = "alarm"
+fields = [
+    "DescribeAlarms.StateValue",
+    "DescribeAlarms.ActionsEnabled",
+    "DescribeAlarms.Namespace",
+    "DescribeAlarms.MetricName",
+    "DescribeAlarms.Dimensions.Value",
+    "DescribeAlarms.ComparisonOperator",
+    "DescribeAlarms.Threshold",
+    "DescribeAlarms.Metrics.Expression",
+]
+
+[[summary]]
+type = "log-alarm"
+fields = [
+    "DescribeAlarms.StateValue",
+    "DescribeAlarms.ActionsEnabled",
+    "DescribeAlarms.ScheduledQueryConfiguration.LogGroupIdentifiers",
+    "DescribeAlarms.ComparisonOperator",
+    "DescribeAlarms.Threshold",
+]
+
+[[summary]]
+type = "composite-alarm"
+fields = [
+    "DescribeAlarms.StateValue",
+    "DescribeAlarms.ActionsEnabled",
+    "DescribeAlarms.AlarmRule",
+]
+
+[[summary]]
+type = "metric-stream"
+fields = [
+    "GetMetricStream.State",
+    "GetMetricStream.OutputFormat",
+    "GetMetricStream.IncludeFilters.Namespace",
+    "GetMetricStream.ExcludeFilters.Namespace",
+]

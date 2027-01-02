@@ -1,8 +1,9 @@
 //! Finds paths that lead nowhere. cloudlore would silently find nothing there.
 
-use super::files::{Entry, Fields, Plan, Rules};
+use super::files::{Entry, Fields, Plan, Rules, TypedField};
+use super::service::has_region;
 use super::{answer_of, call_of};
-use crate::answer::Answer;
+use crate::answer::{ANY_DEPTH, Answer};
 use crate::model::Model;
 
 /// What the place at the end of a path must be.
@@ -42,6 +43,10 @@ pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
         if let Some(when) = &link.when {
             rule("links: when", Some(&link.kind), when, Want::Anything);
         }
+        if let Some(with) = &link.with {
+            let field = format!("{}.{}", with.at, with.field);
+            rule("links: with", Some(&link.kind), &field, Want::Text);
+        }
         let parent = link.field.rsplit_once('.').map_or("", |(parent, _)| parent);
         for field in &link.detail {
             let field = format!("{parent}.{field}");
@@ -67,7 +72,135 @@ pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
     for hide in rules.sensitive.hide.iter().filter(|h| has_filter(&h.field)) {
         found.push(format!("sensitive: hide {}: {NO_FILTER}", hide.field));
     }
+    for hide in &rules.sensitive.hide {
+        let level = one_level(model, &rules.plan, &hide.kind, &hide.field);
+        found.extend(level.map(|name| {
+            format!(
+                "sensitive: hide {}: `{name}` can have another one inside, so this needs `**`",
+                hide.field
+            )
+        }));
+    }
+    for link in &rules.links.link {
+        let why = wrong_target(link, rules.plan.global).or_else(|| no_parent(link, &rules.plan));
+        found.extend(why.map(|why| format!("links: {}: {why}", link.field)));
+    }
     found
+}
+
+/// What is wrong with how a link finds the other resource.
+fn wrong_target(link: &TypedField, is_global: bool) -> Option<String> {
+    let text = |why: &str| Some(why.to_string());
+    if link.names.is_none() && !link.or_names.is_empty() {
+        return text("or_names needs names");
+    }
+    if link.below && (link.names.is_some() || link.arn.is_some()) {
+        return text("below looks for a ref, so names and arn do nothing");
+    }
+    if let Some(by) = &link.named_by {
+        if link.names.is_none() {
+            return text("named_by needs names");
+        }
+        if by.fields().next().is_none() {
+            return text("named_by: the key has no field");
+        }
+    } else if link.names.is_some() && link.arn.is_some() {
+        return text("names and arn cannot be together");
+    }
+    let or_arn = link.with.as_ref().and_then(|with| with.or_arn.as_deref());
+    let mut arns = [link.arn.as_deref(), or_arn].into_iter().flatten();
+    let is_arn = link.named_by.is_none();
+    if let Some(why) = arns.find_map(|arn| wrong_arn(arn, is_arn, is_global)) {
+        return Some(why);
+    }
+    // A field can also only say that something is on.
+    let has_part = |arn: &String| arn.contains("{}") || arn.contains("{name}");
+    if link.arn.as_ref().is_some_and(|arn| !has_part(arn)) {
+        return text("the ARN has no {}");
+    }
+    let has_place = link.arn.as_ref().is_some_and(|arn| arn.contains("{with}"));
+    let Some(with) = &link.with else {
+        return has_place.then(|| "nothing gives a value for {with}".to_string());
+    };
+    let rest = link.field.strip_prefix(with.at.as_str());
+    if !rest.is_some_and(|rest| rest.starts_with('.')) {
+        return Some(format!("with: it does not start with {}", with.at));
+    }
+    if or_arn.is_some_and(|arn| !arn.contains("{}")) {
+        return text("with: or_arn has no {}");
+    }
+    if or_arn.is_some_and(|arn| arn.contains("{with}")) {
+        return text("with: or_arn is for when there is no {with}");
+    }
+    (!has_place).then(|| "with: the ARN has no {with}".to_string())
+}
+
+/// Only a link to its parent says what the parent of a resource is.
+fn no_parent(link: &TypedField, plan: &Plan) -> Option<String> {
+    let needs_one = link.arn.as_ref()?.contains("{parent}");
+    let mut lists = plan.list.iter().filter(|list| list.parent_link.is_some());
+    let has_one = lists.any(|list| list.finds().iter().any(|find| find.kind == link.kind));
+    (needs_one && !has_one).then(|| "{parent}: no list for this type has a parent_link".to_string())
+}
+
+/// What is wrong with the template of an ARN, or of another text to look for. A wrong one never leads
+/// anywhere.
+fn wrong_arn(arn: &str, is_arn: bool, is_global: bool) -> Option<String> {
+    for part in arn.split('{').skip(1) {
+        let name = part.split('}').next().unwrap_or_default();
+        if !["", "region", "account", "with", "name", "parent"].contains(&name) {
+            return Some(format!("nothing gives a value for {{{name}}}"));
+        }
+    }
+    if !is_arn {
+        return None;
+    }
+    let parts: Vec<&str> = arn.splitn(6, ':').collect();
+    let ["arn", "aws", _, region, account, _] = parts.as_slice() else {
+        return Some(format!("{arn} is not an ARN"));
+    };
+    if !["", "{account}"].contains(account) {
+        return Some(format!("{arn} is not an ARN"));
+    }
+    match *region {
+        "{region}" if is_global => Some("a global plan has no {region}".to_string()),
+        "" | "{region}" => None,
+        fixed if is_global && has_region(fixed) => None,
+        _ => Some("an ARN needs {region}, not a fixed one".to_string()),
+    }
+}
+
+/// The first step of a path after which the same type can come again, if the path goes on with a
+/// name. Then it only reaches some of them.
+fn one_level<'a>(model: &Model, plan: &Plan, kind: &str, field: &'a str) -> Option<&'a str> {
+    let (call, rest) = field.split_once('.')?;
+    let steps: Vec<&str> = rest.split('.').collect();
+    for entry in plan.entries().filter(|entry| entry.stored_as() == call) {
+        for fields in entry.finds().iter().filter(|fields| fields.kind == kind) {
+            let Some(answer) = answer_of(model, plan, entry) else {
+                continue;
+            };
+            for (at, next) in steps.iter().enumerate() {
+                // First the item itself. The whole answer never comes again inside itself.
+                let start = if at == 0 {
+                    fields.whole_path(".")
+                } else {
+                    fields.whole_path(&steps[..at].join("."))
+                };
+                let places = answer.find(&start).unwrap_or_default();
+                let is_deep = places
+                    .into_iter()
+                    .any(|place| answer.is_inside_itself(place));
+                if is_deep && *next != ANY_DEPTH {
+                    return Some(if at == 0 { call } else { steps[at - 1] });
+                }
+                if *next == ANY_DEPTH {
+                    break;
+                }
+            }
+        }
+    }
+    None
 }
 
 /// Checks a field of another service that `section` names, given that service's model and plan.
@@ -203,6 +336,12 @@ fn check_sources(model: &Model, plan: &Plan, entry: &Entry, found: &mut Vec<Stri
             problem(format!("the input {input} has no resource to come from"));
             continue;
         };
+        if let Some(first) = &entry.after {
+            if let Err(why) = check_after(model, plan, entry, first, path) {
+                problem(format!("input {input}, after {first}: {why}"));
+            }
+            continue;
+        }
         // The resource's own ARN, which every type with an `arn` has.
         if path == "{name}" || path == "{arn}" && plan.has_arn(kind) {
             continue;
@@ -222,6 +361,25 @@ fn check_sources(model: &Model, plan: &Plan, entry: &Entry, found: &mut Vec<Stri
             problem(format!("same: no list call for this type binds {input}"));
         }
     }
+}
+
+/// Checks a path that starts at the answer of an earlier detail call for the same type.
+fn check_after(
+    model: &Model,
+    plan: &Plan,
+    entry: &Entry,
+    first: &str,
+    path: &str,
+) -> Result<(), String> {
+    let kind = |entry: &Entry| entry.finds().first().map(|fields| fields.kind.clone());
+    let earlier = plan.detail.iter();
+    let earlier = earlier.take_while(|other| !std::ptr::eq(*other, entry));
+    let mut earlier = earlier.filter(|other| kind(other) == kind(entry));
+    let source = earlier
+        .find(|other| other.stored_as() == first)
+        .ok_or("no earlier [[detail]] for this type has that name")?;
+    // An unknown call is reported elsewhere.
+    answer_of(model, plan, source).map_or(Ok(()), |answer| check_path(&answer, path, Want::Text))
 }
 
 /// An ARN template can only name what is known when the resource is found.
@@ -282,7 +440,7 @@ fn check_rule(
         kind.map(|kind| format!(" for type `{kind}`"))
             .unwrap_or_default()
     );
-    for entry in plan.entries().filter(|entry| entry.call == name) {
+    for entry in plan.entries().filter(|entry| entry.stored_as() == name) {
         for fields in entry.finds() {
             if kind.is_some_and(|kind| kind != fields.kind) {
                 continue;

@@ -1,0 +1,48 @@
+[[link]]
+type = "file-system"
+field = "DescribeFileSystems.KmsKeyId"
+kind = "encrypted_by"
+
+# The copy in another region or of another file system. Leads to the file system that receives the data.
+[[link]]
+type = "file-system"
+field = "DescribeReplicationConfigurations.Replications.Destinations.FileSystemId"
+kind = "sends_to"
+note = "as its replica"
+
+# Both have the same answer. From the side of the replica, the link starts at the other one.
+[[link]]
+type = "file-system"
+field = "DescribeReplicationConfigurations.Replications.SourceFileSystemArn"
+kind = "sends_to"
+reverse = true
+note = "as its replica"
+
+[[link]]
+type = "file-system"
+field = "DescribeReplicationConfigurations.Replications.Destinations.RoleArn"
+kind = "assumes_role"
+note = "to copy its files"
+# Not the replica
+when = "DescribeReplicationConfigurations.Replications[SourceFileSystemArn={arn}]"
+
+[[link]]
+type = "access-point"
+field = "DescribeAccessPoints.FileSystemId"
+kind = "member_of"
+
+[[link]]
+type = "mount-target"
+field = "DescribeMountTargets.SubnetId"
+kind = "in_network"
+
+[[link]]
+type = "mount-target"
+field = "DescribeMountTargets.NetworkInterfaceId"
+kind = "attached_to"
+reverse = true
+
+[[link]]
+type = "mount-target"
+field = "DescribeMountTargetSecurityGroups.SecurityGroups"
+kind = "protected_by"

@@ -457,8 +457,8 @@ about = ["ec2/fleet"]
 
 [[skip]]
 call = "DescribeFlowLogs"
-reason = "Not collected yet. Where network traffic logs go is not shown. That can be a log group with a role, or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "iam/role"]
+reason = "Not collected yet. Where network traffic logs go is not shown. That can be a log group with a role, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "iam/role", "firehose/delivery-stream"]
 about = ["ec2/vpc-flow-log"]
 often = true
 

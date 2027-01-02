@@ -32,6 +32,22 @@ const PLAIN_SETTINGS: &[(&str, &str)] = &[
         "true|false|none|yes|no|on|off|enabled|disabled",
     ),
     (
+        "auth",
+        "cognito|iam|aws_iam|oauth2?|oidc|openid|saml|sso|ldap|kerberos|mtls|jwt|basic|bearer|required|optional|public",
+    ),
+    (
+        "(?:token|password|secret|credential|key)s?",
+        r"true|false|none|null|n/a|\{#{1,4}(?:\}(?:</[a-z0-9]+>)*)?",
+    ),
+    (
+        r"(?:token|jwt|auth)[_.-]?(?:issuer|audience)|(?:token|password|secret|credential|key)s?[_.-]?(?:owner|team)",
+        r"(?:https?://)?(?-i:[a-z]+(?:[/._-][a-z]{1,16})*)(?:-[a-z0-9]{1,3})?/?",
+    ),
+    (
+        r"(?:token|password|secret|credential|key|key[_.-]?id)s?[_.-]?param(?:eter)?(?:[_.-]?(?:name|path))?",
+        r"(?-i:/?[a-z]+(?:[/._-][a-z]{1,16})*)",
+    ),
+    (
         r"(?:project|jira|issue|tenant|cost|team)[_. -]?key",
         "(?-i:[A-Z]{2,10})(?:-[0-9]{1,6})?",
     ),
@@ -39,6 +55,25 @@ const PLAIN_SETTINGS: &[(&str, &str)] = &[
 
 /// Characters of the name of a setting that are looked at.
 const MAX_NAME: usize = 100;
+
+/// Whether the value only starts with a word such as `none`, as in `password: none of them`. One more
+/// name, a remark or an option behind it is no part of the value.
+pub(super) fn has_more_words(name: &str, value: &str, behind: &str) -> bool {
+    let is_word = ["true", "false", "none", "null", "n/a"]
+        .iter()
+        .any(|word| value.trim().eq_ignore_ascii_case(word));
+    let blank = [' ', '\t'];
+    // Not the whole line, because it can be long and have many such names.
+    let next = behind.trim_start_matches(blank).split(char::is_whitespace);
+    is_word
+        && name.trim_end().ends_with(':')
+        && behind.starts_with(blank)
+        && next.take(1).any(|next| {
+            !next.is_empty()
+                && !next.contains([':', '='])
+                && !next.starts_with(|c: char| "#(/-&|;,}])".contains(c))
+        })
+}
 
 /// See [`PLAIN_SETTINGS`].
 pub(super) struct Plain(Vec<(Regex, Regex)>);

@@ -1,0 +1,196 @@
+# What is scaled. AWS writes it in another way for each service, mostly as the end of its ARN.
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=ecs].ResourceId"
+kind = "scales"
+arn = "arn:aws:ecs:{region}:{account}:{}"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=dynamodb].ResourceId"
+kind = "scales"
+arn = "arn:aws:dynamodb:{region}:{account}:{}"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=lambda].ResourceId"
+kind = "scales"
+arn = "arn:aws:lambda:{region}:{account}:{}"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=rds].ResourceId"
+kind = "scales"
+arn = "arn:aws:rds:{region}:{account}:{}"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=neptune].ResourceId"
+kind = "scales"
+arn = "arn:aws:rds:{region}:{account}:{}"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=elasticache].ResourceId"
+kind = "scales"
+names = "elasticache/replication-group"
+strip = "replication-group/"
+if_found = true
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=elasticache].ResourceId"
+kind = "scales"
+names = "elasticache/cluster"
+strip = "cache-cluster/"
+if_found = true
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=ec2].ResourceId"
+kind = "scales"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=sagemaker].ResourceId"
+kind = "scales"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=appstream].ResourceId"
+kind = "scales"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=workspaces].ResourceId"
+kind = "scales"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=cassandra].ResourceId"
+kind = "scales"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=comprehend].ResourceId"
+kind = "scales"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=kafka].ResourceId"
+kind = "scales"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=elasticmapreduce].ResourceId"
+kind = "scales"
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.**[ServiceNamespace=custom-resource].ResourceId"
+kind = "scales"
+
+# Policies and scheduled actions of anything else are only found through its name.
+[[link]]
+type = "scaling-policy"
+field = "DescribeScalingPolicies.**[ServiceNamespace=ecs].ResourceId"
+kind = "scales"
+arn = "arn:aws:ecs:{region}:{account}:{}"
+
+[[link]]
+type = "scaling-policy"
+field = "DescribeScalingPolicies.**[ServiceNamespace=dynamodb].ResourceId"
+kind = "scales"
+arn = "arn:aws:dynamodb:{region}:{account}:{}"
+
+[[link]]
+type = "scaling-policy"
+field = "DescribeScalingPolicies.**[ServiceNamespace=lambda].ResourceId"
+kind = "scales"
+arn = "arn:aws:lambda:{region}:{account}:{}"
+
+[[link]]
+type = "scaling-policy"
+field = "DescribeScalingPolicies.**[ServiceNamespace=rds].ResourceId"
+kind = "scales"
+arn = "arn:aws:rds:{region}:{account}:{}"
+
+[[link]]
+type = "scaling-policy"
+field = "DescribeScalingPolicies.**[ServiceNamespace=neptune].ResourceId"
+kind = "scales"
+arn = "arn:aws:rds:{region}:{account}:{}"
+
+[[link]]
+type = "scaling-policy"
+field = "DescribeScalingPolicies.**[ServiceNamespace=elasticache].ResourceId"
+kind = "scales"
+names = "elasticache/replication-group"
+strip = "replication-group/"
+if_found = true
+
+[[link]]
+type = "scaling-policy"
+field = "DescribeScalingPolicies.**[ServiceNamespace=elasticache].ResourceId"
+kind = "scales"
+names = "elasticache/cluster"
+strip = "cache-cluster/"
+if_found = true
+
+[[link]]
+type = "scheduled-action"
+field = "DescribeScheduledActions.**[ServiceNamespace=ecs].ResourceId"
+kind = "scales"
+arn = "arn:aws:ecs:{region}:{account}:{}"
+
+[[link]]
+type = "scheduled-action"
+field = "DescribeScheduledActions.**[ServiceNamespace=dynamodb].ResourceId"
+kind = "scales"
+arn = "arn:aws:dynamodb:{region}:{account}:{}"
+
+[[link]]
+type = "scheduled-action"
+field = "DescribeScheduledActions.**[ServiceNamespace=lambda].ResourceId"
+kind = "scales"
+arn = "arn:aws:lambda:{region}:{account}:{}"
+
+[[link]]
+type = "scheduled-action"
+field = "DescribeScheduledActions.**[ServiceNamespace=rds].ResourceId"
+kind = "scales"
+arn = "arn:aws:rds:{region}:{account}:{}"
+
+[[link]]
+type = "scheduled-action"
+field = "DescribeScheduledActions.**[ServiceNamespace=neptune].ResourceId"
+kind = "scales"
+arn = "arn:aws:rds:{region}:{account}:{}"
+
+[[link]]
+type = "scheduled-action"
+field = "DescribeScheduledActions.**[ServiceNamespace=elasticache].ResourceId"
+kind = "scales"
+names = "elasticache/replication-group"
+strip = "replication-group/"
+if_found = true
+
+[[link]]
+type = "scheduled-action"
+field = "DescribeScheduledActions.**[ServiceNamespace=elasticache].ResourceId"
+kind = "scales"
+names = "elasticache/cluster"
+strip = "cache-cluster/"
+if_found = true
+
+[[link]]
+type = "scalable-target"
+field = "DescribeScalableTargets.RoleARN"
+kind = "assumes_role"
+
+# The alarms that start a policy.
+[[link]]
+type = "scaling-policy"
+field = "DescribeScalingPolicies.Alarms.AlarmARN"
+kind = "invokes"
+reverse = true

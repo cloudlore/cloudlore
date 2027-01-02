@@ -5,7 +5,41 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use cloudlore_core::{Changes, CoverageRow, Hider, RawResource, Reach, Snapshot, Status};
 use serde_json::{Map, json};
 
-use crate::rules::{Plan, available_services, field_rules};
+use super::also::named;
+use crate::links::Found;
+use crate::rules::{Also, Plan, available_services, field_rules};
+
+/// What is no ARN, such as a text with a placeholder, would become a resource that does not exist.
+#[test]
+fn only_an_arn_names_another_resource() {
+    let arn = "arn:aws:ecs:us-east-1:111122223333:task-definition/app:1";
+    let services = [arn, "app:1", "${TaskDefinition}", ""].map(|text| Found {
+        refs: Vec::new(),
+        parent: None,
+        has_parts: false,
+        resource: RawResource {
+            account: "111122223333".into(),
+            region: "us-east-1".into(),
+            service: "ecs".into(),
+            kind: "service".into(),
+            name: "web".into(),
+            arn: None,
+            unique_id: None,
+            config: Map::from_iter([("DescribeServices".to_owned(), json!({"task": text}))]),
+            tags_path: None,
+            links: Vec::new(),
+            summary: Vec::new(),
+        },
+    });
+    let also = Also {
+        kind: "task-definition".into(),
+        from: "service".into(),
+        field: "DescribeServices.task".into(),
+    };
+    let found = |found: &[Found]| named(&also, "ecs", found.iter()).len();
+    assert_eq!(found(&services), 1);
+    assert_eq!(found(&services[1..]), 0);
+}
 
 /// A security change in an answer that `diff` leaves out would never show. Tags are compared on
 /// their own, so only the calls that return nothing else may be left out.
@@ -17,6 +51,7 @@ fn a_change_in_the_answer_of_any_call_shows() {
     }
     let resources = |setting: &str| {
         let mut all = Vec::new();
+        let mut known = HashSet::new();
         for plan in &plans {
             let service = &plan.service.name;
             let details = plan
@@ -36,6 +71,10 @@ fn a_change_in_the_answer_of_any_call_shows() {
                 let kind = kind.split('/').next_back().unwrap();
                 for call in calls {
                     if only_tags.contains(&(kind, call)) {
+                        continue;
+                    }
+                    // WAF has two plans with the same types.
+                    if !known.insert((service, kind.to_owned(), call)) {
                         continue;
                     }
                     let answer = json!({ "Setting": setting });

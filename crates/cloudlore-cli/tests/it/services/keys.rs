@@ -79,12 +79,12 @@ fn keys_managed_by_aws_are_listed_but_not_asked_about() {
         ]
     );
     assert_eq!(
-        aws.calls(),
+        aws.sorted_calls(),
         [
             "GetCallerIdentity",
             "GetResources",
-            "ListKeys",
-            "ListAliases"
+            "ListAliases",
+            "ListKeys"
         ]
     );
 }

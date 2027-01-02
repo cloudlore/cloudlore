@@ -19,6 +19,8 @@ const NOT_IN_BODY: [&str; 4] = [
 pub const XML_FLATTENED: &str = "smithy.api#xmlFlattened";
 /// What items are called when the model does not say it.
 pub const DEFAULT_ITEM: &str = "member";
+/// Any number of steps, also none.
+pub const ANY_DEPTH: &str = "**";
 /// The answer is a single text without a name, which cloudlore cannot read.
 const UNWRAPPED: &str = "aws.customizations#s3UnwrappedXmlOutput";
 
@@ -89,14 +91,35 @@ impl<'a> Answer<'a> {
         for step in path.split('.') {
             let (name, filter) = split_filter(step)
                 .ok_or_else(|| format!("`{step}` is not a name, `*` or `name[key=value]`"))?;
+            if name == ANY_DEPTH {
+                if walked.is_empty() {
+                    return Err("`**` has to come after a name".to_string());
+                }
+                places = self.with_all_inside(places);
+                walked.push(name);
+                if let Some((key, value)) = filter {
+                    places.retain(|place| self.can_match(*place, key, value));
+                    if places.is_empty() {
+                        return Err(format!("nothing can match `{step}`"));
+                    }
+                }
+                continue;
+            }
             let mut next = Vec::new();
             if walked.is_empty() {
                 add_matches(&mut next, self.top(), name);
             }
+            // At any depth, there is often a place that takes every name. That says nothing about this one.
+            let only_named = walked.last() == Some(&ANY_DEPTH) && name != "*";
             for place in places {
                 match place {
+                    Place::Free if only_named => {}
                     Place::Free => next.push(Place::Free),
-                    _ => add_matches(&mut next, self.children(place), name),
+                    _ => {
+                        let mut children = self.children(place);
+                        children.retain(|child| !only_named || child.name != "*");
+                        add_matches(&mut next, children, name);
+                    }
                 }
             }
             if next.is_empty() {
@@ -118,6 +141,26 @@ impl<'a> Answer<'a> {
             places = next;
         }
         Ok(places)
+    }
+
+    /// The places and everything in them, each of them once. So a type inside itself does no harm.
+    fn with_all_inside(&self, places: Vec<Place<'a>>) -> Vec<Place<'a>> {
+        let mut found: Vec<Place<'a>> = Vec::new();
+        let mut open = places;
+        while let Some(place) = open.pop() {
+            if !found.contains(&place) {
+                found.push(place);
+                open.extend(self.children(place).into_iter().map(|child| child.place));
+            }
+        }
+        found
+    }
+
+    /// True if a type can have another one of itself inside, such as a condition in a condition.
+    pub fn is_inside_itself(&self, place: Place<'a>) -> bool {
+        let children = self.children(place).into_iter().map(|child| child.place);
+        let is_type = matches!(place, Place::Type(_));
+        is_type && self.with_all_inside(children.collect()).contains(&place)
     }
 
     /// True for a place that holds a text. cloudlore ignores numbers where it needs a name.
@@ -487,6 +530,8 @@ mod tests {
                     "State": {"target": "x#State"},
                     "Inner": {"target": "x#Thing"}
                 }},
+                "x#Box": {"type": "structure", "members": {
+                    "Free": {"target": "x#Free"}, "Things": {"target": "x#Things"}}},
                 "x#State": {"type": "enum", "members": {"ON": {"target": "smithy.api#Unit",
                     "traits": {"smithy.api#enumValue": "on"}}}},
                 "x#Free": {"type": "map",
@@ -502,6 +547,35 @@ mod tests {
     fn works(model: &Model, json: &[&str], path: &str) -> Result<(), String> {
         let answer = Answer::new(model, &model.calls[0], json.iter().copied(), None, NO_LISTS);
         answer.find(path).map(|_| ())
+    }
+
+    #[test]
+    fn two_stars_lead_into_a_type_inside_itself() {
+        let members = json!({"Things": {"target": "x#Things"}});
+        let json = model("awsJson1_1", &members);
+        assert_eq!(works(&json, &[], "Things.**.Id"), Ok(()));
+        assert_eq!(works(&json, &[], "Things.**.Inner.Inner.Id"), Ok(()));
+        assert_eq!(
+            works(&json, &[], "Things.**.Name"),
+            Err("`Things.**` has no `Name`".into())
+        );
+        assert!(works(&json, &[], "**.Id").is_err());
+        assert_eq!(works(&json, &[], "Things.**[State=on].Id"), Ok(()));
+        assert!(works(&json, &[], "Things.**[State=off].Id").is_err());
+    }
+
+    /// A map takes any key, so a misspelled name in a rule that hides would look fine.
+    #[test]
+    fn after_two_stars_a_key_of_a_map_is_no_match() {
+        let model = model("awsJson1_1", &json!({"Box": {"target": "x#Box"}}));
+        for path in ["Box.**.Id", "Box.**.Free.anything", "Box.**.*"] {
+            assert_eq!(works(&model, &[], path), Ok(()), "{path}");
+        }
+        assert_eq!(
+            works(&model, &[], "Box.**.Idd"),
+            Err("`Box.**` has no `Idd`".into())
+        );
+        assert!(works(&model, &[], "Box.**[Idd=on].Id").is_err());
     }
 
     #[test]

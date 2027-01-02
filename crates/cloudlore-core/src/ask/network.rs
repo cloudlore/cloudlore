@@ -5,30 +5,34 @@ use std::fmt::Write as _;
 
 use serde_json::Value;
 
+use super::links::Doubts;
 use super::text::{Groups, json};
 use super::{AskError, Copy, MAX_VALUE, MAX_WHO, Resource};
-use crate::database::{MAY_KNOW, MAY_LOG_IN, STARTS};
 use crate::markdown::{cut, value};
 
 /// They have security groups, but nothing can connect to them. The first two only send. The others
 /// only say how to start something, which then has those groups.
-const NOBODY_CONNECTS: [&str; 5] = [
+const NOBODY_CONNECTS: [&str; 7] = [
     "lambda/function",
     "apigatewayv2/vpc-link",
     "ec2/launch-template",
     "autoscaling/launch-configuration",
     "events/rule",
+    "firehose/delivery-stream",
+    "scheduler/schedule",
 ];
-const STARTS_OTHERS: [&str; 3] = [
+const STARTS_OTHERS: [&str; 4] = [
     "ec2/launch-template",
     "autoscaling/launch-configuration",
     "events/rule",
+    "scheduler/schedule",
 ];
 /// They normally have security groups, so without any, something was not read.
-const BEHIND_GROUPS: [&str; 8] = [
+const BEHIND_GROUPS: [&str; 9] = [
     "ec2/instance",
     "ec2/network-interface",
     "ecs/service",
+    "efs/mount-target",
     "eks/cluster",
     "elasticache/cluster",
     "elasticache/replication-group",
@@ -41,27 +45,25 @@ const BEHIND_GROUPS: [&str; 8] = [
 pub(super) struct Network {
     pub(super) text: String,
     /// Whether someone else may, or that is not known.
-    has_others: bool,
+    pub(super) has_others: bool,
 }
 
 impl Network {
-    /// What to say if nothing links to the resource. `doubts` say why that is not everything.
-    pub(super) fn hint(&self, doubts: &[&str], more: &str) -> String {
+    /// What to say if nothing links to the resource. The doubts say why that is not everything.
+    pub(super) fn hint(&self, Doubts { own, missing }: &Doubts, more: &str) -> String {
         let mut text = if self.has_others {
             "nothing links to it, but others may connect over the network".to_owned()
         } else {
             "nothing found".to_owned()
         };
+        let doubts: Vec<&str> = own.iter().chain(missing).map(String::as_str).collect();
         if !doubts.is_empty() {
             let word = if self.has_others { ", and" } else { ", but" };
             let _ = write!(text, "{word} {}", doubts.join(" and "));
         }
         if self.has_others {
             let _ = write!(text, ", {more}");
-        } else if doubts
-            .iter()
-            .any(|doubt| ![MAY_KNOW, MAY_LOG_IN, STARTS].contains(doubt))
-        {
+        } else if !missing.is_empty() {
             text.push_str(", see below");
         }
         text

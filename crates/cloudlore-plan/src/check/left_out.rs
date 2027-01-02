@@ -136,6 +136,8 @@ pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
             if let Some(fix) = fix {
                 texts.extend(choices(model, call, entries, wire, fix));
                 texts.extend(says_so(plan, name, fix));
+            } else if input.required {
+                texts.extend(forgotten_choices(model, call, entries, wire));
             }
             found.extend(texts.iter().map(|text| format!("{name}: {text}")));
         }
@@ -285,6 +287,18 @@ fn choices(
     })
 }
 
+/// An input that AWS needs says what to ask about, such as the service whose scaling is listed. Each
+/// choice that no entry sends is something that is missing from the copy.
+fn forgotten_choices(model: &Model, call: &Call, entries: &[&Entry], wire: &str) -> Option<String> {
+    let missing = values_left_out(model, call, entries, wire);
+    (!missing.is_empty()).then(|| {
+        let missing = missing.into_iter().collect::<Vec<_>>().join(", ");
+        format!(
+            "nobody asks for {wire} {missing}. Ask for it too, or explain it in rules/fixes/inputs.toml"
+        )
+    })
+}
+
 /// `COVERAGE.md` shows these to people, so an empty one hides a gap.
 pub fn reasons(plan: &Plan) -> Vec<String> {
     let mut found = Vec::new();
@@ -350,6 +364,10 @@ pub fn hidden_use(plan: &Plan, kinds: &BTreeSet<String>) -> Vec<String> {
                         .all(|part| !part.is_empty() && part.chars().all(is_plain));
                 if !has_form {
                     found.push(format!("{name}: about: {kind} is not a <service>/<type>"));
+                } else if section == "limit" && !kinds.contains(kind) {
+                    // A limit is about a call that the plan makes. What a [[skip]] is about may be
+                    // in no copy.
+                    found.push(format!("{name}: about: no plan finds a {kind}"));
                 }
             }
             let what = (&one.about, one.often);

@@ -16,6 +16,20 @@ fn a_chain_of_profiles_ends_also_in_a_loop() {
     }
 }
 
+#[test]
+fn a_command_with_an_odd_name_is_safe_to_paste() {
+    for (name, wanted) in [
+        ("team/ann.dev@x-1_y", "team/ann.dev@x-1_y"),
+        ("my profile", "'my profile'"),
+        ("a;b", "'a;b'"),
+        ("$(x)", "'$(x)'"),
+        ("it's", r"'it'\''s'"),
+        ("", "''"),
+    ] {
+        assert_eq!(quote(name), wanted);
+    }
+}
+
 /// The same proxy as the requests to AWS. Only the real settings of macOS cannot be tested here.
 #[test]
 fn the_proxy_of_the_system_counts_if_no_variable_names_one() {

@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use cloudlore_core::{CoverageRow, Reach, Snapshot, Status, values_at};
+use cloudlore_core::{CoverageRow, HIDING, Reach, Snapshot, Status, as_data, values_at};
 use serde_json::{Value, json};
 
 use super::Sync;
@@ -14,9 +14,8 @@ use crate::missing::{self, Known};
 use crate::rules::{LinkRule, Plan, VersionUse};
 
 impl Sync<'_> {
-    pub(super) fn merge(&self, runs: Vec<Run<'_>>) -> Snapshot {
-        let mut regions: Vec<&str> = runs.iter().map(|run| run.reader.client.region()).collect();
-        regions.sort_unstable();
+    /// `regions` are those that were read. The others only have gaps.
+    pub(super) fn merge(&self, runs: Vec<Run<'_>>, regions: &[&str]) -> Snapshot {
         let services: Vec<&str> = self.plans.iter().map(|p| p.service.name.as_str()).collect();
         let mut meta = BTreeMap::from(
             [
@@ -24,6 +23,7 @@ impl Sync<'_> {
                 ("region", regions.join(",")),
                 ("services", services.join(",")),
                 ("cloudlore_version", env!("CARGO_PKG_VERSION").to_owned()),
+                (HIDING, self.hider.rules()),
             ]
             .map(|(key, value)| (key.to_owned(), value)),
         );
@@ -41,7 +41,8 @@ impl Sync<'_> {
                 }
             }
             if run.all_listed {
-                listed.extend(run.tags.keys().cloned());
+                let tags = run.tags.get().into_iter().flat_map(HashMap::keys);
+                listed.extend(tags.cloned());
             }
             incomplete.extend(run.incomplete);
             coverage.extend(run.coverage);
@@ -175,6 +176,8 @@ impl Sync<'_> {
                             continue;
                         };
                         if !used.is_empty() && !used.starts_with('$') && !numbers.contains(&used) {
+                            let [used, name] = [used.as_str(), name]
+                                .map(|text| as_data(self.hider.text(text).as_str()));
                             seen.insert(format!(
                                 "this uses version {used} of the {kind} {name}, which was not read, \
                                  so what that version uses is not known"
@@ -188,7 +191,7 @@ impl Sync<'_> {
                         reach: Reach::One,
                         parent: Some(self.hider.text(&user.id())),
                         status: Status::Partial,
-                        reason: self.hider.text(&reason),
+                        reason: self.hider.sentence(&reason),
                         count: 0,
                     }));
                 }

@@ -33,10 +33,17 @@ impl Hider {
         let mut clean = self.scan_known(text).into_owned();
         let runs: Vec<Range<usize>> = self.base64.find_iter(&clean).map(|m| m.range()).collect();
         for run in runs.into_iter().rev() {
-            // The line behind the last one can look like one more, and then nothing can be read.
+            // The line behind the last one can look like one more, and then nothing can be read, or only
+            // with a few odd signs at the end. Such a line is the next name.
+            let is_whole = !clean[run.end..].starts_with([':', '=', '.', ',', '(']);
             let last = clean[run.clone()].rfind('\n').map(|end| run.start + end);
             let shorter = last.map(|end| run.start..end);
-            let mut runs = std::iter::once(run).chain(shorter);
+            let runs = if is_whole {
+                [Some(run), shorter]
+            } else {
+                [shorter, Some(run)]
+            };
+            let mut runs = runs.into_iter().flatten();
             if let Some(run) = runs.find(|run| self.is_secret_code(&clean, run)) {
                 clean.replace_range(run, HIDDEN);
             }
@@ -64,6 +71,9 @@ impl Hider {
         for secret in self.key_secrets(&clean).into_iter().rev() {
             clean.to_mut().replace_range(secret, HIDDEN);
         }
+        if let Some(hidden) = self.logins.hide(&clean) {
+            clean = Cow::Owned(hidden);
+        }
         if let Some(hidden) = self.scan_patterns(&clean) {
             clean = Cow::Owned(hidden);
         }
@@ -74,7 +84,7 @@ impl Hider {
     }
 
     /// Nothing if no pattern found something.
-    fn scan_patterns(&self, text: &str) -> Option<String> {
+    pub(super) fn scan_patterns(&self, text: &str) -> Option<String> {
         if text.len() <= SHORT && !self.any.is_match(text) {
             return None;
         }
@@ -87,7 +97,7 @@ impl Hider {
             {
                 continue;
             }
-            let changed = replace(&pattern.regex, pattern.replacement, &clean, &self.plain);
+            let changed = replace(&pattern.regex, pattern.replacement, &clean, self);
             if let Some(changed) = changed {
                 clean = Cow::Owned(changed);
                 has_name.fill(None);

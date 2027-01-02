@@ -1,0 +1,30 @@
+# Who gets a login here, and with which role.
+[[link]]
+type = "identity-pool"
+field = "DescribeIdentityPool.CognitoIdentityProviders.ProviderName"
+kind = "invokes"
+note = "to sign people in"
+
+[[link]]
+type = "identity-pool"
+field = "DescribeIdentityPool.CognitoIdentityProviders.ClientId"
+kind = "invokes"
+note = "to sign people in"
+
+[[link]]
+type = "identity-pool"
+field = "GetIdentityPoolRoles.Roles.authenticated"
+kind = "assumes_role"
+note = "for people who signed in"
+
+[[link]]
+type = "identity-pool"
+field = "GetIdentityPoolRoles.Roles.unauthenticated"
+kind = "assumes_role"
+note = "for everybody, without signing in"
+
+[[link]]
+type = "identity-pool"
+field = "GetIdentityPoolRoles.RoleMappings.*.RulesConfiguration.Rules.RoleARN"
+kind = "assumes_role"
+note = "for some people who signed in"

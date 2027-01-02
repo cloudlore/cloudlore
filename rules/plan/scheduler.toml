@@ -1,0 +1,71 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "scheduler"
+signing_name = "scheduler"
+host = "scheduler.{region}.amazonaws.com"
+
+[protocol]
+format = "rest_json"
+
+# From "Amazon EventBridge Scheduler endpoints and quotas" in the documentation of AWS. GetSchedule has
+# 250 or 1000, depending on the region.
+[[rate]]
+calls = ["GetSchedule"]
+per_second = 250
+
+[[rate]]
+calls = ["ListSchedules"]
+per_second = 50
+
+[[rate]]
+calls = ["ListScheduleGroups"]
+per_second = 10
+
+[[rate]]
+calls = ["ListTagsForResource"]
+per_second = 10
+
+[[list]]
+call = "ListScheduleGroups"
+http = "GET /schedule-groups"
+input = { MaxResults = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "schedule-group"
+items = "ScheduleGroups"
+name = "Name"
+arn = "Arn"
+arn_like = "arn:aws:scheduler:{region}:{account}:schedule-group/{name}"
+
+# Without a group, this covers all of them.
+[[list]]
+call = "ListSchedules"
+http = "GET /schedules"
+input = { MaxResults = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "schedule"
+items = "Schedules"
+name = "Name"
+arn = "Arn"
+arn_like = "arn:aws:scheduler:{region}:{account}:schedule/{group}/{name}"
+
+[[detail]]
+call = "GetSchedule"
+http = "GET /schedules/{Name}"
+type = "schedule"
+# The same name can exist in several groups.
+bind = { Name = "Name", groupName = "GroupName" }
+
+[[detail]]
+call = "ListTagsForResource"
+http = "GET /tags/{ResourceArn}"
+type = "schedule-group"
+bind = { ResourceArn = "Arn" }
+tags = "Tags"
+bulk_tags = "scheduler"
+
+[[skip]]
+call = "GetScheduleGroup"
+reason = "Adds nothing. ListScheduleGroups already returns it."

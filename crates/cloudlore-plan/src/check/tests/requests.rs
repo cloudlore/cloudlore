@@ -86,3 +86,72 @@ fn http_is_only_for_rest() {
         "{found:?}"
     );
 }
+
+#[test]
+fn an_input_can_come_from_an_earlier_answer() {
+    let second = |after: &str, path: &str| {
+        let second = format!(
+            "\n[[detail]]\ncall = \"GetThing\"\nsave_as = \"Again\"\ntype = \"thing\"\n\
+             after = \"{after}\"\nbind = {{ ThingId = \"{path}\" }}\n"
+        );
+        let mut rules = rules(&format!("{}{second}", plan()));
+        let hide = format!("{HIDE}[[hide]]\ntype = \"thing\"\nfield = \"Again.Env\"\n");
+        rules.sensitive = toml::from_str(&hide).unwrap();
+        check(&service("awsJson1_1"), &rules)
+    };
+    let nothing: [&str; 0] = [];
+    assert_eq!(second("GetThing", "Doc"), nothing);
+    assert_eq!(
+        second("GetThing", "Title"),
+        ["GetThing: input ThingId, after GetThing: the answer has no `Title`"]
+    );
+    // Not itself, and not one that comes later.
+    for after in ["Again", "ListThings"] {
+        assert_eq!(
+            second(after, "Doc"),
+            [format!(
+                "GetThing: input ThingId, after {after}: no earlier [[detail]] for this type has \
+                 that name"
+            )]
+        );
+    }
+}
+
+/// Many models only say it in a sentence. AWS can refuse more.
+#[test]
+fn a_page_is_not_larger_than_the_documentation_says() {
+    let most = |count: u32| {
+        changed(
+            "json = [",
+            &format!("input = {{ MaxResults = {count} }}\njson = ["),
+        )
+    };
+    let nothing: [&str; 0] = [];
+    assert_eq!(most(1000), nothing);
+    assert_eq!(
+        most(1001),
+        ["ListThings: input MaxResults: the number 1001 is not between 1 and 1000"]
+    );
+    for (text, limits) in [
+        ("can be between\n   1 and 50.", Some((1, 50))),
+        (
+            "between <code>1</code> and\n <code>1,000</code>",
+            Some((1, 1000)),
+        ),
+        (
+            "The default is 50 and the maximum value is\n 100.",
+            Some((0, 100)),
+        ),
+        ("Constraints: minimum 20; maximum 50.", Some((20, 50))),
+        ("The maximum of 200 items", Some((0, 200))),
+        ("The maximum is 100.", Some((0, 100))),
+        (
+            "The maximum and default values are both 100.",
+            Some((0, 100)),
+        ),
+        ("The maximum number of records to return", None),
+        ("The time between two calls and others", None),
+    ] {
+        assert_eq!(values::limits(text), limits, "{text}");
+    }
+}

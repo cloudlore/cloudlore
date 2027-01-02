@@ -1,5 +1,6 @@
 //! Made-up resources and rules for the tests of links.
 
+mod accounts;
 mod arn;
 mod built_in;
 mod index;
@@ -59,6 +60,10 @@ fn links(mut all: Vec<Found>) -> Vec<(String, String, String)> {
         strip: String::new(),
         if_found: false,
         when: None,
+        or_names: Vec::new(),
+        with: None,
+        named_by: None,
+        below: false,
     };
     let by_arn = LinkRule {
         arns_only: true,
@@ -147,5 +152,9 @@ fn rule(field: &str, kind: &str) -> LinkRule {
         strip: String::new(),
         if_found: false,
         when: None,
+        or_names: Vec::new(),
+        with: None,
+        named_by: None,
+        below: false,
     }
 }

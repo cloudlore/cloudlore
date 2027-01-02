@@ -71,16 +71,23 @@ pub fn run(models: &Path, rules: &Path) -> Result<Outcome, Error> {
     };
     let fixes: Fixes = read(rules, "fixes", "inputs", &mut outcome.problems)?.unwrap_or_default();
     outcome.problems.extend(left_out::unknown(&fixes, &models));
-    for path in files {
-        let service = path
-            .file_stem()
-            .map(|stem| stem.to_string_lossy().into_owned())
-            .unwrap_or_default();
+    let files = files.iter().filter_map(|path| path.file_stem());
+    let files: Vec<String> = files
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .collect();
+    let parts = parts(rules, &files)?;
+    for service in files {
+        if parts.contains(&service) {
+            continue;
+        }
         if NOT_CHECKED.contains(&service.as_str()) {
             let plan: Option<Plan> = read(rules, "plan", &service, &mut outcome.problems)?;
-            let problems = plan
-                .iter()
-                .flat_map(|plan| without_model(&service, plan, &fixes));
+            let problems = plan.iter().flat_map(|plan| {
+                let twice = inputs::overwritten(plan);
+                without_model(&service, plan, &fixes)
+                    .into_iter()
+                    .chain(twice)
+            });
             let named = problems.map(|text| format!("{service}: {text}"));
             outcome.problems.extend(named);
             plans.extend(plan.map(|plan| (service.clone(), plan)));
@@ -99,7 +106,10 @@ pub fn run(models: &Path, rules: &Path) -> Result<Outcome, Error> {
         let (mut problems, mut warnings) = (Vec::new(), Vec::new());
         match models.iter().find(|model| model.service == service) {
             Some(model) => {
-                check_service(model, &models, rules, &fixes, &mut problems, &mut warnings)?;
+                let start = format!("{service}-");
+                let own: Vec<&String> = parts.iter().filter(|p| p.starts_with(&start)).collect();
+                let files = (rules, own.as_slice());
+                check_service(model, &models, files, &fixes, &mut problems, &mut warnings)?;
             }
             None => problems.push("there is a plan, but no model".to_string()),
         }
@@ -157,23 +167,45 @@ fn plan_files(folder: &Path) -> Result<Vec<PathBuf>, Error> {
     Ok(files)
 }
 
+/// The files with a second plan for a service, such as `wafv2-cloudfront`. They name that service.
+fn parts(rules: &Path, files: &[String]) -> Result<Vec<String>, Error> {
+    let mut found = Vec::new();
+    for file in files {
+        // The loop over all services reports broken files.
+        let plan: Option<Plan> = read(rules, "plan", file, &mut Vec::new())?;
+        let is_part = |plan: &Plan| {
+            files.contains(&plan.name)
+                && file
+                    .strip_prefix(&plan.name)
+                    .is_some_and(|rest| rest.starts_with('-'))
+        };
+        if plan.as_ref().is_some_and(is_part) {
+            found.push(file.clone());
+        }
+    }
+    Ok(found)
+}
+
 /// The types that links find by name: the service of the link, its field and the type.
 fn named_types(service: &str, links: Links) -> impl Iterator<Item = (String, String, String)> {
-    links.link.into_iter().filter_map(move |link| {
-        let name = link.names?;
-        let kind = if name.contains('/') {
-            name
-        } else {
-            format!("{service}/{name}")
-        };
-        Some((service.to_string(), link.field, kind))
+    links.link.into_iter().flat_map(move |link| {
+        let names = link.names.into_iter().chain(link.or_names);
+        let found = names.map(|name| {
+            let kind = if name.contains('/') {
+                name
+            } else {
+                format!("{service}/{name}")
+            };
+            (service.to_string(), link.field.clone(), kind)
+        });
+        found.collect::<Vec<_>>()
     })
 }
 
 fn check_service(
     model: &Model,
     models: &[Model],
-    folder: &Path,
+    (folder, parts): (&Path, &[&String]),
     fixes: &Fixes,
     problems: &mut Vec<String>,
     warnings: &mut Vec<String>,
@@ -183,13 +215,25 @@ fn check_service(
         return Ok(());
     };
     problems.extend(calls(model, &table));
-    let plan = match table.try_into() {
+    problems.extend(service::fixed_regions(&table));
+    let mut plan: Plan = match table.clone().try_into() {
         Ok(plan) => plan,
         Err(error) => {
             problems.push(format!("cannot understand the plan: {}", error.message()));
             return Ok(());
         }
     };
+    problems.extend(inputs::overwritten(&plan));
+    problems.extend(service::problems(model, &plan));
+    for name in parts {
+        if let Some(part) = read::<Plan>(folder, "plan", name, problems)? {
+            let found = inputs::overwritten(&part).into_iter();
+            let raw = read::<Table>(folder, "plan", name, problems)?.unwrap_or_default();
+            let found = found.chain(service::part_problems(&table, &raw));
+            problems.extend(found.map(|text| format!("{name}: {text}")));
+            plan = plan.with_part(part);
+        }
+    }
     let rules = Rules {
         plan,
         links: read(folder, "links", service, problems)?.unwrap_or_default(),
@@ -202,7 +246,6 @@ fn check_service(
     problems.extend(check(model, &rules));
     problems.extend(without_model(service, &rules.plan, fixes));
     problems.extend(forgotten::problems(model, &rules));
-    problems.extend(service::problems(model, &rules));
     problems.extend(arns::problems(model, &rules));
     let mut others = Vec::new();
     for also in &rules.plan.also {
@@ -214,6 +257,12 @@ fn check_service(
         let (other, kind) = one.from.split_once('/').unwrap_or((service, &one.from));
         for name in [&one.id, &one.version] {
             others.push(("version", other, kind, format!("{}.{name}", one.field)));
+        }
+    }
+    for link in &rules.links.link {
+        if let (Some(names), Some(by)) = (&link.names, &link.named_by) {
+            let (other, kind) = names.split_once('/').unwrap_or((service, names));
+            others.extend(by.fields().map(|field| ("named_by", other, kind, field)));
         }
     }
     for (section, other, kind, field) in others {
@@ -238,8 +287,8 @@ fn check_service(
 /// The checks that every plan gets.
 fn without_model(service: &str, plan: &Plan, fixes: &Fixes) -> Vec<String> {
     let mut found = left_out::reasons(plan);
+    found.extend(service::rates(plan));
     found.extend(inputs::codes(service, plan, fixes));
-    found.extend(inputs::overwritten(plan));
     found
 }
 
@@ -285,6 +334,7 @@ fn check(model: &Model, rules: &Rules) -> Vec<String> {
     found.extend(values::problems(model, rules));
     found.extend(left_out::problems(model, rules));
     found.extend(not_allowed(model, rules));
+    found.extend(not_said(rules));
     let mut seen = BTreeSet::new();
     // A call that is used twice would report some things twice.
     found.retain(|problem| seen.insert(problem.clone()));
@@ -358,6 +408,19 @@ fn not_allowed(model: &Model, rules: &Rules) -> Vec<String> {
         }
     }
     found
+}
+
+/// Texts for the people who review the rules. An empty one tells them nothing.
+fn not_said(rules: &Rules) -> Vec<String> {
+    let is_empty = |text: &Option<String>| text.as_ref().is_some_and(|text| text.trim().is_empty());
+    let calls = rules.allowlist.iter().flat_map(|allowlist| &allowlist.call);
+    let calls = calls.filter(|call| is_empty(&call.returns));
+    let kept = rules.sensitive.keep.iter();
+    let kept = kept.filter(|keep| is_empty(&keep.reason));
+    calls
+        .map(|call| format!("rules/allowlist: {}: `returns` is empty", call.name))
+        .chain(kept.map(|keep| format!("sensitive: keep {}: the reason is empty", keep.field)))
+        .collect()
 }
 
 fn call_of<'a>(model: &'a Model, name: &str) -> Option<&'a Call> {

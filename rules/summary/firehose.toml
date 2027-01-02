@@ -1,0 +1,9 @@
+[[summary]]
+type = "delivery-stream"
+fields = [
+    "DescribeDeliveryStream.DeliveryStreamDescription.DeliveryStreamStatus",
+    "DescribeDeliveryStream.DeliveryStreamDescription.DeliveryStreamType",
+    "DescribeDeliveryStream.DeliveryStreamDescription.DeliveryStreamEncryptionConfiguration.Status",
+    "DescribeDeliveryStream.DeliveryStreamDescription.**.S3BackupMode",
+    "DescribeDeliveryStream.DeliveryStreamDescription.**.Processors.Type",
+]

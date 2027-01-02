@@ -1,0 +1,49 @@
+note = "Checked against the CloudWatch model on 2026-12-29. In the answers we use, AWS marks nothing as sensitive. Why an alarm is in its present state holds values of the metric, which are data, so it is hidden. Descriptions, queries and tags are free text and are scanned."
+
+[[hide]]
+type = "alarm"
+field = "DescribeAlarms.StateReason"
+
+[[hide]]
+type = "alarm"
+field = "DescribeAlarms.StateReasonData"
+
+[[hide]]
+type = "log-alarm"
+field = "DescribeAlarms.StateReason"
+
+[[hide]]
+type = "log-alarm"
+field = "DescribeAlarms.StateReasonData"
+
+[[hide]]
+type = "composite-alarm"
+field = "DescribeAlarms.StateReason"
+
+[[hide]]
+type = "composite-alarm"
+field = "DescribeAlarms.StateReasonData"
+
+[[hide]]
+type = "composite-alarm"
+field = "ChildAlarms.MetricAlarms.StateReason"
+
+[[hide]]
+type = "composite-alarm"
+field = "ChildAlarms.MetricAlarms.StateReasonData"
+
+[[hide]]
+type = "composite-alarm"
+field = "ChildAlarms.LogAlarms.StateReason"
+
+[[hide]]
+type = "composite-alarm"
+field = "ChildAlarms.LogAlarms.StateReasonData"
+
+[[hide]]
+type = "composite-alarm"
+field = "ChildAlarms.CompositeAlarms.StateReason"
+
+[[hide]]
+type = "composite-alarm"
+field = "ChildAlarms.CompositeAlarms.StateReasonData"

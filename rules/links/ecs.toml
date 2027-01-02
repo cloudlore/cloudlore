@@ -3,6 +3,30 @@ type = "cluster"
 field = "DescribeClusters.configuration.executeCommandConfiguration.kmsKeyId"
 kind = "encrypted_by"
 
+# What people do in a container with ECS Exec. Without OVERRIDE, the cluster has no place of its own for it.
+[[link]]
+type = "cluster"
+field = "DescribeClusters.configuration.executeCommandConfiguration[logging=OVERRIDE].logConfiguration.cloudWatchLogGroupName"
+kind = "logs_to"
+names = "logs/log-group"
+note = "of ECS Exec"
+
+[[link]]
+type = "cluster"
+field = "DescribeClusters.configuration.executeCommandConfiguration[logging=OVERRIDE].logConfiguration.s3BucketName"
+kind = "logs_to"
+names = "s3/bucket"
+note = "of ECS Exec"
+
+# AWS names this log group after the cluster.
+[[link]]
+type = "cluster"
+field = "DescribeClusters.settings[name=containerInsights].value"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:/aws/ecs/containerinsights/{name}/performance"
+ignore = ["disabled"]
+if_found = true
+
 [[link]]
 type = "cluster"
 field = "DescribeClusters.configuration.managedStorageConfiguration.kmsKeyId"
@@ -80,6 +104,15 @@ field = "DescribeServices.roleArn"
 kind = "assumes_role"
 note = "for ECS itself"
 
+# If one of these goes off, ECS stops the deployment. It can also go back to the version before.
+[[link]]
+type = "service"
+field = "DescribeServices.deploymentConfiguration.alarms[enable=true].alarmNames"
+kind = "mentions"
+names = "cloudwatch/alarm"
+or_names = ["cloudwatch/composite-alarm", "cloudwatch/log-alarm"]
+note = "to stop a bad deployment"
+
 [[link]]
 type = "service"
 field = "DescribeServices.loadBalancers.advancedConfiguration.roleArn"
@@ -143,6 +176,14 @@ type = "task-definition"
 field = "DescribeTaskDefinition.taskDefinition.containerDefinitions.image"
 kind = "runs"
 
+# The next new image does not arrive without this rule, also if the repository is there.
+[[link]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.containerDefinitions.image"
+kind = "reads_from"
+below = true
+if_found = true
+
 # A parameter can be given by its name. ARNs give mentions.
 [[link]]
 type = "task-definition"
@@ -150,3 +191,29 @@ field = "DescribeTaskDefinition.taskDefinition.containerDefinitions.secrets.valu
 kind = "mentions"
 names = "ssm/parameter"
 if_found = true
+
+[[link]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.containerDefinitions.logConfiguration.secretOptions.valueFrom"
+kind = "mentions"
+names = "ssm/parameter"
+if_found = true
+
+# The same for the proxy that ECS adds to a service.
+[[link]]
+type = "service"
+field = "DescribeServices.deployments.serviceConnectConfiguration.logConfiguration.secretOptions.valueFrom"
+kind = "mentions"
+names = "ssm/parameter"
+if_found = true
+
+# File systems that the containers read and write.
+[[link]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.volumes.efsVolumeConfiguration.fileSystemId"
+kind = "mounts"
+
+[[link]]
+type = "task-definition"
+field = "DescribeTaskDefinition.taskDefinition.volumes.efsVolumeConfiguration.authorizationConfig.accessPointId"
+kind = "mounts"

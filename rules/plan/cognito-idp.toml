@@ -1,0 +1,287 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "cognito-idp"
+signing_name = "cognito-idp"
+host = "cognito-idp.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "AWSCognitoIdentityProviderService"
+
+# From "Quotas in Amazon Cognito" in the developer guide. The calls of a group share one limit. The second
+# has 20 and the third has 15 for the account, but both only 5 for each user pool, and an account can have a
+# single one. cloudlore uses half of what is here.
+[[rate]]
+calls = ["DescribeUserPool", "ListUserPools"]
+per_second = 15
+
+[[rate]]
+calls = ["DescribeIdentityProvider", "DescribeUserPoolDomain", "GetUserPoolMfaConfig", "ListIdentityProviders", "ListResourceServers"]
+per_second = 10
+
+[[rate]]
+calls = ["DescribeUserPoolClient", "ListUserPoolClients"]
+per_second = 10
+
+[[list]]
+call = "ListUserPools"
+input = { MaxResults = 60 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "user-pool"
+items = "UserPools"
+name = "Id"
+title = "Name"
+arn = "arn:aws:cognito-idp:{region}:{account}:userpool/{name}"
+# The others are how someone else says who signed a person in. The last one is for pools with the newer issuer.
+refs = [
+    "Id",
+    "cognito-idp.{region}.amazonaws.com/{name}",
+    "https://cognito-idp.{region}.amazonaws.com/{name}",
+    "https://issuer-cognito-idp.{region}.amazonaws.com/{name}",
+]
+
+# AWS gives the next two no ARN. Two apps of one pool can have the same name.
+[[list]]
+call = "ListUserPoolClients"
+for_each = "user-pool"
+parent_link = "member_of"
+bind = { UserPoolId = "Id" }
+input = { MaxResults = 60 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "user-pool-client"
+items = "UserPoolClients"
+name = "ClientId"
+title = "ClientName"
+refs = ["ClientId"]
+
+[[list]]
+call = "ListIdentityProviders"
+for_each = "user-pool"
+parent_link = "member_of"
+bind = { UserPoolId = "Id" }
+input = { MaxResults = 60 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "identity-provider"
+items = "Providers"
+name = "ProviderName"
+parent_in_arn = "UserPoolId"
+
+[[detail]]
+call = "DescribeUserPool"
+type = "user-pool"
+bind = { UserPoolId = "Id" }
+tags = "UserPool.UserPoolTags"
+
+# Only for a domain of our own. For the other kind, which is a prefix, this adds nothing.
+[[detail]]
+call = "DescribeUserPoolDomain"
+type = "user-pool"
+after = "DescribeUserPool"
+bind = { Domain = "UserPool.CustomDomain" }
+# A DNS record for the domain leads there.
+refs = ["DomainDescription.CloudFrontDistribution"]
+
+[[detail]]
+call = "GetUserPoolMfaConfig"
+type = "user-pool"
+bind = { UserPoolId = "Id" }
+
+[[detail]]
+call = "GetLogDeliveryConfiguration"
+type = "user-pool"
+bind = { UserPoolId = "Id" }
+
+[[detail]]
+call = "ListResourceServers"
+type = "user-pool"
+list = "ResourceServers"
+bind = { UserPoolId = "Id" }
+input = { MaxResults = 50 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[detail]]
+call = "DescribeUserPoolClient"
+type = "user-pool-client"
+bind = { UserPoolId = "UserPoolId", ClientId = "ClientId" }
+
+[[detail]]
+call = "DescribeIdentityProvider"
+type = "identity-provider"
+bind = { ProviderName = "ProviderName" }
+same = ["UserPoolId"]
+
+[[skip]]
+call = "DescribeCIMDPolicy"
+reason = "Not collected yet. Rules for clients that describe themselves at a web address are not shown."
+
+[[skip]]
+call = "DescribeManagedLoginBranding"
+reason = "Not collected yet. How the sign-in page looks is not shown."
+
+[[skip]]
+call = "DescribeManagedLoginBrandingByClient"
+reason = "Not collected yet. How the sign-in page looks is not shown."
+
+[[skip]]
+call = "DescribePointInTimeRecovery"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "DescribeResourceServer"
+reason = "Adds nothing. ListResourceServers already returns it."
+
+[[skip]]
+call = "DescribeRiskConfiguration"
+reason = "Not collected yet. What a user pool does about suspicious sign-ins is not shown. It can name an address of SES for messages."
+
+[[skip]]
+call = "DescribeTerms"
+reason = "Not collected yet. Links to terms and privacy pages on the sign-in page are not shown."
+
+[[skip]]
+call = "DescribeTermsByClient"
+reason = "Not collected yet. Links to terms and privacy pages on the sign-in page are not shown."
+
+[[skip]]
+call = "DescribeUserImportJob"
+reason = "Blocked. Returns an address where a file with users can be sent to."
+
+[[skip]]
+call = "GetCSVHeader"
+reason = "Returns an empty form for a list of users, not configuration."
+
+[[skip]]
+call = "GetClientToken"
+reason = "Blocked. Returns tokens that let someone sign in."
+
+[[skip]]
+call = "GetDerivedToken"
+reason = "Blocked. Returns tokens that let someone sign in."
+
+[[skip]]
+call = "GetDevice"
+reason = "Blocked. Returns data about a person who signs in, not configuration."
+
+[[skip]]
+call = "GetGroup"
+reason = "Blocked. The groups of a user pool are not shown, because they are about its users. A group can name a role that its members get."
+hides_use = ["iam/role"]
+about = ["cognito-idp/user-pool"]
+often = true
+
+[[skip]]
+call = "GetIdentityProviderByIdentifier"
+reason = "Adds nothing. DescribeIdentityProvider already returns it."
+
+[[skip]]
+call = "GetProvisionedLimit"
+reason = "Returns the limits of the account, not configuration."
+
+[[skip]]
+call = "GetSigningCertificate"
+reason = "Returns a certificate that AWS makes for each user pool and that is public."
+
+[[skip]]
+call = "GetTokensFromRefreshToken"
+reason = "Blocked. Returns tokens that let someone sign in."
+
+[[skip]]
+call = "GetUICustomization"
+reason = "Not collected yet. How the sign-in page looks is not shown."
+
+[[skip]]
+call = "GetUser"
+reason = "Blocked. Returns data about a person who signs in, not configuration."
+
+[[skip]]
+call = "GetUserAttributeVerificationCode"
+reason = "Blocked. Returns data about a person who signs in, not configuration."
+
+[[skip]]
+call = "GetUserAuthFactors"
+reason = "Blocked. Returns data about a person who signs in, not configuration."
+
+[[skip]]
+call = "GetUserPoolClientSessionConfiguration"
+reason = "Not collected yet. How long people stay signed in across apps is not shown."
+
+[[skip]]
+call = "GetUserPoolSessionConfiguration"
+reason = "Not collected yet. How long people stay signed in across apps is not shown."
+
+[[skip]]
+call = "ListCIMDPolicies"
+reason = "Not collected yet. Rules for clients that describe themselves at a web address are not shown."
+
+[[skip]]
+call = "ListClientMetadataURLs"
+reason = "Not collected yet. Rules for clients that describe themselves at a web address are not shown."
+
+[[skip]]
+call = "ListDevices"
+reason = "Blocked. Returns data about a person who signs in, not configuration."
+
+[[skip]]
+call = "ListGroups"
+reason = "Blocked. The groups of a user pool are not shown, because they are about its users. A group can name a role that its members get."
+hides_use = ["iam/role"]
+about = ["cognito-idp/user-pool"]
+often = true
+
+[[skip]]
+call = "ListManagedLoginBrandingAssociations"
+reason = "Not collected yet. How the sign-in page looks is not shown."
+
+[[skip]]
+call = "ListManagedLoginBrandings"
+reason = "Not collected yet. How the sign-in page looks is not shown."
+
+[[skip]]
+call = "ListPointInTimeRecoveries"
+reason = "Shows running or finished jobs, not configuration."
+
+[[skip]]
+call = "ListTagsForResource"
+reason = "Adds nothing. DescribeUserPool already returns them."
+
+[[skip]]
+call = "ListTerms"
+reason = "Not collected yet. Links to terms and privacy pages on the sign-in page are not shown."
+
+[[skip]]
+call = "ListTermsAssociations"
+reason = "Not collected yet. Links to terms and privacy pages on the sign-in page are not shown."
+
+[[skip]]
+call = "ListUserImportJobs"
+reason = "Blocked. Returns an address where a file with users can be sent to."
+
+[[skip]]
+call = "ListUserPoolClientSecrets"
+reason = "Blocked. About the secrets of an app. AWS only returns their IDs, but the answer has a field for the secret."
+
+[[skip]]
+call = "ListUserPoolReplicas"
+reason = "Not collected yet. Only which regions have a copy of a user pool is shown, in ListUserPools, and not the state of each."
+
+[[skip]]
+call = "ListUserSessions"
+reason = "Blocked. Returns data about a person who signs in, not configuration."
+
+[[skip]]
+call = "ListUsers"
+reason = "Blocked. Returns data about a person who signs in, not configuration."
+
+[[skip]]
+call = "ListUsersInGroup"
+reason = "Blocked. Returns data about a person who signs in, not configuration."
+
+[[skip]]
+call = "ListWebAuthnCredentials"
+reason = "Blocked. Returns data about a person who signs in, not configuration."

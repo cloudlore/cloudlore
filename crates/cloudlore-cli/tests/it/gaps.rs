@@ -1,6 +1,7 @@
 //! A copy that is worse than the one before it, and gaps that nobody would see.
 
 mod lists;
+mod pages;
 
 use std::fs;
 use std::path::Path;
@@ -336,7 +337,7 @@ fn every_page_says_that_a_copy_is_incomplete() {
     let bad = sync(home.path(), &aws.url);
     let output = String::from_utf8(bad.stdout).unwrap();
     assert!(
-        output.contains(" 1 gaps ") && output.contains("See out/COVERAGE.md"),
+        output.contains("Done: 1 resource, 1 gap -> out") && output.contains("See out/COVERAGE.md"),
         "{output}"
     );
     assert!(read("COVERAGE.md").contains("**This copy is incomplete.**"));

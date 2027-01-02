@@ -22,13 +22,15 @@ use crate::{Hider, RawResource, Snapshot};
 
 use calls::Calls;
 use compare::Compare;
-pub use rules::{FieldRules, KindRules};
+pub use rules::{FieldRules, KindRules, LiveIfNamed};
 
 /// Under this name, the tags of the earlier copy go through the hider.
 const TAGS: &str = "tags";
 /// The name in `config` for the answer of `tag:GetResources` about one resource. API Gateway has a
 /// call that is also named `GetResources`, and that one returns the paths of an API.
 pub const BULK_TAGS: &str = "tag:GetResources";
+/// The entry in `meta` with [`Hider::rules`].
+pub const HIDING: &str = "hiding_rules";
 /// Instead of a time, if the earlier copy cannot be read.
 pub(crate) const UNKNOWN: &str = "an unknown time";
 
@@ -98,7 +100,9 @@ impl Changes {
             return Ok(None);
         }
         let mut notes = Vec::new();
-        if meta("cloudlore_version")?.as_ref() != now.meta.get("cloudlore_version") {
+        let is_other_version =
+            meta("cloudlore_version")?.as_ref() != now.meta.get("cloudlore_version");
+        if is_other_version {
             notes.push(
                 "Another version of cloudlore made the copy before, so some changes can come from \
                  that."
@@ -109,6 +113,7 @@ impl Changes {
         let before = hider.resources(resources(&db)?);
         let calls_before = Calls::of_copy(&db)?;
         let mut compare = Compare::new(calls_before, Calls::of_snapshot(now), rules, hider);
+        compare.hid_differently = meta(HIDING)?.as_ref() != now.meta.get(HIDING);
         compare.all(&before, &now.resources);
         notes.extend(compare.notes());
         Ok(Some(Self {

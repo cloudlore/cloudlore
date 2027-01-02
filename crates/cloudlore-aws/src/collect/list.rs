@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap, hash_map};
 
-use cloudlore_core::{FoundLink, RawResource, Reach, Status};
+use cloudlore_core::{FoundLink, RawResource, Reach, Status, as_data};
 use serde_json::{Map, Value};
 
 use super::CollectError;
@@ -12,6 +12,9 @@ use super::run::{Ask, Entry, Run};
 use crate::client::{CallError, is_region};
 use crate::links::Found;
 use crate::rules::{DetailCall, Find, ListCall, Plan, Service};
+
+/// How many items a gap names.
+const NAMED: usize = 3;
 
 /// The ID of the parent that a request is about, and the inputs that came from it. None and empty for
 /// a list call without a parent.
@@ -29,8 +32,15 @@ struct Asked<'a> {
 /// All resources of the service so far.
 struct Listed<'a> {
     entries: &'a mut Vec<Entry>,
-    /// The IDs. With the parent, if this list call found it and there is one.
-    seen: HashMap<String, Option<String>>,
+    /// By ID.
+    seen: HashMap<String, Seen>,
+}
+
+struct Seen {
+    /// Its place in `entries`.
+    position: usize,
+    /// If this list call found it and there is one.
+    parent: Option<String>,
 }
 
 /// How many items of one type an answer had.
@@ -38,15 +48,19 @@ struct Listed<'a> {
 struct Added {
     readable: usize,
     unreadable: usize,
+    /// The first names of those, if they have one. Ready for a reason.
+    unreadable_names: Vec<String>,
     /// Of the readable ones, those that were not known yet.
     new: usize,
 }
 
 impl Run<'_> {
+    /// `ready` are the answers, if this call was made already.
     pub(super) async fn list(
         &mut self,
         plan: &Plan,
         list: &ListCall,
+        ready: Option<Vec<Answer>>,
         lists: &BTreeMap<&str, Status>,
         entries: &mut Vec<Entry>,
     ) -> Result<Status, CollectError> {
@@ -58,11 +72,18 @@ impl Run<'_> {
             return Ok(worst);
         }
 
-        let answers = self.fetch_all(service, call, &asks).await?;
-        let seen = entries
-            .iter()
-            .map(|entry| (entry.found.resource.id(), None))
-            .collect();
+        let answers = match ready {
+            Some(ready) => ready,
+            None => self.fetch_all(service, call, &asks).await?,
+        };
+        let seen = entries.iter().enumerate().map(|(position, entry)| {
+            let seen = Seen {
+                position,
+                parent: None,
+            };
+            (entry.found.resource.id(), seen)
+        });
+        let seen = seen.collect();
         let mut listed = Listed { entries, seen };
         for (((parent, bound), ask), answer) in parents.into_iter().zip(&asks).zip(answers) {
             if parent.is_some() && answer.is_gone() {
@@ -118,7 +139,7 @@ impl Run<'_> {
                 worst = status;
             }
             for entry in entries.iter().filter(|e| e.found.resource.kind == *kind) {
-                let Some(bound) = self.bound(service, call, &list.bind, entry) else {
+                let Some(bound) = self.bound(service, call, &list.bind, entry, &entry.item) else {
                     worst = Status::Failed;
                     continue;
                 };
@@ -131,10 +152,7 @@ impl Run<'_> {
                 parents.push((Some(entry.found.resource.id()), bound));
             }
         } else {
-            asks.push(Ask {
-                region: self.reader.client.region().to_owned(),
-                input: call.input.clone(),
-            });
+            asks.push(self.ask_here(call));
             parents.push((None, Map::new()));
         }
         (asks, parents, worst)
@@ -175,17 +193,29 @@ impl Run<'_> {
             let Added {
                 readable,
                 unreadable,
+                unreadable_names,
                 new,
             } = self.add_items(plan, list, find, &items, &asked, listed);
             if unreadable > 0 {
                 status = Status::Partial;
                 reason = format!("some items of type {} could not be read", find.kind);
+                let others = unreadable - unreadable_names.len();
+                if !unreadable_names.is_empty() {
+                    reason = format!("{reason}: {}", unreadable_names.join(", "));
+                    if others > 0 {
+                        reason = format!("{reason} and {others} more");
+                    }
+                }
             }
             count += new;
             // What is in it is not asked for either.
             let is_parent = |list: &ListCall| list.for_each.as_ref() == Some(&find.kind);
             is_much_missing |=
                 unreadable > readable || unreadable > 0 && plan.list.iter().any(is_parent);
+        }
+        // The same call can be made for several things, such as each kind of service that scales.
+        if let Some(about) = plan.what_differs(list).filter(|_| !status.is_complete()) {
+            reason = format!("{reason} (asked with {about})");
         }
         // One item that never works must not block every later sync.
         let reach = if answer.is_unclear {
@@ -229,14 +259,29 @@ impl Run<'_> {
             let new = self.new_resource(plan, find, item, region, bound);
             let Some((mut found, name)) = new else {
                 added.unreadable += 1;
+                let name = title(self.hider, item, find.name.as_deref());
+                if let Some(name) = name.filter(|_| added.unreadable_names.len() < NAMED) {
+                    added.unreadable_names.push(as_data(name));
+                }
                 continue;
             };
             added.readable += 1;
             match listed.seen.entry(found.resource.id()) {
-                hash_map::Entry::Vacant(new) => new.insert(parent.clone()),
+                hash_map::Entry::Vacant(new) => new.insert(Seen {
+                    position: listed.entries.len(),
+                    parent: parent.clone(),
+                }),
                 hash_map::Entry::Occupied(known) => {
-                    // From another page or another list call, it is the same one again.
-                    if known.get().is_some() && known.get() != parent {
+                    let Seen {
+                        position,
+                        parent: known,
+                    } = known.get();
+                    // From another page or another list call, it can be the same one again. But only
+                    // if AWS says the same about it.
+                    let is_same = listed.entries.get(*position).is_some_and(|known| {
+                        known.found.resource.kind == find.kind && known.item == *item
+                    });
+                    if !is_same || known.is_some() && known != parent {
                         self.same_arn(&found.resource);
                     }
                     continue;
@@ -292,7 +337,7 @@ impl Run<'_> {
         let (Some(entry), Some(DetailCall { call, bind, .. })) = (entry, detail) else {
             return Ok(None);
         };
-        let Some(bound) = self.bound(&plan.service, call, bind, entry) else {
+        let Some(bound) = self.bound(&plan.service, call, bind, entry, &entry.item) else {
             return Ok(None);
         };
         let mut input = call.input.clone();
@@ -372,23 +417,31 @@ impl Run<'_> {
         }));
         // Then other settings only name it by its ARN.
         refs.extend(arn.clone().filter(|_| unique_id.is_some()));
+        let mut resource = RawResource {
+            account: self.reader.account.to_owned(),
+            region: region.to_owned(),
+            service: service.name.clone(),
+            kind: find.kind.clone(),
+            name: title.unwrap_or(name).to_owned(),
+            arn,
+            unique_id,
+            config: Map::new(),
+            tags_path: None,
+            links: Vec::new(),
+            summary: plan.summary.get(&find.kind).cloned().unwrap_or_default(),
+        };
+        if resource.arn.is_none() {
+            // Two can have the same title, or the same name in two parents.
+            resource.unique_id = match holder {
+                Some(holder) => Some(resource.own_id(&format!("{holder}/{name}"))),
+                None => title.map(|_| resource.own_id(name)),
+            };
+        }
         let found = Found {
             refs,
             parent: None,
             has_parts: find.has_parts,
-            resource: RawResource {
-                account: self.reader.account.to_owned(),
-                region: region.to_owned(),
-                service: service.name.clone(),
-                kind: find.kind.clone(),
-                name: title.unwrap_or(name).to_owned(),
-                arn,
-                unique_id,
-                config: Map::new(),
-                tags_path: None,
-                links: Vec::new(),
-                summary: plan.summary.get(&find.kind).cloned().unwrap_or_default(),
-            },
+            resource,
         };
         Some((found, name.to_owned()))
     }

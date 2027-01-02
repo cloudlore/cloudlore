@@ -17,7 +17,7 @@ pub use client::{
 };
 pub use collect::{CollectError, Progress, Strict, Sync, asked_once, planned_calls};
 pub use login::{
-    DEFAULT, Login, LoginError, Profile, START_REGION, is_login_named, left_out_profiles,
+    DEFAULT, Keys, Login, LoginError, Profile, START_REGION, is_login_named, left_out_profiles,
     login_without_profile, profiles, quote,
 };
 pub use regions::{LookError, Regions};

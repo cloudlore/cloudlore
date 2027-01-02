@@ -94,3 +94,37 @@ fn paging_that_the_model_does_not_mark_is_needed_too() {
         ["ListThings: it has Next, but the plan has no `paging`"]
     );
 }
+
+/// Firehose says that there is more, but has no token to ask for it.
+#[test]
+fn a_field_that_says_there_is_more_is_read() {
+    let mut model = service("awsJson1_1");
+    let out = model.shapes.get_mut("x#ListOut").unwrap();
+    let more = out.members.remove("More").unwrap();
+    out.members.insert("HasMoreThings".into(), more);
+    let old = "paging = { input = \"Next\", output = \"Next\", more = \"More\" }";
+    let with = |more: &str| {
+        let plan = plan().replacen(
+            old,
+            &format!("{}\n{more}", old.replace(", more = \"More\"", "")),
+            1,
+        );
+        inputs::problems(&model, &rules(&plan))
+    };
+    assert_eq!(
+        with("other_fields = [\"HasMoreThings\"]"),
+        ["ListThings: nothing reads HasMoreThings, which says that there is more"]
+    );
+    assert!(with("has_more = \"HasMoreThings\"").is_empty());
+    assert_eq!(with("has_more = \"HasMore\"").len(), 1);
+    // Then it needs no paging, unless the model says how it works.
+    let plan = plan().replacen(
+        old,
+        "has_more = \"HasMoreThings\"\nother_fields = [\"Next\"]",
+        1,
+    );
+    assert_eq!(inputs::problems(&model, &rules(&plan)).len(), 1);
+    let call = model.calls.iter_mut().find(|c| c.name == "ListThings");
+    call.unwrap().paging = model::Paging::Unmarked(vec!["Next".into()]);
+    assert!(inputs::problems(&model, &rules(&plan)).is_empty());
+}

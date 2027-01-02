@@ -14,8 +14,8 @@ made = [
   { id = "ec2/network-acl/acl-*", count = 2 },
   { id = "ec2/security-group/default", count = 2 },
   { id = "ec2/route-table/rtb-*", count = 3 },
-  # The server, both databases, one cache, and the load balancer in two subnets.
-  { id = "ec2/network-interface/eni-*", count = 6 },
+  # The server, both databases, one cache, the load balancer in two subnets, a file system and a function.
+  { id = "ec2/network-interface/eni-*", count = 8 },
   # The disk of the server.
   { id = "ec2/volume/vol-*", count = 1 },
   { id = "rds/subnet-group/default", count = 1 },
@@ -28,15 +28,25 @@ made = [
   { id = "eks/access-entry/*role/aws-service-role/eks.amazonaws.com/AWSServiceRoleForAmazonEKS", count = 1 },
   # The login of the seed script.
   { id = "iam/user/emulator", count = 1 },
-  { id = "iam/role/AWSServiceRoleFor*", count = 2 },
-  { id = "iam/policy/AWS*ServiceRolePolicy", count = 2 },
+  # Two that every account has, two that scale services and tables, and since the emulator of
+  # 2027-01-01 one that scales groups of servers.
+  { id = "iam/role/AWSServiceRoleFor*", count = 5 },
+  { id = "iam/policy/AWS*Policy", count = 4 },
+  { id = "iam/policy/AutoScalingServiceRolePolicy", count = 1 },
   # The keys of AWS services.
   { id = "kms/key/aws/*", count = 10 },
   # EventBridge keeps the login of a connection there.
   { id = "secretsmanager/secret/events!connection/chat/*", count = 1 },
-  # The seed makes the listener, but nobody gives it a name. It comes with one rule.
+  # The seed makes the listeners, but nobody gives them a name. Each comes with one rule.
   { id = "elbv2/listener/80", count = 1 },
-  { id = "elbv2/listener-rule/*", count = 1 },
+  { id = "elbv2/listener/443", count = 1 },
+  { id = "elbv2/listener-rule/*", count = 2 },
+  # Where the file system can be reached in its subnet. It has no name.
+  { id = "efs/mount-target/fsmt-*", count = 1 },
+  # Two alarms for a policy with a target, and four if it is for a table.
+  { id = "cloudwatch/alarm/TargetTracking-tools-*", count = 2 },
+  { id = "cloudwatch/alarm/TargetTracking-table/visits-*", count = 4 },
+  { id = "scheduler/schedule-group/default", count = 1 },
   # Settings of the whole account.
   { id = "apigateway/account/account", count = 1 },
   { id = "s3control/public-access-block/account", count = 1 },
@@ -78,6 +88,31 @@ made_link = [
   { from = "elbv2/listener/80", kind = "attached_to", to = "elbv2/load-balancer/web" },
   { from = "elbv2/listener/80", kind = "routes_to", to = "elbv2/target-group/web" },
   { from = "elbv2/listener-rule/*", kind = "routes_to", to = "elbv2/target-group/web" },
+  { from = "elbv2/listener/443", kind = "attached_to", to = "elbv2/load-balancer/web" },
+  { from = "elbv2/listener/443", kind = "routes_to", to = "elbv2/target-group/web" },
+  { from = "elbv2/listener/443", kind = "uses_certificate", to = "acm/certificate/login.example.com" },
+  { from = "elbv2/listener/443", kind = "invokes", to = "cognito-idp/user-pool/people" },
+  { from = "elbv2/listener/443", kind = "invokes", to = "cognito-idp/user-pool-client/shop-web" },
+  # Its rule repeats what the listener does.
+  { from = "elbv2/listener-rule/*", kind = "invokes", to = "cognito-idp/user-pool/people" },
+  { from = "elbv2/listener-rule/*", kind = "invokes", to = "cognito-idp/user-pool-client/shop-web" },
+  # EventBridge reads the login of the connection from the secret that it made for it.
+  { from = "events/connection/chat", kind = "reads_from", to = "secretsmanager/secret/events!connection/chat/*" },
+  { from = "efs/mount-target/fsmt-*", kind = "attached_to", to = "efs/file-system/files" },
+  { from = "efs/mount-target/fsmt-*", kind = "in_network", to = "ec2/subnet/public-a" },
+  { from = "efs/mount-target/fsmt-*", kind = "protected_by", to = "ec2/security-group/clicks-sg" },
+  { from = "ec2/network-interface/eni-*", kind = "attached_to", to = "efs/mount-target/fsmt-*" },
+  { from = "ec2/network-interface/eni-*", kind = "protected_by", to = "ec2/security-group/clicks-sg" },
+  { from = "cloudwatch/alarm/TargetTracking-tools-*", kind = "watches", to = "autoscaling/group/tools" },
+  # The group shows its policy, and that shows its alarms.
+  { from = "autoscaling/group/tools", kind = "mentions", to = "cloudwatch/alarm/TargetTracking-tools-*" },
+  # The policy of a group is a part of the group.
+  { from = "cloudwatch/alarm/TargetTracking-tools-*", kind = "invokes", to = "autoscaling/group/tools" },
+  { from = "cloudwatch/alarm/TargetTracking-table/visits-*", kind = "watches", to = "dynamodb/table/visits" },
+  { from = "cloudwatch/alarm/TargetTracking-table/visits-*", kind = "invokes", to = "application-autoscaling/scaling-policy/visits-read" },
+  # Roles that AWS made for itself. The copy has them.
+  { from = "application-autoscaling/scalable-target/*", kind = "assumes_role", to = "iam/role/AWSServiceRoleForApplicationAutoScaling_*" },
+  { from = "autoscaling/group/*", kind = "assumes_role", to = "iam/role/AWSServiceRoleForAutoScaling" },
   { from = "eks/cluster/tools", kind = "protected_by", to = "ec2/security-group/eks-cluster-sg-tools-*" },
   { from = "eks/node-group/workers", kind = "contains", to = "autoscaling/group/eks-workers-*" },
   { from = "autoscaling/group/eks-workers-*", kind = "in_network", to = "ec2/subnet/public-a" },
@@ -88,13 +123,13 @@ made_link = [
   { from = "eks/access-entry/*AWSServiceRoleForAmazonEKS", kind = "grants_access_to", to = "eks/cluster/tools" },
   # Policies that AWS owns and that no role of this account has, and roles that it hides.
   { from = "eks/access-entry/*", kind = "has_policy", to = "-" },
-  { from = "autoscaling/group/*", kind = "assumes_role", to = "-" },
   { from = "ecs/service/*", kind = "assumes_role", to = "-" },
   # Public images.
   { from = "ecs/task-definition/*", kind = "runs", to = "-" },
   # Access to `*`.
   { from = "iam/policy/A*", kind = "grants_access_to", to = "-" },
-  { from = "iam/role/AWSServiceRoleFor*", kind = "has_policy", to = "iam/policy/AWS*ServiceRolePolicy" },
+  { from = "iam/role/AWSServiceRoleFor*", kind = "has_policy", to = "iam/policy/AWS*Policy" },
+  { from = "iam/role/AWSServiceRoleForAutoScaling", kind = "has_policy", to = "iam/policy/AutoScalingServiceRolePolicy" },
   { from = "iam/user/emulator", kind = "has_policy", to = "iam/policy/AdministratorAccess" },
   # These say who made them.
   { from = "ec2/launch-template/*", kind = "mentions", to = "iam/user/emulator" },

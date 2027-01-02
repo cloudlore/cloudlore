@@ -1,0 +1,117 @@
+# What a web ACL protects. A CloudFront distribution and a stage of an API also name their web ACL.
+[[link]]
+type = "web-acl"
+field = "ProtectedLoadBalancers.ResourceArns"
+kind = "filtered_by"
+reverse = true
+
+[[link]]
+type = "web-acl"
+field = "ProtectedApiStages.ResourceArns"
+kind = "filtered_by"
+reverse = true
+
+[[link]]
+type = "web-acl"
+field = "ProtectedUserPools.ResourceArns"
+kind = "filtered_by"
+reverse = true
+
+[[link]]
+type = "web-acl"
+field = "ProtectedGraphqlApis.ResourceArns"
+kind = "filtered_by"
+reverse = true
+
+[[link]]
+type = "web-acl"
+field = "ProtectedAppRunnerServices.ResourceArns"
+kind = "filtered_by"
+reverse = true
+
+[[link]]
+type = "web-acl"
+field = "ProtectedVerifiedAccess.ResourceArns"
+kind = "filtered_by"
+reverse = true
+
+[[link]]
+type = "web-acl"
+field = "ProtectedAmplifyApps.ResourceArns"
+kind = "filtered_by"
+reverse = true
+
+[[link]]
+type = "web-acl"
+field = "ProtectedAmplifyGen3Apps.ResourceArns"
+kind = "filtered_by"
+reverse = true
+
+[[link]]
+type = "web-acl"
+field = "ProtectedLoadBalancerProxies.ResourceArns"
+kind = "filtered_by"
+reverse = true
+
+[[link]]
+type = "web-acl"
+field = "ProtectedAgentGateways.ResourceArns"
+kind = "filtered_by"
+reverse = true
+
+# Rules can be inside other rules, so `**` looks at any depth.
+[[link]]
+type = "web-acl"
+field = "GetWebACL.WebACL.**.RuleGroupReferenceStatement.ARN"
+kind = "contains"
+
+[[link]]
+type = "web-acl"
+field = "GetWebACL.WebACL.**.IPSetReferenceStatement.ARN"
+kind = "contains"
+
+[[link]]
+type = "web-acl"
+field = "GetWebACL.WebACL.**.RegexPatternSetReferenceStatement.ARN"
+kind = "contains"
+
+# WAF asks Bedrock whether a prompt is harmful.
+[[link]]
+type = "web-acl"
+field = "GetWebACL.WebACL.**.BedrockGuardrails.ProtectRequestOnly.RoleArn"
+kind = "assumes_role"
+note = "to ask Bedrock"
+
+[[link]]
+type = "web-acl"
+field = "GetWebACL.WebACL.**.BedrockGuardrails.ProtectRequestAndResponse.RoleArn"
+kind = "assumes_role"
+note = "to ask Bedrock"
+
+[[link]]
+type = "rule-group"
+field = "GetRuleGroup.RuleGroup.**.IPSetReferenceStatement.ARN"
+kind = "contains"
+
+[[link]]
+type = "rule-group"
+field = "GetRuleGroup.RuleGroup.**.RegexPatternSetReferenceStatement.ARN"
+kind = "contains"
+
+[[link]]
+type = "rule-group"
+field = "GetRuleGroup.RuleGroup.**.BedrockGuardrails.ProtectRequestOnly.RoleArn"
+kind = "assumes_role"
+note = "to ask Bedrock"
+
+[[link]]
+type = "rule-group"
+field = "GetRuleGroup.RuleGroup.**.BedrockGuardrails.ProtectRequestAndResponse.RoleArn"
+kind = "assumes_role"
+note = "to ask Bedrock"
+
+# A log group, a bucket or a Firehose stream.
+[[link]]
+type = "web-acl"
+field = "ListLoggingConfigurations.LogDestinationConfigs"
+kind = "logs_to"

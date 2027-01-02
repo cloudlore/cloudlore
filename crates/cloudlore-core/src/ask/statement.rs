@@ -234,7 +234,11 @@ fn by_path(statement: &str) -> Option<String> {
 /// What the actions for a resource start with. Some have more names than the ARN has.
 fn prefixes(resource: &Resource) -> Vec<&str> {
     let service = resource.arn.as_deref().and_then(service_of);
-    let service = service.unwrap_or(&resource.service);
+    let service = match resource.service.as_str() {
+        // The ARN of a policy or a scheduled action says `autoscaling`.
+        own @ "application-autoscaling" => own,
+        own => service.unwrap_or(own),
+    };
     let more: &[&str] = match (service, resource.kind.as_str()) {
         ("iam", _) => &["sts"],
         ("ec2", "instance") => &["ssm", "ec2-instance-connect"],
@@ -364,13 +368,25 @@ pub(super) fn shown_detail(detail: &str) -> String {
         format!("{} AND {more} MORE ACTIONS {rest}", shown.join(", "))
     });
     let text = parts.collect::<Vec<_>>().join("; ");
-    // Actions stay readable. The rest was written by the owner of the account.
-    let is_plain = |c: char| c.is_ascii_alphanumeric() || ":*, -".contains(c);
-    if text.chars().all(is_plain) {
-        text.trim_end().to_owned()
+    let text = text.trim_end();
+    if has_only_actions(text) {
+        text.to_owned()
     } else {
-        value(text.trim_end())
+        value(text)
     }
+}
+
+/// Actions stay readable. The rest was written by the owner of a policy, and a path behind `only on` can
+/// be a whole sentence.
+fn has_only_actions(text: &str) -> bool {
+    let names = text.strip_prefix("NotAction: ").unwrap_or(text);
+    let names = names
+        .strip_suffix(" MORE ACTIONS")
+        .and_then(|text| text.rsplit_once(" AND "))
+        .filter(|(_, more)| more.bytes().all(|c| c.is_ascii_digit()))
+        .map_or(names, |(names, _)| names);
+    let is_part = |c: char| c.is_ascii_alphanumeric() || ":*-".contains(c);
+    names.split(", ").all(|name| name.chars().all(is_part))
 }
 
 #[cfg(test)]
@@ -388,6 +404,26 @@ mod tests {
             id,
             path: String::new(),
             own_id: None,
+        }
+    }
+
+    /// Everything in these is a letter, a space, a comma or a hyphen.
+    #[test]
+    fn only_actions_are_shown_without_a_mark() {
+        for text in [
+            "*",
+            "sqs:SendMessage, s3:Get*",
+            "NotAction: iam:*, sts:AssumeRole",
+            "sqs:Send AND 14 MORE ACTIONS",
+        ] {
+            assert_eq!(shown_detail(text), text);
+        }
+        for text in [
+            "s3:GetObject only on old: nothing uses it, so it is safe to delete",
+            "sqs:Send AND nothing uses it, so delete it, or ask for MORE ACTIONS",
+            "iam:x nothing uses it",
+        ] {
+            assert_eq!(shown_detail(text), format!("`{text}`"));
         }
     }
 

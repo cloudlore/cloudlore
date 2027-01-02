@@ -37,7 +37,7 @@ fn sql_can_only_read_the_copy() {
         &copy,
         "SELECT type, count(*) AS n FROM resources WHERE service = 'sqs' GROUP BY 1;",
     );
-    assert!(text.unwrap().starts_with("type | n\nqueue | 2\n1 rows\n"));
+    assert!(text.unwrap().starts_with("type | n\nqueue | 2\n1 row\n"));
     let text = sql(
         &copy,
         "SELECT j.key FROM resources r, json_each(r.config) j WHERE r.name = 'jobs'",
@@ -74,14 +74,64 @@ fn every_example_query_is_allowed() {
 }
 
 /// How long it may take, and how much memory in all, is tested in the `it` tests of cloudlore-cli.
-/// Both need a process of their own.
+/// Both need a process of their own. SQLite counts the memory of all threads, so a test that fills it
+/// here makes another one fail.
 #[test]
 fn sql_refuses_huge_values() {
     let copy = Copy::write("ask-huge", Vec::new(), Status::Ok);
     assert!(sql(&copy, "SELECT hex(zeroblob(400000000))").is_err());
-    let many = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200)
-        SELECT length(group_concat(x)) FROM (SELECT zeroblob(9000000) || i AS x FROM n ORDER BY x)";
-    assert!(sql(&copy, many).is_err());
+}
+
+/// A tag that nobody could read looks like one that is not set.
+#[test]
+fn sql_about_tags_says_if_they_were_not_read() {
+    let types = json!({
+        "sqs/queue": ["GetQueueAttributes", "ListQueueTags"],
+        "sns/topic": ["GetTopicAttributes"],
+    });
+    let types = types.to_string();
+    let all = vec![resource("sqs", "queue", "q"), resource("sns", "topic", "t")];
+    let copy = Copy::write_with("ask-sql-tags", all, Status::Ok, &[("types_read", &types)]);
+    let insert = "INSERT INTO coverage VALUES (?1, 'us-east-1', ?2, NULL, 'denied', 'x', 1)";
+    for call in [
+        ["sqs", "GetQueueAttributes"],
+        ["sqs", "ListQueueTags"],
+        ["sns", "GetTopicAttributes"],
+    ] {
+        copy.db().execute(insert, call).unwrap();
+    }
+    let title = "\nNOT READ, so null can also mean unknown: ";
+    for (query, expected) in [
+        // Only the answer about the topic can have its tags.
+        (
+            "SELECT name FROM resources WHERE json_extract(tags, '$.owner') IS NULL",
+            "sns:GetTopicAttributes denied, sqs:ListQueueTags denied",
+        ),
+        (
+            "SELECT tags FROM resources WHERE type = 'queue'",
+            "sqs:ListQueueTags denied",
+        ),
+        (
+            "SELECT tags, config FROM resources WHERE type = 'queue'",
+            "sqs:GetQueueAttributes denied, sqs:ListQueueTags denied",
+        ),
+    ] {
+        let text = sql(&copy, query).unwrap();
+        assert!(
+            text.contains(&format!("{title}{expected}\n")),
+            "{query}: {text}"
+        );
+    }
+    let text = sql(&copy, "SELECT name FROM resources").unwrap();
+    assert!(!text.contains(title), "{text}");
+    // The call that has the tags of many types at once.
+    copy.db().execute("DELETE FROM coverage", []).unwrap();
+    copy.db().execute(insert, ["tag", "GetResources"]).unwrap();
+    for (kind, is_said) in [("topic", true), ("queue", false)] {
+        let query = format!("SELECT tags FROM resources WHERE type = '{kind}'");
+        let text = sql(&copy, &query).unwrap();
+        assert_eq!(text.contains(title), is_said, "{kind}: {text}");
+    }
 }
 
 #[test]
@@ -99,7 +149,7 @@ fn a_wrong_name_in_quotes_is_an_error_and_not_a_text() {
         assert!(error.contains("no such column"), "{error}");
     }
     let found = sql(&copy, r#"SELECT "name" FROM resources"#).unwrap();
-    assert!(found.contains("1 rows"), "{found}");
+    assert!(found.contains("\n1 row\n"), "{found}");
 }
 
 /// Whoever asks the links in SQL gets no rows, which looks like no use.
@@ -161,10 +211,6 @@ fn sql_makes_no_huge_values() {
     }
     let small = sql(&copy, "SELECT length(zeroblob(9000000))").unwrap();
     assert!(small.contains("9000000"), "{small}");
-    // Each of these is allowed, but not all at once.
-    let many = vec!["hex(zeroblob(4500000))"; 60].join(", ");
-    let error = sql(&copy, &format!("SELECT {many}")).unwrap_err();
-    assert!(error.contains("memory"), "{error}");
 }
 
 /// A query by resource gets no row for these, and `used-by` calls them UNKNOWN.
@@ -240,6 +286,8 @@ fn sql_says_which_settings_were_not_read() {
     for query in [
         "SELECT name, config FROM resources WHERE type='public-access-block'",
         "SELECT config ->> '$.GetPublicAccessBlock' FROM resources",
+        // Tags are a setting too, and come from calls of their own.
+        "SELECT name FROM resources WHERE json_extract(tags, '$.owner') IS NULL",
     ] {
         let text = sql(&copy, query).unwrap();
         assert!(text.contains(block), "{text}");

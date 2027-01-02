@@ -2,17 +2,23 @@
 
 use regex::Regex;
 
-use super::HIDDEN;
+use super::ends::{Found, Quotes};
 use super::looks::{is_code, is_long_code, is_made_up, is_plain_path, is_random, is_variable};
-use super::settings::Plain;
+use super::settings::has_more_words;
+use super::{HIDDEN, Hider};
 
 /// Replaces every secret that `pattern` finds. Nothing if there is none.
 ///
 /// A pattern can also match something that only looks like a secret. Then it has one of the groups
 /// `keep`, `kms`, `file`, `ssh` and `image`, and the search goes on right behind that. So what
-/// follows it is still checked. The same goes for what [`Plain::is_setting`] finds, and for a value in one of
+/// follows it is still checked. The same goes for what `Plain::is_setting` and
+/// `NextName::is_in` find, and for a value in one of
 /// the groups `unsure`, `odd`, `made`, `any` and `long` that does not look like a secret, for a `path`, and for
 /// a variable as `all` of the value.
+///
+/// The group `line` goes on up to the end of the line, or to the quote around it.
+///
+/// If the group `first` is a key in base64, nothing behind it is a part of the value.
 ///
 /// After the group `open`, all goes up to the brace that belongs to that one. After `marker`, all goes
 /// up to the line that has only that.
@@ -20,19 +26,33 @@ pub(super) fn replace(
     pattern: &Regex,
     replacement: &str,
     text: &str,
-    plain: &Plain,
+    hider: &Hider,
 ) -> Option<String> {
     let mut clean = String::new();
     let (mut done, mut at) = (0, 0);
+    let mut quotes = Quotes::default();
+    let ends_with_value = replacement.ends_with("}[hidden]") && !replacement.contains("${tag}");
     while let Some(found) = pattern.captures_at(text, at) {
         let whole = found.get(0)?;
         let mut groups = ["keep", "kms", "file", "ssh", "image"].iter();
         let kept = groups.find_map(|group| found.name(group)).or_else(|| {
             let start = found.name("start")?;
             // It has no value of its own if it is the only thing that matched.
+            // A password can start with a brace too, and then only two signs of it are here.
             let is_plain = start.end() < whole.end()
-                && plain.is_setting(&text[..start.end()], &text[start.end()..whole.end()]);
-            (is_plain || is_only_a_word(text, &found)).then_some(start)
+                && found.name("open").is_none()
+                && hider
+                    .plain
+                    .is_setting(&text[..start.end()], &text[start.end()..whole.end()])
+                && !has_more_words(
+                    &text[..start.end()],
+                    &text[start.end()..whole.end()],
+                    &text[whole.end()..],
+                );
+            let is_other = found
+                .name("signs")
+                .is_some_and(|signs| !hider.ends.is_value(signs.as_str()));
+            (is_plain || is_other || is_only_a_word(text, &found)).then_some(start)
         });
         // What another pattern hid can have a bracket behind it, which is no part of the value.
         let start = found.name("start").or_else(|| found.get(1));
@@ -43,11 +63,22 @@ pub(super) fn replace(
         };
         let behind = found.get(2).filter(|_| replacement.ends_with("${2}"));
         let behind = behind.or_else(|| found.name("end"));
-        let to = behind.map_or(whole.end(), |behind| behind.start());
-        if kept.is_none() && text.get(from..to).is_some_and(is_hidden) {
-            at = whole.end();
+        // `KEY=aB3= run` has no name in front of `run`.
+        let first = found.name("first").filter(|first| is_code(first.as_str()));
+        let end = first.map_or(whole.end(), |first| first.end());
+        let to = behind.map_or(end, |behind| behind.start());
+        let value = text.get(from..to).unwrap_or_default();
+        if kept.is_none() && is_hidden(value) {
+            at = end;
             continue;
         }
+        // In "the password Summer24pass: for all", it is no name. The value of one is hidden by then.
+        let is_word = has_looks(&found) && is_made_up(value) && !value.contains(['_', '-', '.']);
+        let is_next = || {
+            let behind = text.get(to..).unwrap_or_default();
+            !is_word && hider.next_name.is_in(value, behind)
+        };
+        let kept = kept.or_else(|| start.filter(|_| is_next()));
         at = if let Some(kept) = kept {
             // It must go on, also if the start is empty.
             kept.end().max(at + usize::from(kept.is_empty()))
@@ -66,8 +97,28 @@ pub(super) fn replace(
                 let closing = value.len() - value.trim_end_matches('*').len();
                 end - closing.min(marks)
             } else {
-                whole.end()
+                end
             };
+            if ends_with_value && found.name("open").is_none() {
+                quotes.go_to(text, from);
+                let place = Found {
+                    text,
+                    start: whole.start(),
+                    value: from..done,
+                    is_line: found.name("line").is_some(),
+                };
+                let (end, all) = hider.ends.end_of(&place, &quotes);
+                done = end;
+                if let Some(all) = all {
+                    // The quote that closes the value
+                    let quote = text[end..]
+                        .find(['"', '\'', '`'])
+                        .map_or(end, |at| end + at + 1);
+                    clean.push_str(&text[end..quote]);
+                    done = all;
+                }
+                quotes.skip_to(text, done);
+            }
             done
         };
         if !text.is_char_boundary(at) {
@@ -116,8 +167,17 @@ fn rest_of_value(text: &str, end: usize) -> usize {
     end + rest[..length].trim_end_matches(is_end).len()
 }
 
+/// A word with more signs is hidden, however it looks. If the search went on inside of it, a long text
+/// without a space would take very long.
+const MAX_LOOK: usize = 1000;
+
 /// Whether a match has a value that must look like a secret, and does not.
 fn is_only_a_word(text: &str, found: &regex::Captures<'_>) -> bool {
+    let mut looks = ["unsure", "odd", "made", "long"].iter();
+    let value = looks.find_map(|group| found.name(group));
+    if value.is_some_and(|value| value.len() > MAX_LOOK) {
+        return false;
+    }
     // Up to the sign at which the pattern stops, and with all behind it. A bracket that opens can also
     // be a call in some code.
     let has_look = |value: regex::Match<'_>, looks: fn(&str) -> bool| {

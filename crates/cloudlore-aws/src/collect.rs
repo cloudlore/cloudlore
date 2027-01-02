@@ -25,22 +25,23 @@ use cloudlore_core::{Changes, FieldRules, HideError, Hider, Snapshot};
 use futures_util::stream;
 use futures_util::{StreamExt, TryStreamExt};
 use thiserror::Error;
+use tokio::sync::SetOnce;
 
 use crate::client::{CallError, Client};
 use crate::links::Finder;
-use crate::login::START_REGION;
+use crate::login::{Caller, START_REGION};
 use crate::regions::{self, LookError, Regions};
 use crate::rules::{ArnFix, Plan, RuleError, arn_fixes, field_rules};
 
 pub(crate) use answer::{next_page, no_list};
-pub(crate) use paths::{items, text_at};
+pub(crate) use paths::{fill, items, text_at};
 pub(crate) use planned::tag_call;
 pub use planned::{asked_once, planned_calls};
 pub use progress::Progress;
 
 use planned::is_regional;
 use progress::Steps;
-use reader::{Identity, Logins, Reader, identity};
+use reader::{Logins, Reader, identity};
 use run::Run;
 
 /// Has what belongs to no region, such as the certificates of CloudFront.
@@ -50,6 +51,8 @@ const PARALLEL_REGIONS: usize = 4;
 /// Says what every user and role may do.
 const ACCESS_SERVICE: &str = "iam";
 const ACCESS_CALL: &str = "GetAccountAuthorizationDetails";
+/// Why there is nothing from a region that could not be reached when cloudlore looked for the ones in use.
+const NO_ANSWER: &str = "AWS did not answer in this region, so nothing was asked there";
 /// Reads the tags of many resources at once.
 const TAG_CALL: &str = "GetResources";
 
@@ -82,6 +85,12 @@ pub enum CollectError {
     /// AWS knew the login at the start and refuses it now.
     #[error("the AWS login stopped working during the sync. It may have expired.")]
     LoginEnded,
+    /// It got new keys, and they are not of the account and the role or user of the start.
+    #[error(
+        "the AWS login is now of another account, role or user than at the start of the sync, so \
+         cloudlore stopped"
+    )]
+    OtherLogin,
     /// The login may still work, but AWS gave no clear answer when asked about it.
     #[error(
         "a service refused the login, and cloudlore could not find out whether the login still \
@@ -115,8 +124,17 @@ pub enum CollectError {
 
 /// For the first call. Later, the network and the region did work.
 fn where_to_look(error: &CallError, region: &str) -> String {
-    if !matches!(error, CallError::Network(_)) {
-        return String::new();
+    // Every account has the first region. AWS knows no login in one that is switched off.
+    let is_unknown = ["InvalidClientTokenId", "UnrecognizedClientException"];
+    match error {
+        CallError::Aws { code, .. }
+            if is_unknown.contains(&&**code) && region != START_REGION
+                || code == "RegionDisabledException" =>
+        {
+            return format!(". Check whether the region {region:?} is switched on for the account");
+        }
+        CallError::Network(_) => {}
+        _ => return String::new(),
     }
     format!(
         ". Check the network, the proxy if you use one, and whether the region {region:?} exists. If your \
@@ -168,7 +186,9 @@ impl<'a> Sync<'a> {
                 return Err(CollectError::NothingApproved(plan.service.name.clone()));
             }
         }
-        let Identity { account, arn } = identity(client).await?;
+        let caller = identity(client).await?;
+        client.belongs_to(&caller);
+        let Caller { account, arn, .. } = caller;
         let sync = Self {
             client,
             plans,
@@ -213,10 +233,11 @@ impl<'a> Sync<'a> {
         regions::look(self.client, &self.account).await.map(Some)
     }
 
-    /// Reads these regions.
+    /// Reads these regions. Those in `no_answer` are only gaps, and nothing is asked there.
     pub async fn collect(
         &self,
         regions: &BTreeSet<String>,
+        no_answer: &BTreeSet<String>,
         report: &dyn Fn(Progress<'_>),
     ) -> Result<Snapshot, CollectError> {
         // What belongs to no region is read there. AWS keeps most of that in us-east-1.
@@ -247,8 +268,34 @@ impl<'a> Sync<'a> {
         };
         let clients = [&home].into_iter().chain(&others);
         let runs = clients.map(|client| self.region(client, &home, &steps));
-        let runs = in_order(runs, PARALLEL_REGIONS).await?;
-        Ok(self.merge(runs))
+        let mut runs = in_order(runs, PARALLEL_REGIONS).await?;
+        let mut read: Vec<&str> = runs.iter().map(|run| run.reader.client.region()).collect();
+        read.sort_unstable();
+        let silent = no_answer.iter().filter(|name| !regions.contains(*name));
+        let silent = silent.map(|name| client(name));
+        let silent = silent.collect::<Result<Vec<_>, _>>()?;
+        for client in &silent {
+            let mut run = self.run(client, &steps);
+            run.nothing_worked(self.plans, NO_ANSWER)?;
+            runs.push(run);
+        }
+        Ok(self.merge(runs, &read))
+    }
+
+    /// Nothing was read yet.
+    fn run<'b>(&'b self, client: &'b Client, steps: &'b Steps<'b>) -> Run<'b> {
+        Run {
+            steps,
+            reader: self.reader(client),
+            hider: &self.hider,
+            tags: Arc::new(SetOnce::new()),
+            all_listed: false,
+            incomplete: HashSet::new(),
+            found: Vec::new(),
+            coverage: Vec::new(),
+            named: Vec::new(),
+            silence: RefCell::default(),
+        }
     }
 
     /// Reads one region. If only this one does not work, that is a gap.
@@ -259,19 +306,7 @@ impl<'a> Sync<'a> {
         steps: &'b Steps<'b>,
     ) -> Result<Run<'b>, CollectError> {
         let is_home = client.region() == home.region();
-        let run = || Run {
-            steps,
-            reader: self.reader(client),
-            hider: &self.hider,
-            tags: Arc::default(),
-            all_listed: false,
-            incomplete: HashSet::new(),
-            found: Vec::new(),
-            coverage: Vec::new(),
-            named: Vec::new(),
-            silence: RefCell::default(),
-        };
-        let mut reading = run();
+        let mut reading = self.run(client, steps);
         let error = match reading.plans(self.plans, is_home).await {
             Ok(()) => return Ok(reading),
             Err(error) => error,
@@ -297,7 +332,7 @@ impl<'a> Sync<'a> {
         if self.reader(home).stop_if_offline().await.is_err() {
             return Err(error);
         }
-        let mut failed = run();
+        let mut failed = self.run(client, steps);
         failed.nothing_worked(self.plans, &reason)?;
         Ok(failed)
     }

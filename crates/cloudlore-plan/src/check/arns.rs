@@ -73,7 +73,8 @@ fn fits(own: &str, format: &str, is_start: bool) -> bool {
     };
     let same = |a: &&str, b: &str, names: &[&str]| *a == b || is_variable(b) && names.contains(a);
     service == service2
-        && same(region, region2, &["{region}"])
+        // What belongs to no region can still have this one in its ARN.
+        && same(region, region2, &["{region}", "us-east-1"])
         && same(account, account2, &["{account}", "{owner}"])
         && parts_fit(&parts(own), &parts(format), is_start)
 }

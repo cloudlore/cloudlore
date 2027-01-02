@@ -8,8 +8,8 @@ use crate::{Allowlist, Refused};
 /// Calls that leave out the same thing are one reason, so it can only be about one set of types.
 #[test]
 fn the_same_reason_is_always_about_the_same_types() {
-    for service in SERVICES.iter().map(|files| files.service) {
-        let plan = Plan::load(service).unwrap().remove(0);
+    for files in SERVICES {
+        let (service, plan) = (files.service, Plan::parse(files).unwrap());
         let mut known = HashMap::new();
         for one in plan.hides_use() {
             let about = known
@@ -26,6 +26,7 @@ const CALL_FIELDS: &[&str] = &[
     "http",
     "input",
     "paging",
+    "has_more",
     "json",
     "json_body",
     "not_set",
@@ -74,27 +75,19 @@ const FIELDS: [(&str, &[&str]); 3] = [
         "detail",
         &[
             "type",
+            "after",
             "bind",
             "same",
             "arn",
             "title",
             "tags",
             "bulk_tags",
+            "refs",
             "save_as",
             "list",
         ],
     ),
 ];
-
-fn plan_table(service: &str) -> toml::Table {
-    SERVICES
-        .iter()
-        .find(|files| files.service == service)
-        .unwrap()
-        .plan
-        .parse()
-        .unwrap()
-}
 
 /// Every call that the plan makes is on the allowlist, approved or not.
 fn check_calls(allowlist: &Allowlist, service: &str, plan: &Plan) {
@@ -159,12 +152,13 @@ fn check_fields(service: &str, table: &toml::Table) {
 #[test]
 fn every_built_in_plan_is_valid() {
     let allowlist = Allowlist::built_in().unwrap();
-    for service in SERVICES.iter().map(|files| files.service) {
-        let plan = Plan::load(service).unwrap().remove(0);
+    for files in SERVICES {
+        let service = files.service;
+        let plan = Plan::parse(files).unwrap();
         assert_eq!(plan.service.name, service);
         check_calls(&allowlist, service, &plan);
         check_blocked(service, &plan);
-        let table = plan_table(service);
+        let table = files.plan.parse().unwrap();
         check_sections(service, &table);
         check_names(service, &plan);
         check_fields(service, &table);
@@ -173,6 +167,29 @@ fn every_built_in_plan_is_valid() {
     assert_eq!(Service::tag().unwrap().name, "tag");
     assert!(!available_services().contains(&"s3control"));
     assert_eq!(Plan::load("s3").unwrap().len(), 2);
+    assert_eq!(Plan::load("wafv2").unwrap().len(), 2);
+}
+
+/// Two plans that name the same quota have to agree on how much it is.
+#[test]
+fn a_shared_quota_is_the_same_in_every_plan() {
+    let mut shared = BTreeMap::new();
+    let mut uses = 0;
+    for files in SERVICES {
+        let plan = Plan::parse(files).unwrap();
+        for rate in &plan.service.rate {
+            if let Some(name) = rate.shared_as.clone() {
+                let known = *shared.entry(name).or_insert(rate.per_second.get());
+                assert!((known - rate.per_second.get()).abs() < f64::EPSILON);
+                uses += 1;
+            }
+        }
+    }
+    assert_eq!((shared.len(), uses), (1, 2));
+    for wrong in ["0", "-1", "nan", "inf", "0.0"] {
+        let text = format!("calls = [\"A\"]\nper_second = {wrong}");
+        assert!(toml::from_str::<Rate>(&text).is_err(), "{wrong}");
+    }
 }
 
 /// `cloudlore-plan check` cannot know that a mark is missing, so these are written down here.
@@ -197,7 +214,7 @@ fn what_can_hide_a_use_is_marked() {
         ("cloudfront:GetDistributionConfig", "s3/bucket"),
         (
             "ecs:ListTaskDefinitions",
-            "iam/role ecr/repository secretsmanager/secret",
+            "iam/role ecr/repository secretsmanager/secret efs/file-system efs/access-point",
         ),
         ("ecs:ListTaskDefinitionFamilies", "iam/role"),
         (
@@ -206,28 +223,60 @@ fn what_can_hide_a_use_is_marked() {
         ),
         ("ecs:ListTasks", "ecs/cluster"),
         ("ecs:DescribeCapacityProviders", "autoscaling/group"),
-        ("ec2:DescribeFlowLogs", "logs/log-group s3/bucket iam/role"),
+        (
+            "ec2:DescribeFlowLogs",
+            "logs/log-group s3/bucket iam/role firehose/delivery-stream",
+        ),
         ("rds:DescribeDBProxies", "secretsmanager/secret iam/role"),
         ("rds:DescribeEventSubscriptions", "sns/topic"),
         ("route53:GetQueryLoggingConfig", "logs/log-group"),
         ("s3:GetBucketInventoryConfiguration", "s3/bucket kms/key"),
         (
             "lambda:ListFunctions",
-            "iam/role ec2/security-group ecr/repository",
+            "iam/role ec2/security-group ecr/repository efs/access-point",
         ),
-        ("sfn:ListStateMachines", "iam/role lambda/function"),
+        (
+            "sfn:ListStateMachines",
+            "iam/role lambda/function kinesis/stream firehose/delivery-stream",
+        ),
         ("events:DescribeConnection", "secretsmanager/secret"),
         ("eks:ListAccessEntries", "iam/role iam/user eks/cluster"),
         (
             "eks:ListClusters",
             "ec2/volume ecr/repository secretsmanager/secret ssm/parameter kms/key \
-             elbv2/target-group",
+             elbv2/target-group efs/file-system efs/access-point",
         ),
         ("s3:ListBuckets", "kms/key"),
         (
             "cloudformation:GetTemplate",
             "secretsmanager/secret ssm/parameter",
         ),
+        (
+            "kinesis:ListChannels",
+            "kinesis/stream iam/role kms/key s3/bucket logs/log-group",
+        ),
+        ("kinesis:ListQueues", "kinesis/stream"),
+        (
+            "cloudfront:ListRealtimeLogConfigs",
+            "kinesis/stream iam/role",
+        ),
+        (
+            "cloudfront:ListDistributionTenants",
+            "wafv2/web-acl acm/certificate",
+        ),
+        (
+            "logs:DescribeDestinations",
+            "kinesis/stream firehose/delivery-stream",
+        ),
+        ("logs:DescribeDeliveries", "firehose/delivery-stream"),
+        ("wafv2:ListRuleGroups", "wafv2/rule-group"),
+        ("cognito-idp:ListGroups", "iam/role"),
+        ("cloudwatch:GetDataset", "kms/key"),
+        (
+            "cloudwatch:ListDashboards",
+            "lambda/function logs/log-group",
+        ),
+        ("wafv2:ListLoggingConfigurations", "logs/log-group"),
     ] {
         let (service, name) = call.split_once(':').unwrap();
         let plan = &Plan::load(service).unwrap()[0];
@@ -268,6 +317,8 @@ fn the_likeliest_reasons_are_marked() {
         "dynamodb:ListBackups",
         "events:DescribeConnection",
         "ssm:ListDocuments",
+        "cognito-idp:ListGroups",
+        "cloudwatch:ListDashboards",
     ] {
         let (service, name) = call.split_once(':').unwrap();
         let plans = Plan::load(if service == "s3control" {
@@ -387,7 +438,7 @@ fn every_known_secret_place_is_hidden() {
             count += 1;
         }
     }
-    assert!(count >= 50, "only {count} places");
+    assert!(count >= 130, "only {count} places");
 }
 
 /// With another name or place, AWS refuses the signature. The local tests cannot see that.
@@ -409,18 +460,25 @@ fn requests_are_signed_for_the_right_service() {
     // From the service endpoints and action names in AWS's documentation
     let other_names = [
         ("apigatewayv2", "apigateway"),
+        ("cloudwatch", "monitoring"),
+        ("efs", "elasticfilesystem"),
         ("elbv2", "elasticloadbalancing"),
         ("s3control", "s3"),
         ("sfn", "states"),
         ("tag", "tagging"),
     ];
     let global = ["cloudfront", "iam", "route53", "s3control"];
-    assert_eq!(found.len(), 29);
+    assert_eq!(found.len(), 39);
+    // WAF has one service for the regions, and one for CloudFront.
+    let waf = found.iter().filter(|(name, ..)| name == "wafv2");
+    assert!(waf.map(|(.., is_global)| *is_global).eq([false, true]));
     for (name, signing_name, is_global) in found {
         let other = other_names.iter().find(|(ours, _)| *ours == name);
         let wanted = other.map_or(name.as_str(), |(_, other)| other);
         assert_eq!(signing_name, wanted, "{name}");
-        assert_eq!(is_global, global.contains(&name.as_str()), "{name}");
+        if name != "wafv2" {
+            assert_eq!(is_global, global.contains(&name.as_str()), "{name}");
+        }
     }
 }
 

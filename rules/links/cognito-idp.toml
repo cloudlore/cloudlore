@@ -1,0 +1,118 @@
+# The functions that a user pool starts.
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.LambdaConfig.PreSignUp"
+kind = "invokes"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.LambdaConfig.CustomMessage"
+kind = "invokes"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.LambdaConfig.PostConfirmation"
+kind = "invokes"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.LambdaConfig.PreAuthentication"
+kind = "invokes"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.LambdaConfig.PostAuthentication"
+kind = "invokes"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.LambdaConfig.DefineAuthChallenge"
+kind = "invokes"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.LambdaConfig.CreateAuthChallenge"
+kind = "invokes"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.LambdaConfig.VerifyAuthChallengeResponse"
+kind = "invokes"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.LambdaConfig.PreTokenGeneration"
+kind = "invokes"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.LambdaConfig.UserMigration"
+kind = "invokes"
+
+# Newer settings have the function one step deeper.
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.LambdaConfig.*.LambdaArn"
+kind = "invokes"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.LambdaConfig.KMSKeyID"
+kind = "encrypted_by"
+note = "codes for its own sender"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.KeyConfiguration.KmsKeyArn"
+kind = "encrypted_by"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.SmsConfiguration.SnsCallerArn"
+kind = "assumes_role"
+note = "to send text messages"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPool.UserPool.SmsConfiguration.EumsSms.CallerArn"
+kind = "assumes_role"
+note = "to send text messages"
+
+[[link]]
+type = "user-pool"
+field = "DescribeUserPoolDomain.DomainDescription.CustomDomainConfig.CertificateArn"
+kind = "uses_certificate"
+
+[[link]]
+type = "user-pool"
+field = "GetLogDeliveryConfiguration.LogDeliveryConfiguration.LogConfigurations.CloudWatchLogsConfiguration.LogGroupArn"
+kind = "logs_to"
+
+[[link]]
+type = "user-pool"
+field = "GetLogDeliveryConfiguration.LogDeliveryConfiguration.LogConfigurations.S3Configuration.BucketArn"
+kind = "logs_to"
+
+[[link]]
+type = "user-pool"
+field = "GetLogDeliveryConfiguration.LogDeliveryConfiguration.LogConfigurations.FirehoseConfiguration.StreamArn"
+kind = "logs_to"
+
+[[link]]
+type = "user-pool-client"
+field = "DescribeUserPoolClient.UserPoolClient.AnalyticsConfiguration.RoleArn"
+kind = "assumes_role"
+note = "to send numbers about its use"
+
+# Who people can sign in with. Two pools can each have a provider called Google. COGNITO is the pool itself.
+[[link]]
+type = "user-pool-client"
+field = "DescribeUserPoolClient.UserPoolClient.SupportedIdentityProviders"
+kind = "invokes"
+names = "identity-provider"
+named_by = { at = "DescribeIdentityProvider.IdentityProvider", key = "{UserPoolId}:{ProviderName}" }
+arn = "{with}:{}"
+with = { at = "DescribeUserPoolClient.UserPoolClient", field = "UserPoolId" }
+ignore = ["COGNITO"]
+if_found = true
+note = "to sign people in"

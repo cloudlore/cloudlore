@@ -162,16 +162,21 @@ fn actions_with_another_prefix_count_or_are_mentioned() {
     db.arn = Some("arn:aws:rds:r:1:db:db".into());
     let mut odd = resource("kms", "key", "odd");
     odd.arn = Some("arn:aws:kms:r:1:key/odd".into());
+    // Its ARN has the name of the other service for scaling.
+    let mut scaling = resource("application-autoscaling", "scaling-policy", "busy");
+    scaling.arn = Some("arn:aws:autoscaling:r:1:scalingPolicy:1:resource/x:policyName/busy".into());
     let all = vec![
         victim,
         db,
         odd,
+        scaling,
         resource("ec2", "instance", "server"),
         allow("a", "*", "sts:AssumeRole"),
         allow("b", "*", "ssm:StartSession"),
         allow("c", "*", "rds-db:connect"),
         // The ARN names the service, so any action counts.
         allow("d", "arn:aws:kms:*:*:key/*", "strange:Use"),
+        allow("e", "*", "application-autoscaling:*"),
     ];
     let copy = Copy::write("ask-prefix", all, Status::Ok);
     for (name, expected) in [
@@ -188,18 +193,33 @@ fn actions_with_another_prefix_count_or_are_mentioned() {
             "- rds-db:connect on `*` (policy in iam/role/c): iam/role/c",
         ),
         (
+            "scaling-policy/busy",
+            "- application-autoscaling:* on `*` (policy in iam/role/e): iam/role/e",
+        ),
+        (
             "key/odd",
             "- strange:Use on `arn:aws:kms:*:*:key/*` (policy in iam/role/d): iam/role/d",
         ),
     ] {
         let text = used_by(&copy, name);
         assert_eq!(section(&text, WILD), [expected], "{text}");
-        let left = if name == "key/odd" { 3 } else { 2 };
+        let left = if name == "key/odd" { 4 } else { 3 };
         assert!(
             text.contains(&format!("Left out: {left} policies or roles")),
             "{text}"
         );
     }
+}
+
+#[test]
+fn one_policy_that_is_left_out_is_not_several() {
+    let all = vec![
+        resource("sqs", "queue", "jobs"),
+        allow("a", "*", "s3:GetObject"),
+    ];
+    let text = used_by(&Copy::write("ask-one-left", all, Status::Ok), "jobs");
+    let line = "Left out: 1 policy or role that may use * but only with actions of other services.";
+    assert!(text.contains(line), "{text}");
 }
 
 /// With many matches, the wildcard stays one link, also if it is about parts.

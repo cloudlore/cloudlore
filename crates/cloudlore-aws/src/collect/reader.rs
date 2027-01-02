@@ -8,11 +8,11 @@ use cloudlore_core::Status;
 use serde_json::{Map, Value};
 use tokio::sync::Mutex;
 
-use super::answer::{Answer, merge, next_page, no_list, open_json, status};
-use super::paths::text_at;
+use super::answer::{Answer, Pages, next_page, no_list, open_json, status};
 use super::{ACCESS_CALL, ACCESS_SERVICE, CollectError};
 use crate::access::{self, Access, Details};
-use crate::client::{CallError, Client, Place};
+use crate::client::{CallError, Client, Place, caller_call};
+use crate::login::Caller;
 use crate::rules::{Call, Plan, Service};
 
 /// Stops a list that never ends.
@@ -20,17 +20,8 @@ const MAX_PAGES: usize = 10_000;
 /// How long a login that AWS knows counts as known. Some service may refuse it a thousand times.
 const LOGIN_KNOWN: Duration = Duration::from_secs(30);
 
-pub(super) struct Identity {
-    pub(super) account: String,
-    pub(super) arn: String,
-}
-
-pub(super) async fn identity(client: &Client) -> Result<Identity, CollectError> {
+pub(super) async fn identity(client: &Client) -> Result<Caller, CollectError> {
     let sts = Service::sts()?;
-    let call = Call {
-        name: "GetCallerIdentity".to_owned(),
-        ..Call::default()
-    };
     let place = Place {
         account: "",
         region: client.region(),
@@ -40,17 +31,19 @@ pub(super) async fn identity(client: &Client) -> Result<Identity, CollectError> 
         region: client.region().to_owned(),
     };
     let answer = client
-        .call(&sts, &call, place, &Map::new())
+        .call(&sts, &caller_call(), place, &Map::new())
         .await
         .map_err(failed)?;
-    let account = text_at(&answer, "Account")
-        // It becomes a folder name.
-        .filter(|id| id.len() == 12 && id.chars().all(|c| c.is_ascii_digit()))
-        .ok_or_else(|| failed(CallError::Unreadable))?;
-    Ok(Identity {
-        account: account.to_owned(),
-        arn: text_at(&answer, "Arn").unwrap_or_default().to_owned(),
-    })
+    Caller::of(&answer).ok_or_else(|| failed(CallError::Unreadable))
+}
+
+/// Why nothing more can be asked.
+fn login_ended(error: &CallError) -> CollectError {
+    match error {
+        CallError::OtherLogin => CollectError::OtherLogin,
+        CallError::UnknownLogin(error) => CollectError::LoginUnclear((**error).clone()),
+        _ => CollectError::LoginEnded,
+    }
 }
 
 /// Asks one region, and follows pages.
@@ -104,7 +97,7 @@ impl Reader<'_> {
                 Err(CollectError::Offline(error))
             }
             Err(CollectError::Account { error, .. }) if error.is_login_problem() => {
-                Err(CollectError::LoginEnded)
+                Err(login_ended(&error))
             }
             _ => Ok(()),
         }
@@ -114,8 +107,12 @@ impl Reader<'_> {
     /// without an MFA code work everywhere except in IAM and most of STS. So this asks AWS whether
     /// it still knows the login, but not again for each of many refused calls.
     async fn stop_if_login_ended(&self, error: &CallError) -> Result<(), CollectError> {
-        if matches!(error, CallError::Aws { code, .. } if code.starts_with("ExpiredToken")) {
-            return Err(CollectError::LoginEnded);
+        let is_ended = match error {
+            CallError::Aws { code, .. } => code.starts_with("ExpiredToken"),
+            error => matches!(error, CallError::OtherLogin | CallError::UnknownLogin(_)),
+        };
+        if is_ended {
+            return Err(login_ended(error));
         }
         let login = self.known_login();
         let mut login = login.lock().await;
@@ -148,8 +145,10 @@ impl Reader<'_> {
             Err(CollectError::Account { error, .. }) if error.is_no_answer() => {
                 Err(CollectError::Offline(error))
             }
-            Err(CollectError::Account { error, .. }) if error.is_refusal() => {
-                Err(CollectError::LoginEnded)
+            Err(CollectError::Account { error, .. })
+                if error.is_refusal() || error == CallError::OtherLogin =>
+            {
+                Err(login_ended(&error))
             }
             Err(CollectError::Account { error, .. }) => Err(CollectError::LoginUnclear(error)),
             Err(other) => Err(other),
@@ -186,7 +185,7 @@ impl Reader<'_> {
         };
         let mut input = input.clone();
         let mut tokens = HashSet::new();
-        let mut merged = Value::Null;
+        let mut merged = Pages::default();
         // For each path, how much JSON could be read, and how much not.
         let mut opened: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
         for page in 0..MAX_PAGES {
@@ -194,10 +193,10 @@ impl Reader<'_> {
             let mut answer = match result {
                 Ok(answer) => answer,
                 Err(CallError::Aws { code, .. }) if page == 0 && call.not_set.contains(&code) => {
-                    return Ok(Answer::ended(merged, Status::NotSet));
+                    return Ok(Answer::ended(merged.value, Status::NotSet));
                 }
                 Err(error) => {
-                    let failed = self.failed_page(service, region, page == 0, error, merged);
+                    let failed = self.failed_page(service, region, page == 0, error, merged.value);
                     return failed.await;
                 }
             };
@@ -208,16 +207,16 @@ impl Reader<'_> {
                 let sum = opened.entry(path).or_default();
                 *sum = (sum.0 + good, sum.1 + bad);
             }
-            if !merge(&mut merged, answer) {
+            if !merged.add(answer) {
                 let reason = "a page could not be read".to_owned();
-                return Ok(Answer::cut_short(merged, reason));
+                return Ok(Answer::cut_short(merged.value, reason));
             }
             if let Some(reason) = odd {
-                return Ok(Answer::cut_short(merged, reason));
+                return Ok(Answer::cut_short(merged.value, reason));
             }
             match next {
-                Ok(None) => return Ok(Answer::all_pages(merged, &opened)),
-                Err(reason) => return Ok(Answer::cut_short(merged, reason.to_owned())),
+                Ok(None) => return Ok(Answer::all_pages(merged.value, &opened)),
+                Err(reason) => return Ok(Answer::cut_short(merged.value, reason.to_owned())),
                 Ok(Some(next)) => {
                     // The last page's values must not stay when this page has none.
                     for name in call.paging.iter().flat_map(|paging| paging.also.keys()) {
@@ -231,7 +230,7 @@ impl Reader<'_> {
             }
         }
         let reason = "the list never ended".to_owned();
-        Ok(Answer::cut_short(merged, reason))
+        Ok(Answer::cut_short(merged.value, reason))
     }
 
     /// Asks once more if there was no answer, but only if AWS still answers at all.

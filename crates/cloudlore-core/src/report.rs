@@ -7,7 +7,7 @@ use crate::ask::{self, AskError, Copy, Watch};
 use crate::changes::{UNKNOWN, What, summary};
 use crate::coverage::NOT_COLLECTED;
 use crate::database::{CHANGES_NOTES, CHANGES_SINCE, COMPARED};
-use crate::markdown::{cut, cut_at_difference, sentence, value};
+use crate::markdown::{cut, cut_at_difference, value};
 use crate::snapshot::{NO_TAG_CALL, TAG_SERVICE, not_found_in, not_read_in, strings_in};
 
 /// More than this are only counted.
@@ -42,7 +42,13 @@ impl Copy {
             let parents = gaps.entry(gap).or_default();
             parents.extend(row.get::<_, Option<String>>(5)?);
         }
-        let _ = writeln!(text, "## Did not work ({})", gaps.len());
+        // `cloudlore sync` counts each resource.
+        let count: usize = gaps.values().map(|parents| parents.len().max(1)).sum();
+        let _ = if count == gaps.len() {
+            writeln!(text, "## Did not work ({count})")
+        } else {
+            writeln!(text, "## Did not work ({count}, in {} lines)", gaps.len())
+        };
         if gaps.is_empty() {
             let except = if self.has_no_tag_call()? {
                 NO_TAG_CALL
@@ -61,7 +67,7 @@ impl Copy {
                 value(status)
             );
             if !reason.is_empty() {
-                let _ = write!(text, ", {}", sentence(reason));
+                let _ = write!(text, ", {}", self.own_text(reason));
             }
             text.push_str(&for_names(parents));
         }
@@ -106,7 +112,7 @@ impl Copy {
                 (false, true) => &mut tags,
                 (false, false) => &mut skipped,
             };
-            let reason = sentence(&reason);
+            let reason = self.own_text(&reason);
             let _ = write!(list, "- {}:{}: {reason}", value(&service), value(&call));
             if !parents.is_empty() {
                 let mut names = String::new();
@@ -257,7 +263,7 @@ impl Copy {
         }
         text.push('\n');
         for note in strings_in(self.meta(CHANGES_NOTES)?.as_deref()) {
-            let _ = writeln!(text, "{}", sentence(&note));
+            let _ = writeln!(text, "{}", self.own_text(&note));
         }
         text.push_str(
             "A hidden value that changed does not show here, and neither does another order in \

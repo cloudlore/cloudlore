@@ -11,8 +11,9 @@ use serde_json::Value;
 
 use crate::ask::Listed;
 use crate::coverage::{FOUND_BY, Gap, Gaps, TYPES_READ, USE_NOT_READ, Unseen};
-use crate::database::{BY_ADDRESS, MAY_KNOW, MAY_LOG_IN, STARTS, USER, is_rule_on};
+use crate::database::is_own_part;
 use crate::hide::SafeText;
+use crate::on_its_own::OnItsOwn;
 use crate::snapshot::{PlacedLink, PlacedResource, not_found_note};
 use crate::{Reach, SafeResource, Snapshot, markdown};
 
@@ -28,54 +29,66 @@ const MAX_SERVICES: usize = 40;
 
 /// Each one completes the sentence "the resource ...".
 const KINDS: &[(&str, &str)] = &[
-    ("assumes_role", "runs with the permissions of this IAM role"),
-    ("encrypted_by", "is encrypted with this KMS key"),
-    ("protected_by", "has this security group"),
-    ("allows_from", "lets in traffic from this security group"),
-    ("in_network", "is in this VPC or subnet"),
-    ("runs_on", "runs on this cluster"),
-    ("runs", "runs this task definition, template or image"),
-    ("routes_to", "sends traffic to this"),
     (
-        "invokes",
+        "`assumes_role`",
+        "runs with the permissions of this IAM role",
+    ),
+    ("`encrypted_by`", "is encrypted with this KMS key"),
+    ("`protected_by`", "has this security group"),
+    ("`allows_from`", "lets in traffic from this security group"),
+    (
+        "`filtered_by`",
+        "has this web ACL, which decides which requests get through",
+    ),
+    ("`in_network`", "is in this VPC or subnet"),
+    (
+        "`runs_on`, `runs`",
+        "the cluster that it runs on, and the task definition, template or image that it runs",
+    ),
+    ("`routes_to`", "sends traffic to this"),
+    (
+        "`invokes`",
         "calls this, such as a rule or an API and its function",
     ),
-    ("uses_certificate", "shows this certificate to visitors"),
-    ("logs_to", "writes its logs to this"),
+    ("`uses_certificate`", "shows this certificate to visitors"),
+    ("`logs_to`", "writes its logs to this"),
     (
-        "contains",
+        "`contains`",
         "made or holds this, such as a stack or an Auto Scaling group",
     ),
-    ("reads_from", "reads messages or events from this"),
     (
-        "sends_failures_to",
+        "`reads_from`, `sends_to`",
+        "reads messages or data from this, or sends them there",
+    ),
+    (
+        "`sends_failures_to`",
         "sends failed messages or events to this",
     ),
     (
-        "attached_to",
+        "`mounts`",
+        "uses the files of this file system or access point",
+    ),
+    (
+        "`attached_to`",
         "is attached to this, such as a disk to a server",
     ),
-    ("has_policy", "has this IAM policy"),
-    ("member_of", "belongs to this, such as a user to a group"),
     (
-        "grants_access_to",
-        "has a policy that allows access to this, or to the part after `only on`",
+        "`scales`, `watches`",
+        "changes the size of this, or is an alarm about it. Neither is a use of it",
+    ),
+    ("`has_policy`", "has this IAM policy"),
+    ("`member_of`", "belongs to this, such as a user to a group"),
+    (
+        "`grants_access_to`, `grants_access_to_all_except`",
+        "has a policy that allows access to this, or to the part after `only on`, or to everything but this",
     ),
     (
-        "grants_access_to_all_except",
-        "has a policy that allows access to everything but this",
+        "`denies_access_to`, `denies_access_to_all_except`",
+        "has a policy that forbids the same",
     ),
+    ("`used_by`", "is used by this, which is not in this copy"),
     (
-        "denies_access_to",
-        "has a policy that forbids access to this, or to the part after `only on`",
-    ),
-    (
-        "denies_access_to_all_except",
-        "has a policy that forbids access to everything but this",
-    ),
-    ("used_by", "is used by this, which is not in this copy"),
-    (
-        "mentions",
+        "`mentions`",
         "has this ARN or address somewhere in its settings. Weaker evidence than the others",
     ),
 ];
@@ -96,7 +109,7 @@ WHERE to_type = 'TYPE' AND to_name = 'NAME' OR from_type = 'TYPE' AND from_name 
         "WITH RECURSIVE users(id) AS (
   SELECT id FROM resources WHERE type = 'TYPE' AND name = 'NAME'
   UNION SELECT l.from_id FROM links l JOIN users u ON l.to_id = u.id
-    WHERE l.kind NOT IN ('grants_access_to_all_except', 'denies_access_to', 'denies_access_to_all_except'))
+    WHERE l.kind NOT IN ('grants_access_to_all_except', 'denies_access_to', 'denies_access_to_all_except', 'scales', 'watches') AND (l.kind != 'contains' OR l.from_id NOT LIKE 'arn:%:cloudformation:%'))
 SELECT r.type, r.name FROM users JOIN resources r USING (id);",
     ),
     (
@@ -149,6 +162,15 @@ struct End<'a> {
 struct Ends<'a> {
     uses: Vec<End<'a>>,
     used_by: Vec<End<'a>>,
+    /// What leads here without using it.
+    about: Vec<End<'a>>,
+}
+
+/// Whether a link from `from` to `to` says nothing about use. The command `used-by` decides the same way.
+fn is_no_use(link: &str, from: &SafeResource, to: &SafeResource) -> bool {
+    ["scales", "watches"].contains(&link)
+        || link == "contains" && from.kind() == "stack"
+        || is_own_part(&kind(to), link, &kind(from))
 }
 
 /// What is missing from a copy.
@@ -192,20 +214,21 @@ impl Missing {
     }
 
     /// What to say below the links that lead to a resource, or if there are none.
-    fn more_users(&self, resource: &SafeResource, is_none: bool) -> String {
+    fn more_users(&self, resource: &SafeResource, ends: &Ends<'_>) -> String {
         let kind = kind(resource);
+        let is_none = ends.used_by.is_empty();
+        let is_scaled = ends.about.iter().any(|end| end.kind == "scales");
         let is_unseen = !self.unseen.about(&kind).is_empty();
-        let doubts: Vec<&str> = [
-            (BY_ADDRESS.contains(&kind.as_str()), MAY_KNOW),
-            (kind == USER, MAY_LOG_IN),
-            (is_rule_on(&kind, resource.config()), STARTS),
+        let own = OnItsOwn::of(&kind, resource.config(), is_scaled).into_iter();
+        let own = own.filter(|reason| is_none || reason.adds_users());
+        let mut doubts: Vec<String> = own.map(|reason| reason.doubt(short)).collect();
+        let others = [
             (!self.is_complete, "this copy is incomplete"),
             (!self.left_out.is_empty(), "some services were not read"),
             (is_unseen, "not all use of this type is read"),
-        ]
-        .into_iter()
-        .filter_map(|(is_so, doubt)| is_so.then_some(doubt))
-        .collect();
+        ];
+        let others = others.iter().filter(|(is_so, _)| *is_so);
+        doubts.extend(others.map(|(_, doubt)| (*doubt).to_owned()));
         if doubts.is_empty() && !is_none {
             return String::new();
         }
@@ -284,7 +307,13 @@ fn ends<'a>(links: &'a [PlacedLink<'a>]) -> BTreeMap<&'a str, Ends<'a>> {
             resource: *to,
         });
         if let Some(to) = to {
-            all.entry(to.resource.id()).or_default().used_by.push(End {
+            let ends = all.entry(to.resource.id()).or_default();
+            let list = if is_no_use(&link.kind, from.resource, to.resource) {
+                &mut ends.about
+            } else {
+                &mut ends.used_by
+            };
+            list.push(End {
                 kind: &link.kind,
                 reference: from.resource.id(),
                 is_pattern: link.by_wildcard,
@@ -293,7 +322,7 @@ fn ends<'a>(links: &'a [PlacedLink<'a>]) -> BTreeMap<&'a str, Ends<'a>> {
         }
     }
     for ends in all.values_mut() {
-        for list in [&mut ends.uses, &mut ends.used_by] {
+        for list in [&mut ends.uses, &mut ends.used_by, &mut ends.about] {
             // An exact name comes first, and says more than a wildcard.
             list.sort_by_key(|end| (end.kind, end.reference, end.is_pattern));
             list.dedup_by_key(|end| (end.kind, end.reference));
@@ -347,7 +376,15 @@ fn summary(placed: &PlacedResource<'_>, ends: &Ends<'_>, missing: &Missing) -> S
 
     let _ = writeln!(text, "\n## Used by ({})\n", ends.used_by.len());
     list_ends(&mut text, placed, &ends.used_by, ("to_id", "from_id"));
-    text.push_str(&missing.more_users(resource, ends.used_by.is_empty()));
+    text.push_str(&missing.more_users(resource, ends));
+    if !ends.about.is_empty() {
+        let _ = writeln!(
+            text,
+            "\n## Own parts, and what made, scales or watches it ({})\n\nNone of these is a use.\n",
+            ends.about.len()
+        );
+        list_ends(&mut text, placed, &ends.about, ("to_id", "from_id"));
+    }
     text
 }
 
@@ -523,12 +560,13 @@ fn agents(
          look at its trust policy and `RoleLastUsed` before you call it unused. `unused` also \
          lists what only a stack contains, or only its own parts, such as a load balancer with nothing but a listener. Its `maybe_used_by` names who may use it by a policy \
          with a wildcard or an exception, or by its own policy, grants or access list, but not who may do everything. For what has an address, such as a database or an API, it says that \
-         programs may know it, for users that someone may log in, and for a rule that is on that events or its schedule start it. With `(not in this copy)`, it names what the resource is \
+         programs may know it, for users that someone may log in, and for a rule or a schedule that is on that events or its schedule start it. \
+         It also says what starts a function by itself, such as a queue, what is running, and that a stack takes what it made with it. With `(not in this copy)`, it names what the resource is \
          attached to or used by. AWS may have deleted that, or cloudlore did not collect it. With a text in `not_read`, \
          something that cloudlore does not read can use it, so do not call it unused.\n\n",
     );
     for (kind, meaning) in KINDS {
-        let _ = writeln!(text, "- `{kind}`: {meaning}");
+        let _ = writeln!(text, "- {kind}: {meaning}");
     }
     text.push_str(
         "\n`access` follows the role, groups and task definition of a resource to all their \
@@ -540,7 +578,8 @@ fn agents(
          - `role_use` says what a role is for, if a resource has several.\n\
          - Permission boundaries, the limits of an AWS organization, and the policies of the other resource, such as a bucket or a \
          key, are left out.\n\n\
-         If `is_pattern` is 1, only a wildcard leads there, which is no sign of use. Without a \
+         If `is_pattern` is 1, only a wildcard leads there, or several resources have that name. \
+         That is no sign of use. Without a \
          `to_name`, `to_ref` covers many resources or depends on who asks. If it is 0 and there is \
          no `to_name`, cloudlore did not collect that resource, or did not recognize it.\n\n\
          ## Files\n\n\
@@ -550,7 +589,7 @@ fn agents(
          \x20 index.md                        one line for each resource\n\
          \x20 <type>/<name>/summary.md        main settings and links\n\
          \x20 <type>/<name>/config.json       all settings, under the name of the AWS call\n\
-         \x20 <type>/<name>/links, used-by    symlinks named <kind>__<type>__<name>\n\
+         \x20 <type>/<name>/links, used-by    symlinks named <kind>__<type>__<name>, if there are any\n\
          ```\n\n\
          Unusual names are changed in paths. The real name is in `summary.md` and the database.\n",
     );

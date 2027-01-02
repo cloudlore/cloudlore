@@ -18,6 +18,7 @@ fn aws(policy: &Value) -> FakeAws {
                  <RoleName>reader</RoleName><Arn>arn:aws:iam::111122223333:role/reader</Arn>\
                  <RolePolicyList><member><PolicyName>x</PolicyName>\
                  <PolicyDocument>{policy}</PolicyDocument></member></RolePolicyList>\
+                 <AttachedManagedPolicies/>\
                  </member></RoleDetailList></{call}Result></{call}Response>"
             ),
         ),
@@ -100,7 +101,7 @@ fn strict_mode_stops_when_a_later_page_fails() {
         "<RoleDetailList><member><RoleName>reader</RoleName>\
          <Arn>arn:aws:iam::111122223333:role/reader</Arn><RolePolicyList><member>\
          <PolicyName>x</PolicyName><PolicyDocument>{policy}</PolicyDocument></member>\
-         </RolePolicyList></member></RoleDetailList><IsTruncated>true</IsTruncated>\
+         </RolePolicyList><AttachedManagedPolicies/></member></RoleDetailList><IsTruncated>true</IsTruncated>\
          <Marker>2</Marker>"
     );
     for (next_works, is_accepted) in [(true, true), (false, false)] {

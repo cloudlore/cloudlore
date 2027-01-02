@@ -1,0 +1,29 @@
+[[summary]]
+type = "web-acl"
+fields = [
+    "GetWebACL.WebACL.Description",
+    "GetWebACL.WebACL.Rules.Name",
+    "GetWebACL.WebACL.Rules.Statement.ManagedRuleGroupStatement.Name",
+    "GetWebACL.WebACL.Capacity",
+    "GetWebACL.WebACL.ManagedByFirewallManager",
+]
+
+[[summary]]
+type = "rule-group"
+fields = [
+    "GetRuleGroup.RuleGroup.Description",
+    "GetRuleGroup.RuleGroup.Rules.Name",
+    "GetRuleGroup.RuleGroup.Capacity",
+]
+
+[[summary]]
+type = "ip-set"
+fields = [
+    "GetIPSet.IPSet.Description",
+    "GetIPSet.IPSet.IPAddressVersion",
+    "GetIPSet.IPSet.Addresses",
+]
+
+[[summary]]
+type = "regex-pattern-set"
+fields = ["GetRegexPatternSet.RegexPatternSet.Description"]

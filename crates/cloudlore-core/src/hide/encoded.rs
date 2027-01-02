@@ -35,12 +35,9 @@ impl Hider {
         if is_gzip(&bytes) {
             return true;
         }
-        let Ok(plain) = String::from_utf8(bytes) else {
+        let Some(plain) = readable(&bytes) else {
             return false;
         };
-        if plain.contains(|c: char| c.is_control() && !c.is_ascii_whitespace()) {
-            return false;
-        }
         // A name and a password, as in the header of a request.
         let is_login = plain.contains(':') && self.basic.is_match(&text[..run.start]);
         let depth = CODES.get();
@@ -72,6 +69,22 @@ impl Hider {
         // Some of it may be readable now, so a later look would find more.
         hidden.map(|hidden| self.scan_known(&encode(&hidden, text)).into_owned())
     }
+}
+
+/// The bytes as a text. PowerShell writes its commands in UTF-16. A few signs can be something else, such
+/// as the letters of an old encoding or the end of a text in C. Nothing for what is no text.
+fn readable(bytes: &[u8]) -> Option<String> {
+    let (pairs, rest) = bytes.as_chunks();
+    let plain = pairs.iter().filter(|pair| pair[0] != 0 && pair[1] == 0);
+    if bytes.len() > 7 && rest.is_empty() && plain.count() * 4 > pairs.len() * 3 {
+        let units: Vec<u16> = pairs.iter().copied().map(u16::from_le_bytes).collect();
+        return Some(String::from_utf16_lossy(&units));
+    }
+    let text = String::from_utf8_lossy(bytes);
+    let is_odd =
+        |c: char| c == char::REPLACEMENT_CHARACTER || c.is_control() && !c.is_ascii_whitespace();
+    let odd = text.chars().filter(|c| is_odd(*c)).count();
+    (odd * 10 <= text.chars().count()).then(|| text.replace(is_odd, " "))
 }
 
 /// Reads `%22` as `"`, and `%2522` too.
@@ -122,9 +135,10 @@ fn encode(text: &str, like: &str) -> String {
 }
 
 /// Whether this is how a file starts that gzip made. Nothing here can look inside. A name such as
-/// `H4sIservice` starts in the same way, so the rest of the start has to fit too.
+/// `H4sIservice` starts in the same way, so the rest of the start has to fit too. The system is 19 if
+/// the zlib of a Mac made it, as in Node and Python there.
 fn is_gzip(bytes: &[u8]) -> bool {
-    let known_system = |system: &u8| *system <= 13 || *system == 255;
+    let known_system = |system: &u8| matches!(*system, 0..=13 | 19 | 255);
     bytes.starts_with(&[0x1f, 0x8b, 8])
         && bytes.get(3).is_some_and(|flags| *flags < 32)
         && bytes.get(9).is_some_and(known_system)

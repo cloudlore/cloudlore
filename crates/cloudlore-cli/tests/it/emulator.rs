@@ -14,29 +14,38 @@ const SERVICES: &[&str] = &[
     "acm",
     "apigateway",
     "apigatewayv2",
+    "application-autoscaling",
     "autoscaling",
     "cloudformation",
     "cloudfront",
+    "cloudwatch",
+    "cognito-identity",
+    "cognito-idp",
     "dynamodb",
     "ec2",
     "ecr",
     "ecs",
+    "efs",
     "eks",
     "elasticache",
     "elbv2",
     "events",
+    "firehose",
     "iam",
+    "kinesis",
     "kms",
     "lambda",
     "logs",
     "rds",
     "route53",
     "s3",
+    "scheduler",
     "secretsmanager",
     "sfn",
     "sns",
     "sqs",
     "ssm",
+    "wafv2",
 ];
 
 /// How to answer each test question from the database. Each query returns resource IDs.
@@ -135,6 +144,7 @@ fn answer_key() -> Table {
     for more in [
         include_str!("../../../../testdata/answers/a.toml"),
         include_str!("../../../../testdata/answers/b.toml"),
+        include_str!("../../../../testdata/answers/c.toml"),
         include_str!("../../../../testdata/answers/aws.toml"),
     ] {
         for (name, rows) in more.parse::<Table>().unwrap() {
@@ -227,6 +237,7 @@ fn only_approved_calls_were_sent() {
             } else {
                 let (ours, call) = name.split_once(':').unwrap();
                 let iam = match ours {
+                    "cloudwatch" => "monitoring",
                     "elbv2" => "elasticloadbalancing",
                     "sfn" => "states",
                     "tag" => "tagging",
@@ -238,8 +249,8 @@ fn only_approved_calls_were_sent() {
         assert!(known, "not approved: {line}");
         services.insert(service);
     }
-    // 26 services and the calls for the account and the tags. Both API Gateways sign alike.
-    assert_eq!(services.len(), 27, "{services:?}");
+    // 35 services and the calls for the account and the tags. Both API Gateways sign alike.
+    assert_eq!(services.len(), 36, "{services:?}");
 }
 
 /// Whether a request fits a route such as `GET /restapis/{id}/stages` or `GET /{Bucket}?policy`.

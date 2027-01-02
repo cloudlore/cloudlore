@@ -194,6 +194,6 @@ fn the_example_query_finds_the_wildcards_that_the_command_finds() {
     ] {
         let text = sql(&copy, &query.replace("TYPE", kind).replace("NAME", name)).unwrap();
         assert!(text.contains(&format!("\nrole | {who} | ")), "{text}");
-        assert!(text.contains("\n1 rows"), "{text}");
+        assert!(text.contains("\n1 row"), "{text}");
     }
 }

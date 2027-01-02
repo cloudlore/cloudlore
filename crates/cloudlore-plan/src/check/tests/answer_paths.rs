@@ -127,3 +127,114 @@ fn also_needs_a_field_that_exists() {
         ["[[also]] ListThings.OtherArn: `Things` has no `OtherArn`"]
     );
 }
+
+#[test]
+fn another_part_of_an_arn_has_to_be_there() {
+    let link = |with: &str| {
+        let text = format!(
+            "[[link]]\ntype = 'thing'\nkind = 'watches'\nfield = 'GetThing.Env.Value'\n{with}"
+        );
+        with_rules(|rules| rules.links = toml::from_str(&text).unwrap())
+    };
+    let good = "arn = 'arn:aws:x:::{with}/{}'\nwith = { at = 'GetThing.Env', field = 'Name' }";
+    let nothing: [&str; 0] = [];
+    assert_eq!(link(good), nothing);
+    for (from, to, why) in [
+        (
+            "'Name'",
+            "'Nam'",
+            "links: with GetThing.Env.Nam: `Env` has no `Nam`",
+        ),
+        (
+            "GetThing.Env",
+            "GetThing.Extra",
+            "links: GetThing.Env.Value: with: it does not start with GetThing.Extra",
+        ),
+        (
+            "{with}/",
+            "",
+            "links: GetThing.Env.Value: with: the ARN has no {with}",
+        ),
+    ] {
+        assert_eq!(link(&good.replace(from, to)), [why]);
+    }
+    for (rule, why) in [
+        ("or_names = ['a']", "or_names needs names"),
+        (
+            "names = 'thing'\narn = 'arn:aws:x:::{}'",
+            "names and arn cannot be together",
+        ),
+        ("arn = 'arn:aws:x:::a'", "the ARN has no {}"),
+        (
+            "arn = 'arn:aws:x:::{parent}/{}'",
+            "{parent}: no list for this type has a parent_link",
+        ),
+        (
+            "arn = 'arn:aws:x:::{}'\nbelow = true",
+            "below looks for a ref, so names and arn do nothing",
+        ),
+        (
+            "named_by = { at = 'GetThing.Env', key = '{Name}' }",
+            "named_by needs names",
+        ),
+        (
+            "names = 'thing'\nnamed_by = { at = 'GetThing.Env', key = 'Name' }",
+            "named_by: the key has no field",
+        ),
+        (
+            "names = 'thing'\narn = '{nam}'\nnamed_by = { at = 'GetThing.Env', key = '{Name}' }",
+            "nothing gives a value for {nam}",
+        ),
+        (
+            "arn = 'arn:aws:x:{reigon}:{account}:{}'",
+            "nothing gives a value for {reigon}",
+        ),
+        (
+            "arn = 'arn:aws:x:REGION:{account}:{}'",
+            "an ARN needs {region}, not a fixed one",
+        ),
+        (
+            "arn = 'arn:aws:x:{account}:{}'",
+            "arn:aws:x:{account}:{} is not an ARN",
+        ),
+        (
+            &good.replace(" }", ", or_arn = 'arn:aws:x:::a' }"),
+            "with: or_arn has no {}",
+        ),
+    ] {
+        assert_eq!(link(rule), [format!("links: GetThing.Env.Value: {why}")]);
+    }
+    for good in [
+        "arn = 'arn:aws:x:::on/{name}'",
+        "below = true",
+        "names = 'thing'\narn = 'x:{}'\nnamed_by = { at = 'GetThing.Env', key = 'x:{Name}' }",
+    ] {
+        assert_eq!(link(good), nothing);
+    }
+    let without = "arn = 'arn:aws:x:::{with}/{}'";
+    assert_eq!(
+        link(without),
+        ["links: GetThing.Env.Value: nothing gives a value for {with}"]
+    );
+}
+
+/// There, `{region}` is the word `global`.
+#[test]
+fn a_global_plan_has_a_fixed_region_in_its_arns() {
+    let nothing: [&str; 0] = [];
+    let in_global = |region: &str| {
+        let text = format!(
+            "[[link]]\ntype = 'thing'\nkind = 'watches'\nfield = 'GetThing.Env.Value'\n\
+             arn = 'arn:aws:x:{region}:{{account}}:{{}}'"
+        );
+        with_rules(|rules| {
+            rules.plan.global = true;
+            rules.links = toml::from_str(&text).unwrap();
+        })
+    };
+    assert_eq!(in_global("us-east-1"), nothing);
+    assert_eq!(
+        in_global("{region}"),
+        ["links: GetThing.Env.Value: a global plan has no {region}"]
+    );
+}

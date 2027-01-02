@@ -1,9 +1,8 @@
 //! What the files in `rules/plan` hold: how to reach a service, and which calls to make.
 
 use std::collections::BTreeMap;
-use std::num::NonZeroU32;
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de};
 use serde_json::{Map, Value};
 
 /// How to reach a service and how to talk to it.
@@ -28,7 +27,31 @@ pub struct Service {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Rate {
     pub(crate) calls: Vec<String>,
-    pub(crate) per_second: NonZeroU32,
+    pub(crate) per_second: PerSecond,
+    /// The name of the quota, if the plan of another service has the other calls that share it.
+    pub(crate) shared_as: Option<String>,
+}
+
+/// More than 0. AWS has quotas such as 5 in 2 seconds, which is 2.5.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PerSecond(f64);
+
+impl PerSecond {
+    pub(crate) fn get(self) -> f64 {
+        self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for PerSecond {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let number = f64::deserialize(deserializer)?;
+        // Nothing in AWS's lists is slower than once a minute. So another number is a mistake.
+        if (0.01..=100_000.0).contains(&number) {
+            Ok(Self(number))
+        } else {
+            Err(de::Error::custom("per_second is not a possible rate"))
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -70,6 +93,9 @@ pub(crate) struct Call {
     #[serde(default)]
     pub(crate) input: Map<String, Value>,
     pub(crate) paging: Option<Paging>,
+    /// The path of a field that says whether AWS left something out, for a call that has no way to ask
+    /// for the rest. Then the answer is a gap.
+    pub(crate) has_more: Option<String>,
     /// The whole answer is a JSON document, whatever the service's format. This is its name.
     pub(crate) json_body: Option<String>,
     /// Fields that hold JSON inside a string.
@@ -150,7 +176,8 @@ pub(crate) struct Find {
     /// and every other name cannot. Tells which ARNs of `tag:GetResources` are of this type.
     pub(crate) arn_like: Option<String>,
     /// The input with the ARN of the parent, if two parents can each have one with the same ARN. An
-    /// ARN that lacks the name of the parent then gets an ID with it.
+    /// ARN that lacks the name of the parent then gets an ID with it. Without an ARN, it is the input
+    /// with the name of the parent, which is then always in the ID.
     pub(crate) parent_in_arn: Option<String>,
     /// What the list call leaves out by design. So a missing resource of this type is no mistake.
     pub(crate) leaves_out: Option<String>,
@@ -272,6 +299,9 @@ pub(crate) struct DetailCall {
     /// Inputs that come from the list call's item: input name, then path. `{arn}` is the ARN and
     /// `{name}` the name that the list call gave it.
     pub(crate) bind: BTreeMap<String, String>,
+    /// The name of an earlier detail call for the same type. The paths in `bind` then start at its
+    /// answer, and a resource where one of them leads nowhere has nothing to ask for.
+    pub(crate) after: Option<String>,
     /// Inputs that must be the same as in the list call that found the resource.
     #[serde(default)]
     pub(crate) same: Vec<String>,
@@ -285,6 +315,9 @@ pub(crate) struct DetailCall {
     pub(crate) save_as: Option<String>,
     /// The field with the list, if the answer is one. Every call with pages has it.
     pub(crate) list: Option<String>,
+    /// As in [`Find`], but only paths, from the start of the answer.
+    #[serde(default)]
+    pub(crate) refs: Vec<String>,
 }
 
 impl DetailCall {

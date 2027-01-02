@@ -19,3 +19,9 @@ kind = "invokes"
 type = "distribution"
 field = "ListDistributions.CacheBehaviors.Items.CacheBehavior.LambdaFunctionAssociations.Items.LambdaFunctionAssociation.LambdaFunctionARN"
 kind = "invokes"
+
+# The older kind of web ACL has only an ID, and cloudlore does not collect it.
+[[link]]
+type = "distribution"
+field = "ListDistributions.WebACLId"
+kind = "filtered_by"

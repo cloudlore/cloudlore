@@ -1,0 +1,107 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "efs"
+signing_name = "elasticfilesystem"
+host = "elasticfilesystem.{region}.amazonaws.com"
+
+[protocol]
+format = "rest_json"
+
+[[list]]
+call = "DescribeFileSystems"
+http = "GET /2015-02-01/file-systems"
+input = { MaxItems = 100 }
+paging = { input = "Marker", output = "NextMarker" }
+other_fields = ["Marker"]
+
+[[list.find]]
+type = "file-system"
+items = "FileSystems"
+name = "FileSystemId"
+title = "Name"
+arn = "FileSystemArn"
+arn_like = "arn:aws:elasticfilesystem:{region}:{account}:file-system/{name}"
+refs = ["FileSystemId", "{name}.efs.{region}.amazonaws.com"]
+tags = "Tags"
+
+# AWS gives these no ARN.
+[[list]]
+call = "DescribeMountTargets"
+http = "GET /2015-02-01/mount-targets"
+for_each = "file-system"
+parent_link = "attached_to"
+bind = { FileSystemId = "FileSystemId" }
+input = { MaxItems = 100 }
+paging = { input = "Marker", output = "NextMarker" }
+other_fields = ["Marker"]
+
+[[list.find]]
+type = "mount-target"
+items = "MountTargets"
+name = "MountTargetId"
+refs = ["MountTargetId"]
+
+# Without a file system, this covers all of them.
+[[list]]
+call = "DescribeAccessPoints"
+http = "GET /2015-02-01/access-points"
+input = { MaxResults = 100 }
+paging = { input = "NextToken", output = "NextToken" }
+
+[[list.find]]
+type = "access-point"
+items = "AccessPoints"
+name = "AccessPointId"
+title = "Name"
+arn = "AccessPointArn"
+arn_like = "arn:aws:elasticfilesystem:{region}:{account}:access-point/{name}"
+refs = ["AccessPointId"]
+tags = "Tags"
+
+[[detail]]
+call = "DescribeMountTargetSecurityGroups"
+http = "GET /2015-02-01/mount-targets/{MountTargetId}/security-groups"
+type = "mount-target"
+bind = { MountTargetId = "MountTargetId" }
+
+[[detail]]
+call = "DescribeFileSystemPolicy"
+http = "GET /2015-02-01/file-systems/{FileSystemId}/policy"
+type = "file-system"
+bind = { FileSystemId = "FileSystemId" }
+json = ["Policy"]
+not_set = ["PolicyNotFound"]
+
+[[detail]]
+call = "DescribeBackupPolicy"
+http = "GET /2015-02-01/file-systems/{FileSystemId}/backup-policy"
+type = "file-system"
+bind = { FileSystemId = "FileSystemId" }
+not_set = ["PolicyNotFound"]
+
+[[detail]]
+call = "DescribeLifecycleConfiguration"
+http = "GET /2015-02-01/file-systems/{FileSystemId}/lifecycle-configuration"
+type = "file-system"
+bind = { FileSystemId = "FileSystemId" }
+
+# Both the file system that is copied and its copy have this.
+[[detail]]
+call = "DescribeReplicationConfigurations"
+http = "GET /2015-02-01/file-systems/replication-configurations"
+type = "file-system"
+list = "Replications"
+bind = { FileSystemId = "FileSystemId" }
+paging = { input = "NextToken", output = "NextToken" }
+not_set = ["ReplicationNotFound"]
+
+[[skip]]
+call = "DescribeAccountPreferences"
+reason = "Not collected yet. Whether new file systems get a long or a short ID is not shown."
+
+[[skip]]
+call = "DescribeTags"
+reason = "Adds nothing. DescribeFileSystems already returns them."
+
+[[skip]]
+call = "ListTagsForResource"
+reason = "Adds nothing. DescribeFileSystems and DescribeAccessPoints already return them."

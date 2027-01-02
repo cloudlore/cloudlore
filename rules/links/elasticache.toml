@@ -23,6 +23,12 @@ kind = "mentions"
 names = "logs/log-group"
 
 [[link]]
+type = "cluster"
+field = "DescribeCacheClusters.LogDeliveryConfigurations.DestinationDetails.KinesisFirehoseDetails.DeliveryStream"
+kind = "sends_to"
+names = "firehose/delivery-stream"
+
+[[link]]
 type = "replication-group"
 field = "DescribeReplicationGroups.KmsKeyId"
 kind = "encrypted_by"
@@ -32,6 +38,12 @@ type = "replication-group"
 field = "DescribeReplicationGroups.LogDeliveryConfigurations.DestinationDetails.CloudWatchLogsDetails.LogGroup"
 kind = "mentions"
 names = "logs/log-group"
+
+[[link]]
+type = "replication-group"
+field = "DescribeReplicationGroups.LogDeliveryConfigurations.DestinationDetails.KinesisFirehoseDetails.DeliveryStream"
+kind = "sends_to"
+names = "firehose/delivery-stream"
 
 [[link]]
 type = "serverless-cache"

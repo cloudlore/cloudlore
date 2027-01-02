@@ -38,6 +38,28 @@ fn a_rule_for_another_type_hides_nothing() {
     );
 }
 
+/// The same field one level deeper would stay in the copy.
+#[test]
+fn a_hide_rule_reaches_every_level_of_a_type_inside_itself() {
+    let hide = |field: &str| {
+        with_sensitive(&format!(
+            "{HIDE}[[hide]]\ntype = 'thing'\nfield = '{field}'"
+        ))
+    };
+    let nothing: [&str; 0] = [];
+    for good in ["GetThing.Test", "GetThing.Test.**.Text"] {
+        assert_eq!(hide(good), nothing, "{good}");
+    }
+    for bad in [
+        "GetThing.Test.Text",
+        "GetThing.Test.Not.Text",
+        "GetThing.Test.All.Text",
+    ] {
+        let why = "`Test` can have another one inside, so this needs `**`";
+        assert_eq!(hide(bad), [format!("sensitive: hide {bad}: {why}")]);
+    }
+}
+
 #[test]
 fn hide_and_keep_must_exist() {
     let hide = |field: &str| {
@@ -119,4 +141,28 @@ fn the_policy_must_deny_unused_calls_that_return_secrets() {
     // What cloudlore uses has its own rules for hiding.
     assert!(found("x:List*", &["GetThing"]).is_empty());
     assert!(found("x:*", &[]).is_empty());
+}
+
+/// The answer is stored under the other name, so a rule for the call does not reach it.
+#[test]
+fn an_answer_with_another_name_is_hidden_under_that_name() {
+    let second = "\n[[detail]]\ncall = \"GetThing\"\nsave_as = \"Again\"\ntype = \"thing\"\n\
+                  bind = { ThingId = \"ThingId\" }\n";
+    let problems = |more: &str| {
+        let mut rules = rules(&format!("{}{second}", plan()));
+        rules.sensitive = toml::from_str(&format!("{HIDE}{more}")).unwrap();
+        check(&service("awsJson1_1"), &rules)
+    };
+    assert_eq!(
+        problems(""),
+        [
+            "AWS marks Again.Env as sensitive for type `thing`, but rules/sensitive does not hide or \
+          keep it"
+        ]
+    );
+    let nothing: [&str; 0] = [];
+    assert_eq!(
+        problems("[[hide]]\ntype = \"thing\"\nfield = \"Again.Env\"\n"),
+        nothing
+    );
 }

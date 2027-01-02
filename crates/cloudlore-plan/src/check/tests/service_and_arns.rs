@@ -36,7 +36,7 @@ fn the_service_has_to_match_the_model() {
                 global = false\n[protocol]\nformat = 'aws_json'\nversion = '1.1'\ntarget = 'Things'\n";
     let check = |from: &str, to: &str| {
         assert!(good.contains(from), "{from}");
-        service::problems(&model, &rules(&good.replacen(from, to, 1)))
+        service::problems(&model, &rules(&good.replacen(from, to, 1)).plan)
     };
     assert!(check("", "").is_empty());
     for (from, to, what) in [

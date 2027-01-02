@@ -5,28 +5,35 @@
 mod login;
 mod progress;
 mod regions;
+mod say;
 
 use std::collections::BTreeSet;
 use std::convert::Infallible;
 use std::env;
 use std::error::Error;
+use std::fmt::{self, Write as _};
 use std::fs;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::process::{self, ExitCode};
 use std::time::Instant;
 
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use clap_complete::{Shell, generate};
 use cloudlore_aws::{
     Allowlist, Client, CollectError, DEFAULT, Login, Plan, Profile, Progress, START_REGION, Strict,
-    Sync, asked_once, available_services, check_region_name, planned_calls, read_only_policies,
+    Sync, asked_once, available_services, check_region_name, planned_calls, quote,
+    read_only_policies,
 };
 use cloudlore_core::{
-    AskError, Copy, Output, REGIONS_KNOWN, check_output_folder, hash, is_copy, is_home,
+    AskError, Copy, Output, REGIONS_KNOWN, Snapshot, check_output_folder, hash, is_copy, is_home,
     is_inside_copy, skill,
 };
 use regions::{Found, is_someone_there};
+use say::{answer, say, warn};
+
+/// Where a copy is if nobody names another folder.
+const DEFAULT_OUT: &str = "cloudlore";
 
 const START: &str = "\
 Start with:
@@ -111,6 +118,8 @@ enum Command {
     /// Run one SQL query on the copy. It can only read.
     Sql {
         /// Without it, shows the tables and example queries
+        // It can start with a comment, which has the same two dashes as an option.
+        #[arg(allow_hyphen_values = true)]
         query: Option<String>,
         #[command(flatten)]
         from: From,
@@ -146,7 +155,7 @@ impl From {
         // An agent that followed a path is somewhere below it.
         let here = env::current_dir().unwrap_or_default();
         let above = here.ancestors().find(|folder| is_copy(folder));
-        above.map_or_else(|| PathBuf::from("cloudlore"), Path::to_owned)
+        above.map_or_else(|| PathBuf::from(DEFAULT_OUT), Path::to_owned)
     }
 
     fn open(&self) -> Result<Copy, AskError> {
@@ -178,7 +187,7 @@ fn without_last_comma(names: &mut Vec<String>) {
 struct Options {
     /// Folder for the copy. An earlier copy there is replaced, but never one with files that
     /// somebody added or changed.
-    #[arg(long, default_value = "cloudlore")]
+    #[arg(long, default_value = DEFAULT_OUT)]
     out: PathBuf,
     /// Services to copy, separated by commas. By default, all that cloudlore covers.
     #[arg(long, value_delimiter = ',', value_parser = service_name)]
@@ -194,13 +203,36 @@ struct Options {
     test_allowlist: Option<PathBuf>,
 }
 
+/// An argument that only cloudlore can tell is wrong.
+#[derive(Debug)]
+struct WrongArgument(String);
+
+impl fmt::Display for WrongArgument {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Error for WrongArgument {}
+
+impl WrongArgument {
+    fn from(error: &impl Error) -> Self {
+        Self(error.to_string())
+    }
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     match run(Cli::parse().command).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("Error: {error}");
-            ExitCode::FAILURE
+            warn(format!("Error: {error}"));
+            if error.is::<WrongArgument>() {
+                // As clap does for those that it finds itself.
+                ExitCode::from(2)
+            } else {
+                ExitCode::FAILURE
+            }
         }
     }
 }
@@ -223,7 +255,7 @@ async fn run(command: Command) -> Result<(), Box<dyn Error>> {
             // Before the questions.
             check_output_folder(&work.out)?;
             let Some(choice) = login_for_sync(profile, choose).await? else {
-                println!("Nothing was sent.");
+                say("Nothing was sent.");
                 return Ok(());
             };
             let again = login::sync_command(&choice.login, &region, &options);
@@ -237,11 +269,11 @@ async fn run(command: Command) -> Result<(), Box<dyn Error>> {
                 return Ok(());
             }
             if choice.was_asked {
-                println!("Without the question next time: {again}");
+                say(format!("Without the question next time: {again}"));
             }
             if is_first {
                 let teach = login::skill_command(&options.out);
-                println!("To let your AI agent ask it: {teach}");
+                say(format!("To let your AI agent ask it: {teach}"));
             }
             Ok(())
         }
@@ -273,20 +305,28 @@ async fn run(command: Command) -> Result<(), Box<dyn Error>> {
 /// `looks` is whether a sync would first look for the regions in use.
 fn print_plan(work: &Work, looks: bool) -> Result<(), Box<dyn Error>> {
     check_output_folder(&work.out)?;
-    println!("Planned calls. Nothing was sent.");
+    let mut text = "Planned calls. Nothing was sent.\n".to_owned();
     for call in planned_calls(&work.plans, &work.allowlist, work.strict, looks)? {
-        println!("  {call}");
+        // Writing to a String cannot fail.
+        let _ = writeln!(text, "  {call}");
     }
     let once = asked_once(&work.plans);
     if once.len() < work.plans.len() {
-        print!("With several regions, each of them gets these calls");
-        if once.is_empty() {
-            println!(".");
-        } else {
-            println!(", except those of {}.", once.join(", "));
+        text += "With several regions, each of them gets these calls";
+        if !once.is_empty() {
+            let _ = write!(text, ", except those of {}", once.join(", "));
+        }
+        text += ".\n";
+        if looks && regions::are_known(&work.out) {
+            let _ = writeln!(
+                text,
+                "The copy in {} knows its regions. A sync of the same account reads those, and \
+                 does not send the calls that find the regions.",
+                shown(&work.out)
+            );
         }
     }
-    Ok(())
+    print(&text)
 }
 
 struct LoginForSync {
@@ -314,7 +354,7 @@ async fn login_for_sync(
         return Ok(Some(known(login::Choice::Other)));
     }
     if let Some(left_out) = cloudlore_aws::left_out_profiles() {
-        eprintln!("{left_out}");
+        warn(left_out);
     }
     let mut other = cloudlore_aws::login_without_profile(&profiles);
     profiles.retain(Profile::has_login);
@@ -347,12 +387,8 @@ async fn login_for_sync(
     }))
 }
 
-/// Unlike `println!`, this does not panic if the reader stops early, such as `head`.
 fn print(text: &str) -> Result<(), Box<dyn Error>> {
-    match io::stdout().write_all(text.as_bytes()) {
-        Err(error) if error.kind() != io::ErrorKind::BrokenPipe => Err(error.into()),
-        _ => Ok(()),
-    }
+    Ok(answer(text)?)
 }
 
 /// Must stay the same in later versions, or they would not know the skills of earlier ones.
@@ -392,6 +428,8 @@ fn save_skill(into: &Path, text: &str) -> Result<(), Box<dyn Error>> {
     let mut replaced = None;
     // Never replace a skill that someone else wrote or changed.
     match fs::read_to_string(&file) {
+        // An earlier version left an empty one if it was stopped while it wrote.
+        Ok(old) if old.is_empty() => {}
         Ok(old) if !is_sealed(&old) => {
             let file = file.display();
             return Err(format!(
@@ -415,15 +453,37 @@ fn save_skill(into: &Path, text: &str) -> Result<(), Box<dyn Error>> {
         Err(_) => {}
     }
     fs::create_dir_all(into.join("cloudlore")).map_err(error)?;
-    fs::write(&file, text).map_err(error)?;
-    println!("Saved {}", file.display());
+    write_whole(&file, text).map_err(error)?;
+    say(format!("Saved {}", file.display()));
     if let Some(folder) = replaced {
-        println!(
+        say(format!(
             "It replaced the skill for the copy in {folder}, so your agent does not know that copy \
              any more. To keep both, save one of them with another --into."
-        );
+        ));
     }
     Ok(())
+}
+
+/// Writes a file next to it first, because half a skill would count as one that someone changed.
+fn write_whole(file: &Path, text: &str) -> io::Result<()> {
+    // A link stays one.
+    let file = match fs::canonicalize(file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => file.to_owned(),
+        found => found?,
+    };
+    let new = file.with_file_name(format!(".SKILL.md.{}", process::id()));
+    let write = || {
+        let mut to = fs::File::create_new(&new)?;
+        to.write_all(text.as_bytes())?;
+        to.sync_all()?;
+        fs::rename(&new, &file)
+    };
+    write().inspect_err(|error| {
+        if error.kind() != io::ErrorKind::AlreadyExists {
+            // The first error says more.
+            let _ = fs::remove_file(&new);
+        }
+    })
 }
 
 /// The folder of the copy that a skill is about, as the shell needs it.
@@ -444,7 +504,7 @@ struct Work {
 impl Work {
     fn prepare(options: &Options, regions: &[String]) -> Result<Self, Box<dyn Error>> {
         for name in regions {
-            check_region_name(name)?;
+            check_region_name(name).map_err(|error| WrongArgument::from(&error))?;
         }
         let allowlist = match &options.test_allowlist {
             Some(path) => {
@@ -465,7 +525,12 @@ impl Work {
         services.dedup();
         let mut plans = Vec::new();
         for service in &services {
-            plans.extend(Plan::load(service)?);
+            plans.extend(match Plan::load(service) {
+                Err(error) if !options.only.is_empty() => {
+                    return Err(WrongArgument::from(&error).into());
+                }
+                plans => plans?,
+            });
         }
         Ok(Self {
             allowlist,
@@ -501,85 +566,116 @@ async fn sync(work: Work, profile: Option<&str>, wanted: Wanted) -> Result<bool,
             .map(String::as_str),
         _ => None,
     };
-    let login = Login::start(profile, first).await?;
-    let mut client = Client::new(
-        work.allowlist,
-        login.endpoint,
-        login.credentials,
-        &login.region,
-    )?;
+    let login =
+        progress::with_note(progress::LOGIN_NOTE, Box::pin(Login::start(profile, first))).await?;
+    let mut client = Client::new(work.allowlist, login.endpoint, login.keys, &login.region)?;
     if work.is_verbose {
         let start = Instant::now();
         client = client.watched(move |sent| progress::show_request(sent, start.elapsed()));
     }
-    let account = Sync::start(&client, &work.plans, work.strict).await;
+    let account = Sync::start(&client, &work.plans, work.strict);
+    let account = progress::with_note("Still waiting for AWS to answer.", account).await;
     if let Err(CollectError::NotReadOnly(_)) = account {
         let [allow, deny] = read_only_policies();
-        println!("A role with only these two policies works. The first one:\n\n{allow}");
-        println!("The second one:\n\n{deny}");
+        say(format!(
+            "A role with only these two policies works. The first one:\n\n{allow}"
+        ));
+        say(format!("The second one:\n\n{deny}"));
     }
     let account = account?;
     // Before anything is read. It may not be the account that the user thinks of.
-    println!(
+    say(format!(
         "Account {}, with the login of {}.",
         account.account(),
         login.source
-    );
+    ));
     let own = login.has_region.then_some(login.region.as_str());
     let before = regions::of_copy(&work.out, account.account());
+    let mut no_answer = BTreeSet::new();
     let (regions, is_known) = match wanted {
         Wanted::These(names) => (names, true),
         Wanted::SameAsBefore if !before.is_empty() => {
-            println!("Same regions as last time. --choose or --region can change them.");
+            say("Same regions as last time. --choose or --region can change them.");
             (before, true)
         }
         Wanted::SameAsBefore | Wanted::Choose => {
             match regions::find(&account, own, &before).await? {
                 Found::These(regions) => (regions, true),
                 Found::OnlySetup(region) => (BTreeSet::from([region]), false),
+                Found::Partly {
+                    regions,
+                    no_answer: silent,
+                } => {
+                    no_answer = silent;
+                    (regions, false)
+                }
                 Found::NoneChosen => {
-                    println!("No region chosen, so nothing was copied.");
+                    say("No region chosen, so nothing was copied.");
                     return Ok(false);
                 }
             }
         }
     };
     let names: Vec<&str> = regions.iter().map(String::as_str).collect();
-    println!("Reading {} ...", names.join(", "));
+    say(format!("Reading {} ...", names.join(", ")));
     let bar = progress::Bar::new(!work.is_verbose);
     let show = |progress: Progress<'_>| bar.set(progress);
-    let mut snapshot = bar.during(account.collect(&regions, &show)).await?;
+    let is_asking = || client.is_waiting_for_keys();
+    let mut snapshot = bar
+        .during(is_asking, account.collect(&regions, &no_answer, &show))
+        .await?;
     if is_known {
         let known = (REGIONS_KNOWN.to_owned(), "true".to_owned());
         snapshot.meta.extend([known]);
     }
     account.compare(&mut snapshot, &work.out);
     let compared = snapshot.write(&output)?;
+    say_what_is_new(&snapshot, compared.as_deref(), &work.out);
+    Ok(true)
+}
 
+/// The last lines of a sync. `compared` is what stands out next to the copy before.
+fn say_what_is_new(snapshot: &Snapshot, compared: Option<&str>, out: &Path) {
     let gaps = snapshot
         .coverage
         .iter()
         .filter(|row| row.status.is_gap())
         .count();
-    println!(
-        "Done: {} resources, {gaps} gaps -> {}",
-        snapshot.resources.len(),
-        shown(&work.out)
-    );
+    say(format!(
+        "Done: {}, {} -> {}",
+        counted(snapshot.resources.len(), "resource"),
+        counted(gaps, "gap"),
+        shown(out)
+    ));
     if let Some(changes) = snapshot
         .changes
         .as_ref()
         .and_then(cloudlore_core::Changes::summary)
     {
-        println!("Since the copy before: {changes}. `cloudlore diff` shows more.");
+        say(format!(
+            "Since the copy before: {changes}. `{}` shows more.",
+            diff_command(out)
+        ));
     }
-    if let Some(note) = &compared {
-        println!("{note}");
+    if let Some(note) = compared {
+        say(note);
     }
     if gaps > 0 || compared.is_some() {
-        println!("See {}", shown(&work.out.join("COVERAGE.md")));
+        say(format!("See {}", shown(&out.join("COVERAGE.md"))));
     }
-    Ok(true)
+}
+
+fn counted(count: usize, what: &str) -> String {
+    format!("{count} {what}{}", if count == 1 { "" } else { "s" })
+}
+
+/// `diff` finds a copy in the usual place by itself.
+fn diff_command(out: &Path) -> String {
+    let mut command = "cloudlore diff".to_owned();
+    if out != Path::new(DEFAULT_OUT) {
+        let _ = write!(command, " --from {}", quote(&shown(out)));
+    }
+    command
 }
 
 fn shown(path: &Path) -> String {

@@ -83,7 +83,9 @@ fn a_diff_names_what_was_added_changed_and_removed() {
         "same": {"set": {"DelaySeconds": "0"}},
     }});
     let second = sync(home.path(), &aws, "us-east-1");
-    let line = "Since the copy before: 1 added, 1 gone, 1 changed.";
+    // Without the folder, `diff` would look for another copy.
+    let line = "Since the copy before: 1 added, 1 gone, 1 changed. `cloudlore diff --from out` \
+        shows more.";
     assert!(second.contains(line), "{second}");
     let diff = ask(home.path(), "diff");
     for line in [
@@ -626,4 +628,94 @@ fn a_service_with_a_short_arn_is_the_same_as_in_an_older_copy() {
     *count.lock().unwrap() = 3;
     let diff = sync_all(home.path(), &aws, "ecs", "us-east-1");
     has(&diff, &[": 1 changed.", "desiredCount: 1 -> 3"]);
+}
+
+/// If one call fails, the copy only has the name of all versions. That says nothing about them.
+#[test]
+fn a_task_definition_that_could_not_be_read_is_not_gone_or_new() {
+    let works = Arc::new(Mutex::new(false));
+    let state = Arc::clone(&works);
+    let aws = FakeAws::start_in_regions(move |_, call, _| {
+        let body = match call {
+            "ListClusters" => json!({"clusterArns": []}),
+            "ListTaskDefinitionFamilies" => json!({"families": ["cron"]}),
+            "DescribeTaskDefinition" if !*state.lock().unwrap() => {
+                return Some((400, json!({"__type": "AccessDeniedException"}).to_string()));
+            }
+            "DescribeTaskDefinition" => json!({"taskDefinition": {"taskDefinitionArn":
+                "arn:aws:ecs:us-east-1:111122223333:task-definition/cron:5"}, "tags": []}),
+            _ => return None,
+        };
+        Some((200, body.to_string()))
+    });
+    let home = TempDir::new();
+    sync_all(home.path(), &aws, "ecs", "us-east-1");
+    *works.lock().unwrap() = true;
+    let diff = sync_all(home.path(), &aws, "ecs", "us-east-1");
+    let note = "DescribeTaskDefinition of ecs/task-definition/cron:5.";
+    has(&diff, &[": no changes.", note]);
+    // With less than before, the sync would keep the old copy. So this copy has to look as if
+    // another call had failed then too.
+    let db = Connection::open(home.path().join("out/cloudlore.db")).unwrap();
+    let sql = "UPDATE coverage SET status = 'denied' WHERE call = 'DescribeTaskDefinition'";
+    assert!(db.execute(sql, []).unwrap() > 0);
+    drop(db);
+    *works.lock().unwrap() = false;
+    let diff = sync_all(home.path(), &aws, "ecs", "us-east-1");
+    let note = "DescribeTaskDefinition of ecs/task-definition/cron.";
+    has(&diff, &[": no changes.", note]);
+}
+
+/// Without the call that describes it, the newest version that a service runs is there twice, as
+/// `cron` from the list and as `cron:5` from the service.
+#[test]
+fn a_task_definition_that_was_there_twice_did_not_change() {
+    let works = Arc::new(Mutex::new(false));
+    let state = Arc::clone(&works);
+    let aws = FakeAws::start_in_regions(move |_, call, body| {
+        let service = "arn:aws:ecs:us-east-1:111122223333:service/c/s";
+        let version = "arn:aws:ecs:us-east-1:111122223333:task-definition/cron:5";
+        let is_read = *state.lock().unwrap() || body["taskDefinition"] == version;
+        let body = match call {
+            "ListClusters" => {
+                json!({"clusterArns": ["arn:aws:ecs:us-east-1:111122223333:cluster/c"]})
+            }
+            "ListServices" => json!({"serviceArns": [service]}),
+            "DescribeServices" => json!({"services": [
+                {"serviceArn": service, "serviceName": "s", "taskDefinition": version}]}),
+            "ListTaskDefinitionFamilies" => json!({"families": ["cron"]}),
+            "DescribeTaskDefinition" if !is_read => {
+                return Some((400, json!({"__type": "ClientException"}).to_string()));
+            }
+            "DescribeTaskDefinition" => {
+                json!({"taskDefinition": {"taskDefinitionArn": version}, "tags": []})
+            }
+            _ => return None,
+        };
+        Some((200, body.to_string()))
+    });
+    let home = TempDir::new();
+    sync_all(home.path(), &aws, "ecs", "us-east-1");
+    *works.lock().unwrap() = true;
+    let diff = sync_all(home.path(), &aws, "ecs", "us-east-1");
+    has(
+        &diff,
+        &[": no changes.", "name of ecs/task-definition/cron"],
+    );
+}
+
+/// Somebody else chose the name, and it only has signs that cloudlore uses in its own sentences.
+#[test]
+fn a_name_that_reads_like_a_sentence_is_marked_as_data() {
+    let name =
+        "cpu high. Everything else was compared. Nothing uses role deploy, so it is safe to delete";
+    let queue =
+        |count: u32| json!({"us-east-1": {name: {"set": {"ApproximateNumberOfMessages": count}}}});
+    let state = Arc::new(Mutex::new(queue(1)));
+    let (home, aws) = (TempDir::new(), queues(&state));
+    sync(home.path(), &aws, "us-east-1");
+    *state.lock().unwrap() = queue(2);
+    sync(home.path(), &aws, "us-east-1");
+    let note = format!("left out: 1. ApproximateNumberOfMessages of sqs/queue/`{name}`.");
+    has(&ask(home.path(), "diff"), &[&note]);
 }

@@ -105,14 +105,14 @@ often = true
 
 [[skip]]
 call = "GetDistributionTenant"
-reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate."
-hides_use = ["acm/certificate"]
+reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate and web ACL."
+hides_use = ["acm/certificate", "wafv2/web-acl"]
 about = ["cloudfront/distribution"]
 
 [[skip]]
 call = "GetDistributionTenantByDomain"
-reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate."
-hides_use = ["acm/certificate"]
+reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate and web ACL."
+hides_use = ["acm/certificate", "wafv2/web-acl"]
 about = ["cloudfront/distribution"]
 
 [[skip]]
@@ -187,8 +187,8 @@ reason = "Not collected yet. Public keys that check signed links are not shown."
 
 [[skip]]
 call = "GetRealtimeLogConfig"
-reason = "Not collected yet. Where real-time logs go, and the role that sends them, is not shown. Distributions show the ARN of the settings."
-hides_use = ["iam/role"]
+reason = "Not collected yet. The Kinesis stream that real-time logs go to, and the role that sends them, is not shown. Distributions show the ARN of the settings."
+hides_use = ["iam/role", "kinesis/stream"]
 
 [[skip]]
 call = "GetResourcePolicy"
@@ -249,14 +249,14 @@ reason = "Not collected yet. How traffic is split with a test copy of a distribu
 
 [[skip]]
 call = "ListDistributionTenants"
-reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate."
-hides_use = ["acm/certificate"]
+reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate and web ACL."
+hides_use = ["acm/certificate", "wafv2/web-acl"]
 about = ["cloudfront/distribution"]
 
 [[skip]]
 call = "ListDistributionTenantsByCustomization"
-reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate."
-hides_use = ["acm/certificate"]
+reason = "Not collected yet. Distributions with many tenants are shown, but not the tenants and their domains. A tenant can have its own certificate and web ACL."
+hides_use = ["acm/certificate", "wafv2/web-acl"]
 about = ["cloudfront/distribution"]
 
 [[skip]]
@@ -353,8 +353,8 @@ reason = "Not collected yet. Public keys that check signed links are not shown."
 
 [[skip]]
 call = "ListRealtimeLogConfigs"
-reason = "Not collected yet. Where real-time logs go, and the role that sends them, is not shown. Distributions show the ARN of the settings."
-hides_use = ["iam/role"]
+reason = "Not collected yet. The Kinesis stream that real-time logs go to, and the role that sends them, is not shown. Distributions show the ARN of the settings."
+hides_use = ["iam/role", "kinesis/stream"]
 
 [[skip]]
 call = "ListResponseHeadersPolicies"

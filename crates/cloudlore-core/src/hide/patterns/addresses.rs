@@ -42,7 +42,7 @@ pub(super) const ADDRESSES: &[(&str, &str)] = &[
         "${1}[hidden]",
     ),
     (r#"(:\\*/\\*/)[^/\s:"'<>\\]*:[^\s"'<>]*@"#, "${1}[hidden]@"),
-    (r#"(:\\*/\\*/)[^/\s:@"'<>?#\\]+@"#, "${1}[hidden]@"),
+    (r#"(:\\*/\\*/)[^/\s:"'<>?#\\]+@"#, "${1}[hidden]@"),
     (
         r"(?i)(\bjdbc:oracle:[a-z]+:[^/\s]+/)[^\s@]+@",
         "${1}[hidden]@",
@@ -84,16 +84,21 @@ pub(super) const ADDRESSES: &[(&str, &str)] = &[
     (r"(\\*/hooks\\*/)[a-z0-9]{26}\b", "${1}[hidden]"),
     // `Authorization: Token token="x"`. The next patterns would stop at the quote.
     (
-        r#"(?i)(\bauthorization\\*["']?\s*[:=]\s*\\*["']?[a-z0-9-]+\s+[a-z_-]+=\\*["'])[^"'\\\r\n]+"#,
+        r#"(?i)(\bauthorization\\*["']?\s*(?:(?::=?|=>?)\s*\\*["']?|=+\s*\\*["']|==)[a-z0-9-]+\s+[a-z_-]+=\\*["'])[^"'\\\r\n]+"#,
         "${1}[hidden]",
     ),
     // Authorization headers. Some have several parts, so all of the line goes.
     (
-        r#"(?i)(\bauthorization\\*["']?\s*[:=]\s*\\*["']?(?:digest|aws4-hmac-sha256|hawk|oauth)\s+)[^\r\n']*"#,
+        r#"(?i)(\bauthorization\\*["']?\s*(?:(?::=?|=>?)\s*\\*["']?|=+\s*\\*["']|==)(?:digest|aws4-hmac-sha256|hawk|oauth)\s+)(?P<line>[^\r\n']*)"#,
+        "${1}[hidden]",
+    ),
+    // `Authorization: Bearer "x"`. Here too.
+    (
+        r#"(?i)(\bauthorization\\*["']?\s*(?:(?::=?|=>?)\s*\\*["']?|=+\s*\\*["']|==)[a-z0-9-]+[ \t]+\\*["']["']?)[^\s"'\\$+&.,;)][^\s"'\\]*"#,
         "${1}[hidden]",
     ),
     (
-        r#"(?i)(\bauthorization\\*["']?\s*[:=]\s*\\*["']?(?:[a-z0-9-]+\s+)?)[^\s"'\\]+"#,
+        r#"(?i)(\bauthorization\\*["']?\s*(?:(?::=?|=>?)\s*\\*["']?|=+\s*\\*["']|==)(?:[a-z0-9-]+\s+)?)[^\s"'\\=][^\s"'\\]*"#,
         "${1}[hidden]",
     ),
     (r"(?i)\b(bearer\s+)[A-Za-z0-9._~+/=-]{16,}", "${1}[hidden]"),
@@ -119,12 +124,13 @@ pub(super) const ADDRESSES: &[(&str, &str)] = &[
         ),
         "${start}[hidden]",
     ),
+    // All of the line, or up to the quote around all of it. See `line` in [`replace`].
     (
-        r#"(?i)(\b(?:set-)?cookie\s*:\s*)(?:=\\*"[^"\\\r\n]*\\*"|[^\r\n"'\\])+"#,
+        r#"(?i)(\b(?:set-)?cookie\s*:\s*)(?P<line>(?:=\\*"[^"\\\r\n]*\\*"|[^\r\n"'\\])+)"#,
         "${1}[hidden]",
     ),
     (
-        r#"(?i)(\b(?:set-)?cookie\\*["']\s*:\s*\\*["'])[^\r\n"'\\=]+=(?:=\\*"[^"\\\r\n]*\\*"|[^\r\n"'\\])+"#,
+        r#"(?i)(\b(?:set-)?cookie\\*["']\s*:\s*\\*["'])(?P<line>[^\r\n"'\\=]+=(?:=\\*"[^"\\\r\n]*\\*"|[^\r\n"'\\])+)"#,
         "${1}[hidden]",
     ),
     (

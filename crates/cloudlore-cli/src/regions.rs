@@ -5,10 +5,13 @@ use std::error::Error;
 use std::io::{self, IsTerminal};
 use std::path::Path;
 
-use cloudlore_aws::{Regions, START_REGION, Sync};
+use cloudlore_aws::{Regions, START_REGION, Sync, check_region_name};
 use cloudlore_core::Copy;
 use dialoguer::MultiSelect;
 use dialoguer::console::Term;
+
+use crate::progress::with_note;
+use crate::say::say;
 
 /// More than this are only counted.
 const MAX_NAMED: usize = 5;
@@ -18,6 +21,11 @@ pub enum Found {
     These(BTreeSet<String>),
     /// Nobody could tell, so only the region of the user's setup. The next sync looks again.
     OnlySetup(String),
+    /// Nobody was there to choose, and some regions gave no answer. The next sync looks again.
+    Partly {
+        regions: BTreeSet<String>,
+        no_answer: BTreeSet<String>,
+    },
     NoneChosen,
 }
 
@@ -49,9 +57,17 @@ pub fn ask<T>(question: impl FnOnce() -> dialoguer::Result<T>) -> dialoguer::Res
 /// account, or if nobody chose or found them.
 pub fn of_copy(out: &Path, account: &str) -> BTreeSet<String> {
     // A copy that nobody can read must not block a sync.
-    Copy::open(out)
-        .and_then(|copy| copy.regions_of(account))
-        .unwrap_or_default()
+    let found = Copy::open(out).and_then(|copy| copy.regions_of(account));
+    let mut regions = found.unwrap_or_default();
+    // Somebody else can have made the copy.
+    regions.retain(|name| check_region_name(name).is_ok());
+    regions
+}
+
+/// Whether a sync of the account of this copy reads the same regions without looking for them.
+pub fn are_known(out: &Path) -> bool {
+    let account = Copy::open(out).and_then(|copy| copy.account());
+    account.is_ok_and(|account| account.is_some_and(|account| !of_copy(out, &account).is_empty()))
 }
 
 /// Looks for the regions in use, and lets the user choose if there are several. `own` is the region
@@ -62,14 +78,17 @@ pub async fn find(
     before: &BTreeSet<String>,
 ) -> Result<Found, Box<dyn Error>> {
     let setup = || Found::OnlySetup(own.unwrap_or(START_REGION).to_owned());
-    println!("Looking for the regions in use ...");
-    let found = match sync.look().await {
+    say("Looking for the regions in use ...");
+    let note = "Still waiting for the answers of some regions.";
+    let found = match with_note(note, Box::pin(sync.look())).await {
         Ok(Some(found)) => found,
         // Nothing that is asked for belongs to a region.
         Ok(None) if before.is_empty() => return Ok(setup()),
         Ok(None) => return Ok(Found::These(before.clone())),
         Err(error) if !before.is_empty() => {
-            println!("That did not work ({error}), so the regions are those of the last copy.");
+            say(format!(
+                "That did not work ({error}), so the regions are those of the last copy."
+            ));
             return Ok(Found::These(before.clone()));
         }
         Err(error) => {
@@ -80,9 +99,9 @@ pub async fn find(
                 )
                 .into());
             };
-            println!(
+            say(format!(
                 "That did not work ({error}), so only {own} is read. --region can name others."
-            );
+            ));
             return Ok(setup());
         }
     };
@@ -90,26 +109,29 @@ pub async fn find(
     let (before, off): (BTreeSet<String>, BTreeSet<String>) =
         before.iter().cloned().partition(|name| is_on(&found, name));
     if !off.is_empty() {
-        println!(
+        say(format!(
             "In the last copy, but switched off now, so left out: {}.",
             named(&off)
-        );
+        ));
     }
     let offers = offers(&found, &before);
     if let Some(note) = left_out(&found, &offers) {
-        println!("{note}");
+        say(note);
+    }
+    if !found.no_answer.is_empty() && !is_someone_there() {
+        return Ok(partly(offers, found.no_answer, own));
     }
     match &offers[..] {
         [] => {
             let setup = setup();
             if let Found::OnlySetup(region) = &setup {
-                println!("So only {region} is read.");
+                say(format!("So only {region} is read."));
             }
             Ok(setup)
         }
         [only] if !only.is_unclear => {
             if only.is_used {
-                println!("Found something only in {}.", only.name);
+                say(format!("Found something only in {}.", only.name));
             }
             Ok(Found::These(BTreeSet::from([only.name.clone()])))
         }
@@ -118,20 +140,43 @@ pub async fn find(
         _ => {
             let unclear = offers.iter().filter(|offer| offer.is_unclear);
             let unclear: BTreeSet<String> = unclear.map(|offer| offer.name.clone()).collect();
-            println!(
+            say(format!(
                 "{} regions are in use or may be. --region can name fewer.",
                 offers.len()
-            );
+            ));
             if !unclear.is_empty() {
-                println!("Not every call worked in {}.", named(&unclear));
+                say(format!("Not every call worked in {}.", named(&unclear)));
             }
             Ok(Found::These(offers.into_iter().map(|o| o.name).collect()))
         }
     }
 }
 
+/// What can be read if some regions gave no answer. To ask them for everything would take many minutes,
+/// so they only become gaps.
+fn partly(offers: Vec<Offer>, mut no_answer: BTreeSet<String>, own: Option<&str>) -> Found {
+    let all = offers.into_iter().map(|offer| offer.name);
+    let mut regions: BTreeSet<String> = all.filter(|name| !no_answer.contains(name)).collect();
+    if regions.is_empty() {
+        let own = own.unwrap_or(START_REGION).to_owned();
+        // It did say which regions there are.
+        no_answer.remove(&own);
+        regions.insert(own);
+    }
+    if !no_answer.is_empty() {
+        let names: Vec<&str> = regions.iter().map(String::as_str).collect();
+        say(format!(
+            "No answer from {}, so nothing there is read. --region {} saves the wait for them.",
+            named(&no_answer),
+            names.join(",")
+        ));
+    }
+    Found::Partly { regions, no_answer }
+}
+
 fn is_on(found: &Regions, name: &str) -> bool {
     found.used.contains_key(name)
+        || found.no_answer.contains(name)
         || found.unclear.contains(name)
         || found.nothing_found.contains(name)
 }
@@ -152,14 +197,16 @@ fn offers(found: &Regions, before: &BTreeSet<String>) -> Vec<Offer> {
         .used
         .keys()
         .chain(&found.unclear)
+        .chain(&found.no_answer)
         .chain(before)
         .collect();
     let offer = |name: &String| {
         let used = found.used.get(name);
         let is_before = before.contains(name);
-        let is_unclear = found.unclear.contains(name);
+        let is_unclear = found.unclear.contains(name) || found.no_answer.contains(name);
         let what = match used {
             Some(what) => what.join(", "),
+            None if found.no_answer.contains(name) => "no answer".to_owned(),
             None if is_unclear => "not sure, some calls did not work".to_owned(),
             None => "in the last copy, but nothing found now".to_owned(),
         };
@@ -248,18 +295,20 @@ mod tests {
         assert!(all.iter().all(|offer| offer.is_ticked));
         found.nothing_found = set(&["us-west-1", "us-west-2", "eu-west-3"]);
         found.unclear = set(&["us-east-1", "us-east-2"]);
+        found.no_answer = set(&["sa-east-1"]);
         // One of the regions that did not work, and one that is empty now, are in the last copy.
         let all = offers(&found, &set(&["eu-west-3", "us-east-2"]));
         let expected = [
             "ap-southeast-2  queues",
             "eu-west-1       servers, tables",
             "eu-west-3       in the last copy, but nothing found now",
+            "sa-east-1       no answer",
             "us-east-1       not sure, some calls did not work",
             "us-east-2       not sure, some calls did not work",
         ];
         assert_eq!(lines(&all), expected);
         let ticked: Vec<bool> = all.iter().map(|offer| offer.is_ticked).collect();
-        assert_eq!(ticked, [true, true, true, false, true]);
+        assert_eq!(ticked, [true, true, true, false, false, true]);
         let note = "Nothing found in 2 other regions. --region can add them.";
         assert_eq!(left_out(&found, &all).as_deref(), Some(note));
         let note = "a, b, c, d, e and 1 more";

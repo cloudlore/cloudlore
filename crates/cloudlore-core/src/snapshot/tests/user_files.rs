@@ -5,6 +5,7 @@ use std::os::unix::fs::symlink;
 use std::time::{Duration, SystemTime};
 
 use super::*;
+use crate::folder::{GITIGNORE, HAS_LINKS};
 
 #[test]
 fn files_of_the_user_in_what_a_killed_sync_left_stay() {
@@ -96,7 +97,40 @@ fn a_copy_that_nobody_touched_is_replaced_also_without_its_database() {
     fs::remove_dir_all(out.join("aws/0/r/sqs/topic")).unwrap();
     let links = used_by.join(folder).join("links");
     symlink("/tmp", links.join("mine")).unwrap();
-    assert!(foreign(linked()).ends_with("/links/mine"));
+    let found = foreign(linked());
+    assert!(found.ends_with("/links/mine`"), "{found}");
+    fs::remove_dir_all(&home).unwrap();
+}
+
+/// Without a database, nobody knows which resources the copy has. A link that leaves the folder is
+/// still not one of ours, also if it has as many parts as one of ours.
+#[test]
+fn a_link_that_leads_out_of_the_copy_is_not_ours() {
+    let home = home("leads-out");
+    let out = home.join("out");
+    let linked = || {
+        let all = linked(&[("a", "b"), ("b", "a")]);
+        all.write(&Output::open(&out)?).map(|_| ())
+    };
+    linked().unwrap();
+    let links = out.join("aws/0/r/sqs/queue/a/links");
+    let up = "../".repeat(7);
+    let theirs = links.join("mine");
+    for to in ["aws/../../x/y/mine", "aws/a/b/../../mine"] {
+        symlink(format!("{up}{to}"), &theirs).unwrap();
+        assert!(foreign(linked()).ends_with("/links/mine"), "{to}");
+        fs::write(out.join(DATABASE), "not a database").unwrap();
+        assert!(foreign(linked()).ends_with("/links/mine"), "{to}");
+        // An earlier version did not list its links.
+        let list = fs::read_to_string(out.join(HASHES)).unwrap();
+        let lines = list.split_inclusive('\n');
+        let texts: String = lines.filter(|line| !line.ends_with(" ->\n")).collect();
+        assert_ne!(texts, list);
+        fs::write(out.join(HASHES), texts).unwrap();
+        assert!(foreign(linked()).ends_with("/links/mine"), "{to}");
+        fs::remove_file(&theirs).unwrap();
+        linked().unwrap();
+    }
     fs::remove_dir_all(&home).unwrap();
 }
 
@@ -221,9 +255,9 @@ fn a_copy_without_hashes_goes_by_time() {
     fs::remove_dir_all(&home).unwrap();
 }
 
-/// It has the form of ours, but the copy has no such resource.
+/// It has the form of ours, but cloudlore did not make it.
 #[test]
-fn a_link_to_an_unknown_resource_is_not_ours() {
+fn a_link_that_someone_else_made_is_not_ours() {
     let home = home("unknown");
     let out = home.join("out");
     write(1, &out).unwrap();
@@ -234,11 +268,25 @@ fn a_link_to_an_unknown_resource_is_not_ours() {
             "../".repeat(7)
         )
     };
-    symlink(to("gone"), out.join(links).join("mine")).unwrap();
-    assert_eq!(foreign(write(1, &out)), format!("{links}/mine"));
-    fs::remove_file(out.join(links).join("mine")).unwrap();
-    symlink(to("jobs"), out.join(links).join("ours")).unwrap();
-    write(1, &out).unwrap();
+    fs::create_dir(out.join(links)).unwrap();
+    let mine = out.join(links).join("mine");
+    let list = fs::read_to_string(out.join(HASHES)).unwrap();
+    for name in ["gone", "jobs"] {
+        symlink(to(name), &mine).unwrap();
+        assert_eq!(foreign(write(1, &out)), format!("{links}/mine"));
+        assert!(fs::symlink_metadata(&mine).unwrap().is_symlink());
+        // An earlier version did not list its links, so this could be one.
+        let without = list.replace(HAS_LINKS, "");
+        assert_ne!(without, list);
+        fs::write(out.join(HASHES), without).unwrap();
+        if name == "gone" {
+            assert_eq!(foreign(write(1, &out)), format!("{links}/mine"));
+            fs::write(out.join(HASHES), &list).unwrap();
+            fs::remove_file(&mine).unwrap();
+        } else {
+            write(1, &out).unwrap();
+        }
+    }
     fs::remove_dir_all(&home).unwrap();
 }
 
@@ -298,6 +346,29 @@ fn what_macos_puts_next_to_our_files_is_no_file_of_the_user() {
         assert_eq!(fs::read(out.join(name)).unwrap(), text);
         fs::remove_file(out.join(name)).unwrap();
     }
+    fs::remove_dir_all(&home).unwrap();
+}
+
+/// The links of a copy are all in its list, also after `cp -R`. One that leads elsewhere now is not.
+#[test]
+fn a_link_that_someone_changed_is_not_ours() {
+    let home = home("changed-link");
+    let out = home.join("out");
+    let linked = || {
+        let all = linked(&[("a", "b"), ("b", "a"), ("c", "a")]);
+        all.write(&Output::open(&out)?).map(|_| ())
+    };
+    linked().unwrap();
+    linked().unwrap();
+    let link = out.join("aws/0/r/sqs/queue/a/links/mentions__queue__b");
+    let target = fs::read_link(&link).unwrap();
+    fs::remove_file(&link).unwrap();
+    symlink(target.with_file_name("c"), &link).unwrap();
+    assert!(foreign(linked()).ends_with("/links/mentions__queue__b"));
+    // One that somebody deleted is no loss.
+    fs::remove_file(&link).unwrap();
+    linked().unwrap();
+    assert_eq!(fs::read_link(&link).unwrap(), target);
     fs::remove_dir_all(&home).unwrap();
 }
 

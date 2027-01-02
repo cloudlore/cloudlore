@@ -3,7 +3,6 @@
 use serde_json::json;
 
 use super::*;
-use crate::hide::HIDDEN;
 use crate::markdown::cut_at_difference;
 
 fn fields(before: &Value, after: &Value) -> Vec<String> {
@@ -22,12 +21,14 @@ fn shown(before: &Value, after: &Value) -> Vec<Field> {
     let live = HashSet::from(["count".to_owned()]);
     let ordered = HashSet::from(["command".to_owned()]);
     let mut fields = Fields {
-        live: Some(&live),
+        live: vec![&live],
         ordered: &ordered,
-        skips_tags: false,
+        tags: None,
         found: Vec::new(),
         live_count: 0,
         live_names: BTreeSet::new(),
+        skips_hidden: false,
+        hidden: Vec::new(),
     };
     // `null` stands for a call that has no answer in this copy.
     fields.compare("Get", answer(before), answer(after));
@@ -264,12 +265,14 @@ fn each_item_shows_if_there_was_no_list_before() {
     let answer = json!({"Tags": [{"Key": "a"}, {"Key": "b"}], "X": 1});
     let live = HashSet::new();
     let mut found = Fields {
-        live: Some(&live),
+        live: vec![&live],
         ordered: &live,
-        skips_tags: true,
+        tags: Some((&Value::Null, &Value::Null)),
         found: Vec::new(),
         live_count: 0,
         live_names: BTreeSet::new(),
+        skips_hidden: false,
+        hidden: Vec::new(),
     };
     found.compare("Get", None, Some(&answer));
     let new = Some(r#"{"X":1}"#.to_owned());

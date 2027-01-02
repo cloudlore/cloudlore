@@ -1,24 +1,93 @@
 //! Asks for the details of each resource.
 
-use cloudlore_core::{BULK_TAGS, Reach, Status};
+use std::collections::BTreeMap;
+
+use cloudlore_core::{BULK_TAGS, CoverageRow, RawResource, Reach, Status};
 use serde_json::json;
 
 use super::answer::{Answer, GONE};
-use super::paths::{text_at, title};
+use super::paths::{text_at, texts_at, title};
 use super::run::{Ask, Entry, Run};
 use super::{CollectError, TAG_CALL};
 use crate::rules::{DetailCall, Plan, Service};
 
+/// An earlier answer says that the resource has no such thing, such as a user pool without a domain.
+fn has_nothing_to_ask(detail: &DetailCall, resource: &RawResource) -> bool {
+    let first = detail.after.as_ref();
+    let answer = first.and_then(|first| resource.config.get(first));
+    answer.is_some_and(|answer| {
+        let mut paths = detail.bind.values();
+        paths.any(|path| text_at(answer, path).is_none())
+    })
+}
+
+/// The requests of one call.
+struct Prepared {
+    asks: Vec<Ask>,
+    /// For each, the position of the resource.
+    positions: Vec<usize>,
+    /// What is known without asking.
+    rows: Vec<CoverageRow>,
+}
+
 impl Run<'_> {
-    /// Makes a call for each resource of a type. `list` is what happened to the call that found
-    /// them.
+    /// Makes calls for each resource of a type, which need nothing from each other. `list` says what
+    /// happened to the calls that found a type.
     pub(super) async fn details(
+        &mut self,
+        plan: &Plan,
+        group: &[DetailCall],
+        list: Option<&dyn Fn(&str) -> Status>,
+        entries: &mut [Entry],
+    ) -> Result<(), CollectError> {
+        let service = &plan.service;
+        let mut ready = BTreeMap::new();
+        // Only what needs the tags waits for them.
+        for needs_tags in [false, true] {
+            let some = group.iter().enumerate();
+            let some = some.filter(|(_, detail)| detail.bulk_tags.is_some() == needs_tags);
+            let some: Vec<(usize, &DetailCall)> = some.collect();
+            if some.is_empty() {
+                continue;
+            }
+            if needs_tags {
+                self.tags.wait().await;
+            }
+            let mut prepared = Vec::new();
+            for (_, detail) in &some {
+                let list = list.map(|list| list(&detail.kind));
+                prepared.push(self.prepare(plan, detail, list, entries));
+            }
+            let calls = some.iter().zip(&prepared);
+            let calls = calls.map(|((_, detail), one)| (&detail.call, one.asks.as_slice()));
+            let answers = self.fetch_calls(service, calls).await?;
+            for (((position, _), prepared), answers) in some.iter().zip(prepared).zip(answers) {
+                ready.insert(*position, (prepared, answers));
+            }
+        }
+        // In the order of the plan, whatever came first.
+        for (detail, (prepared, answers)) in group.iter().zip(ready.into_values()) {
+            for row in prepared.rows {
+                self.add_row(row);
+            }
+            for (position, answer) in prepared.positions.into_iter().zip(answers) {
+                if let Some(entry) = entries.get_mut(position) {
+                    self.detail(service, detail, answer, entry);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The requests of one call. Adds the tags that are known already to their resources.
+    fn prepare(
         &mut self,
         plan: &Plan,
         detail: &DetailCall,
         list: Option<Status>,
         entries: &mut [Entry],
-    ) -> Result<(), CollectError> {
+    ) -> Prepared {
+        let earlier = std::mem::take(&mut self.coverage);
         let service = &plan.service;
         let call = &detail.call;
         let mut asks = Vec::new();
@@ -28,6 +97,9 @@ impl Run<'_> {
         for (position, entry) in entries.iter_mut().enumerate() {
             let resource = &mut entry.found.resource;
             if resource.kind != detail.kind {
+                continue;
+            }
+            if has_nothing_to_ask(detail, resource) {
                 continue;
             }
             any = true;
@@ -50,7 +122,8 @@ impl Run<'_> {
                 );
                 continue;
             }
-            let tags = resource.arn.as_ref().and_then(|arn| self.tags.get(arn));
+            let arn = resource.arn.as_ref();
+            let tags = arn.and_then(|arn| self.tags.get()?.get(arn));
             if let Some(tags) = tags.filter(|_| detail.bulk_tags.is_some()) {
                 let answer = json!({ "Tags": tags });
                 resource.config.insert(BULK_TAGS.to_owned(), answer);
@@ -58,7 +131,19 @@ impl Run<'_> {
                 from_bulk += 1;
                 continue;
             }
-            let Some(bound) = self.bound(service, call, &detail.bind, entry) else {
+            let first = detail.after.as_ref();
+            let answer = first.map_or(Some(&entry.item), |first| {
+                entry.found.resource.config.get(first)
+            });
+            let Some(answer) = answer else {
+                let id = entry.found.resource.id();
+                let first = first.map_or("", String::as_str);
+                let reason = format!("not sent, because {first} did not work");
+                let (one, status) = (Reach::One, Status::Failed);
+                self.row(service, stored_as, one, Some(&id), status, &reason, 0);
+                continue;
+            };
+            let Some(bound) = self.bound(service, call, &detail.bind, entry, answer) else {
                 continue;
             };
             let mut input = call.input.clone();
@@ -90,13 +175,11 @@ impl Run<'_> {
                 from_bulk,
             );
         }
-        let answers = self.fetch_all(service, call, &asks).await?;
-        for (position, answer) in positions.into_iter().zip(answers) {
-            if let Some(entry) = entries.get_mut(position) {
-                self.detail(service, detail, answer, entry);
-            }
+        Prepared {
+            asks,
+            positions,
+            rows: std::mem::replace(&mut self.coverage, earlier),
         }
-        Ok(())
     }
 
     /// Adds one answer to the resource.
@@ -130,6 +213,10 @@ impl Run<'_> {
             if let Some(path) = &detail.tags {
                 resource.tags_path = Some(format!("{stored_as}.{path}"));
             }
+            entry
+                .found
+                .refs
+                .extend(texts_at(&answer.value, &detail.refs));
             resource.config.insert(stored_as.to_owned(), answer.value);
         }
         if status.is_complete() {

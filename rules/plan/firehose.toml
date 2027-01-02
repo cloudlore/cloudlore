@@ -1,0 +1,52 @@
+# From aws/api-models-aws, commit 2db75858fb106a3570a7f936172e785c7b2f12c1.
+name = "firehose"
+signing_name = "firehose"
+host = "firehose.{region}.amazonaws.com"
+
+[protocol]
+format = "aws_json"
+version = "1.1"
+target = "Firehose_20150804"
+
+# From "Amazon Data Firehose quota" in the developer guide. AWS does not raise these.
+[[rate]]
+calls = ["DescribeDeliveryStream"]
+per_second = 5
+
+[[rate]]
+calls = ["ListDeliveryStreams"]
+per_second = 5
+
+[[rate]]
+calls = ["ListTagsForDeliveryStream"]
+per_second = 5
+
+# The next page would start after the last name, which cloudlore cannot do. An account can have 5,000 of
+# these in a region at most, so there is no next page.
+[[list]]
+call = "ListDeliveryStreams"
+input = { Limit = 10000 }
+has_more = "HasMoreDeliveryStreams"
+
+[[list.find]]
+type = "delivery-stream"
+items = "DeliveryStreamNames"
+name = "."
+arn = "arn:aws:firehose:{region}:{account}:deliverystream/{name}"
+
+[[detail]]
+call = "DescribeDeliveryStream"
+type = "delivery-stream"
+bind = { DeliveryStreamName = "." }
+arn = "DeliveryStreamDescription.DeliveryStreamARN"
+has_more = "DeliveryStreamDescription.HasMoreDestinations"
+
+# One can have 50 tags at most.
+[[detail]]
+call = "ListTagsForDeliveryStream"
+type = "delivery-stream"
+bind = { DeliveryStreamName = "." }
+input = { Limit = 50 }
+has_more = "HasMoreTags"
+tags = "Tags"
+bulk_tags = "firehose"

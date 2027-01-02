@@ -424,8 +424,8 @@ mod tests {
             &[],
             &[
                 "arn:aws:ec2:r:1:key-pair/key-1",
-                "arn:aws:cloudwatch:r:1:alarm:a",
-                "arn:aws:cloudwatch:r:1:alarm:b",
+                "arn:aws:redshift:r:1:cluster:a",
+                "arn:aws:redshift:r:1:cluster:b",
                 "arn:aws:rds:r:1:snapshot:s",
                 "arn:aws:rds:r:1:cluster-snapshot:s",
                 "arn:aws:rds:r:1:pg:p",
@@ -436,18 +436,18 @@ mod tests {
                 "arn:aws:ecs:r:1:task/c/1",
                 "arn:aws:s3:r:1:accesspoint/a",
                 "arn:aws:codepipeline:r:1:deploy",
-                "arn:aws:wafv2:r:1:regional/webacl/w/1",
+                "arn:aws:wafv2:r:1:regional/managedruleset/w/1",
                 "arn:aws:states:r:1:other:x",
             ],
         );
         assert_eq!(
             not_read,
             json!({
-                "ec2/key-pair": 1, "cloudwatch/alarm": 2, "rds/snapshot": 1,
+                "ec2/key-pair": 1, "redshift/cluster": 2, "rds/snapshot": 1,
                 "rds/cluster-snapshot": 1, "rds/pg": 1, "rds/db-proxy": 1,
                 "elbv2/classic-load-balancer": 1, "elbv2/truststore": 1,
                 "apigateway/usageplans": 1, "ecs/task": 1, "s3/accesspoint": 1,
-                "codepipeline/unknown": 1, "wafv2/webacl": 1, "sfn/other": 1,
+                "codepipeline/unknown": 1, "wafv2/managed-rule-set": 1, "sfn/other": 1,
             })
         );
         assert_eq!(not_found, Value::Null);
@@ -464,8 +464,8 @@ mod tests {
                 "arn:aws:connect:r:1:instance/i/queue/q",
                 "arn:aws:cassandra:r:1:/keyspace/k/table/t",
                 "arn:aws:cassandra:r:1:/keyspace/k/table/u",
-                "arn:aws:cloudwatch:r:1:alarm:a/b/c/d",
-                "arn:aws:cloudwatch:r:1:alarm:a/b/c/e",
+                "arn:aws:redshift:r:1:snapshot:a/b/c/d",
+                "arn:aws:redshift:r:1:snapshot:a/b/c/e",
                 "arn:aws:glue:r:1:table/db/one",
                 "arn:aws:glue:r:1:table/db/two",
                 "arn:aws:apigateway:r:1:/domainnames/private.example.com+abc",
@@ -475,7 +475,7 @@ mod tests {
             not_read,
             json!({
                 "amplify/apps": 1, "connect/instance": 1, "cassandra/keyspace": 1,
-                "cloudwatch/alarm": 2, "glue/table": 2, "apigateway/private-domain-name": 1,
+                "redshift/snapshot": 2, "glue/table": 2, "apigateway/private-domain-name": 1,
             })
         );
         assert_eq!(not_found, Value::Null);
@@ -516,9 +516,14 @@ mod tests {
             "arn:aws:apigateway:r::/restapis/a",
             "arn:aws:apigateway:r::/restapis/a/stages/prod",
             "arn:aws:apigateway:r::/vpclinks/v",
+            "arn:aws:application-autoscaling:r:1:scalable-target/0a1b",
             "arn:aws:autoscaling:r:1:autoScalingGroup:1-2:autoScalingGroupName/a",
             "arn:aws:cloudformation:r:1:stack/s/1-2",
             "arn:aws:cloudfront::1:distribution/E1",
+            "arn:aws:cloudwatch:r:1:alarm:a/b",
+            "arn:aws:cloudwatch:r:1:metric-stream/m",
+            "arn:aws:cognito-identity:r:1:identitypool/r:1-2",
+            "arn:aws:cognito-idp:r:1:userpool/r_Ab1",
             "arn:aws:dynamodb:r:1:table/t",
             "arn:aws:ec2:r:1:elastic-ip/eipalloc-1",
             "arn:aws:ec2:r:1:instance/i-1",
@@ -533,14 +538,19 @@ mod tests {
             "arn:aws:elasticache:r:1:cluster:c",
             "arn:aws:elasticache:r:1:replicationgroup:g",
             "arn:aws:elasticache:r:1:serverlesscache:s",
+            "arn:aws:elasticfilesystem:r:1:access-point/fsap-1",
+            "arn:aws:elasticfilesystem:r:1:file-system/fs-1",
             "arn:aws:elasticloadbalancing:r:1:listener-rule/app/lb/1/2/3",
             "arn:aws:elasticloadbalancing:r:1:listener/net/lb/1/2",
             "arn:aws:elasticloadbalancing:r:1:loadbalancer/gwy/lb/1",
             "arn:aws:elasticloadbalancing:r:1:targetgroup/t/1",
             "arn:aws:events:r:1:event-bus/b",
             "arn:aws:events:r:1:rule/b/nightly",
+            "arn:aws:firehose:r:1:deliverystream/d",
             "arn:aws:iam::1:instance-profile/web",
             "arn:aws:iam::1:policy/team/p",
+            "arn:aws:kinesis:r:1:stream/s",
+            "arn:aws:kinesis:r:1:stream/s/consumer/c:1700000000",
             "arn:aws:kms:r:1:key/1-2",
             "arn:aws:lambda:r:1:function:f",
             "arn:aws:logs:r:1:log-group:/aws/lambda/f",
@@ -549,12 +559,21 @@ mod tests {
             "arn:aws:rds:r:1:subgrp:s",
             "arn:aws:route53:::hostedzone/Z1",
             "arn:aws:s3:::bucket",
+            "arn:aws:scheduler:r:1:schedule-group/g",
             "arn:aws:sns:r:1:topic",
             "arn:aws:sqs:r:1:queue",
             "arn:aws:ssm:r:1:parameter/app/url",
             "arn:aws:states:r:1:stateMachine:m",
+            "arn:aws:wafv2:r:1:regional/ipset/i/1-2",
+            "arn:aws:wafv2:r:1:regional/regexpatternset/p/1-2",
+            "arn:aws:wafv2:r:1:regional/rulegroup/g/1-2",
+            "arn:aws:wafv2:r:1:regional/webacl/w/1-2",
+            "arn:aws:wafv2:us-east-1:1:global/webacl/w/1-2",
         ];
-        assert_eq!(all(&[], &listed), (Value::Null, json!(listed.to_vec())));
+        // More than `MOST` are not named.
+        for some in listed.chunks(25) {
+            assert_eq!(all(&[], some), (Value::Null, json!(some)));
+        }
         for arn in listed {
             let resource = [found("any", "any", arn, &[])];
             assert_eq!(all(&resource, &[arn]), NONE, "{arn}");

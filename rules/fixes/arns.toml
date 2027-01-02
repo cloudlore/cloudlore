@@ -8,23 +8,8 @@ type = "elbv2/classic-load-balancer"
 reason = "Its ARN starts like the one of a newer load balancer, which is collected. A classic one needs an older API that cloudlore does not call."
 
 [[fix]]
-arn = "arn:aws:wafv2:{region}:{account}:{scope}/webacl/{name}/{id}"
-type = "wafv2/webacl"
-reason = "The ARN starts with where it applies, regional or global, and not with the type."
-
-[[fix]]
-arn = "arn:aws:wafv2:{region}:{account}:{scope}/ipset/{name}/{id}"
-type = "wafv2/ipset"
-reason = "The ARN starts with where it applies, regional or global, and not with the type."
-
-[[fix]]
-arn = "arn:aws:wafv2:{region}:{account}:{scope}/rulegroup/{name}/{id}"
-type = "wafv2/rulegroup"
-reason = "The ARN starts with where it applies, regional or global, and not with the type."
-
-[[fix]]
-arn = "arn:aws:wafv2:{region}:{account}:{scope}/regexpatternset/{name}/{id}"
-type = "wafv2/regexpatternset"
+arn = "arn:aws:wafv2:{region}:{account}:{scope}/managedruleset/{name}/{id}"
+type = "wafv2/managed-rule-set"
 reason = "The ARN starts with where it applies, regional or global, and not with the type."
 
 [[fix]]

@@ -1,11 +1,15 @@
 //! Finds and changes values by their path, and matches texts with wildcards.
 
+use std::collections::HashSet;
+
 use serde_json::Value;
 
 /// Finds every value at a dotted path such as `Attributes.Policy`.
 ///
 /// Lists are entered without being named. `*` matches every key of an object.
-/// `Statement[Effect=Allow]` only keeps items whose `Effect` is `Allow`.
+/// `Statement[Effect=Allow]` only keeps items whose `Effect` is `Allow`. `**` stands for any number
+/// of steps, also none, for types that can contain themselves. `**[Kind=a]` only keeps objects whose
+/// `Kind` is `a`, however deep they are.
 ///
 /// # Examples
 ///
@@ -23,6 +27,15 @@ use serde_json::Value;
 pub fn values_at<'a>(root: &'a Value, path: &str) -> Vec<&'a Value> {
     let mut found = vec![root];
     for step in path.split('.') {
+        if step == ANY_DEPTH {
+            found = with_all_inside(found);
+            continue;
+        }
+        if let Some((ANY_DEPTH, filter)) = split_filter(step) {
+            found = with_all_inside(found);
+            found.retain(|value| fits(value, filter));
+            continue;
+        }
         found = found
             .into_iter()
             .flat_map(items)
@@ -32,6 +45,30 @@ pub fn values_at<'a>(root: &'a Value, path: &str) -> Vec<&'a Value> {
     found.into_iter().flat_map(items).collect()
 }
 
+const ANY_DEPTH: &str = "**";
+
+/// The values and everything in them, each of them once.
+fn with_all_inside(values: Vec<&Value>) -> Vec<&Value> {
+    let mut seen = HashSet::new();
+    let mut found = Vec::new();
+    // The next one is at the end, so the order stays the one in the text.
+    let mut open: Vec<&Value> = values.into_iter().rev().collect();
+    while let Some(value) = open.pop() {
+        if !seen.insert(std::ptr::from_ref(value)) {
+            continue;
+        }
+        match value {
+            Value::Array(list) => open.extend(list.iter().rev()),
+            Value::Object(map) => {
+                found.push(value);
+                open.extend(map.values().rev());
+            }
+            _ => found.push(value),
+        }
+    }
+    found
+}
+
 fn next<'a>(value: &'a Value, step: &str) -> Vec<&'a Value> {
     let Value::Object(map) = value else {
         return Vec::new();
@@ -39,23 +76,29 @@ fn next<'a>(value: &'a Value, step: &str) -> Vec<&'a Value> {
     if step == "*" {
         return map.values().collect();
     }
-    let filter = step
-        .strip_suffix(']')
-        .and_then(|step| step.split_once('['))
-        .and_then(|(name, filter)| Some((name, filter.split_once('=')?)));
-    match filter {
+    match split_filter(step) {
         None => map.get(step).into_iter().collect(),
-        Some((name, (key, wanted))) => map
+        Some((name, filter)) => map
             .get(name)
             .into_iter()
             .flat_map(items)
-            // JSON services say `true`, XML ones say `"true"`.
-            .filter(|item| match item.get(key) {
-                Some(Value::String(text)) => text == wanted,
-                Some(Value::Bool(on)) => wanted == if *on { "true" } else { "false" },
-                _ => false,
-            })
+            .filter(|item| fits(item, filter))
             .collect(),
+    }
+}
+
+/// The name, the key and the wanted value of a step such as `Statement[Effect=Allow]`.
+fn split_filter(step: &str) -> Option<(&str, (&str, &str))> {
+    let (name, filter) = step.strip_suffix(']')?.split_once('[')?;
+    Some((name, filter.split_once('=')?))
+}
+
+fn fits(item: &Value, (key, wanted): (&str, &str)) -> bool {
+    match item.get(key) {
+        Some(Value::String(text)) => text == wanted,
+        // JSON services say `true`, XML ones say `"true"`.
+        Some(Value::Bool(on)) => wanted == if *on { "true" } else { "false" },
+        _ => false,
     }
 }
 
@@ -96,6 +139,15 @@ fn change_steps(value: &mut Value, path: &[&str], change: &mut dyn FnMut(&mut Va
         change(value);
         return;
     };
+    if *step == ANY_DEPTH {
+        change_steps(value, rest, change);
+        if let Value::Object(map) = value {
+            for child in map.values_mut() {
+                change_steps(child, path, change);
+            }
+        }
+        return;
+    }
     if let Value::Object(map) = value {
         for (key, child) in map.iter_mut() {
             if *step == "*" || key == step {
@@ -166,6 +218,59 @@ mod tests {
         ]});
         let path = "V[Default=true].S[Effect=Allow].R";
         assert_eq!(values_at(&value, path), [&json!(1), &json!(4)]);
+    }
+
+    /// Rules of AWS WAF hold statements, which hold statements, without a limit.
+    #[test]
+    fn two_stars_are_any_number_of_steps() {
+        let value = json!({"R": [
+            {"S": {"Text": 1}},
+            {"S": {"And": {"S": [{"Not": {"S": {"Text": 2}}}, {"Text": [3, 4]}]}}},
+        ], "Text": 5});
+        let found = |path| {
+            let values = values_at(&value, path).into_iter();
+            values.filter_map(Value::as_i64).collect::<Vec<_>>()
+        };
+        assert_eq!(found("R.**.Text"), [1, 2, 3, 4]);
+        assert_eq!(found("**.Text"), [5, 1, 2, 3, 4]);
+        // None of the steps.
+        assert_eq!(found("R.S.**.Text"), [1, 2, 3, 4]);
+        assert_eq!(found("R.S.**.Not.S.Text"), [2]);
+        // One value for each way to get there would count it twice.
+        assert_eq!(found("**.**.Text"), [5, 1, 2, 3, 4]);
+        assert_eq!(values_at(&json!({"a": {"b": 1}}), "a.**").len(), 2);
+
+        let value = json!({"Kind": "a", "Id": 1, "More": [{"Kind": "b", "Id": 2, "In": {"Kind": "a",
+            "Id": 3}}]});
+        assert_eq!(values_at(&value, "**[Kind=a].Id"), [&json!(1), &json!(3)]);
+        assert!(values_at(&value, "**[Kind=c].Id").is_empty());
+        let value = json!({"R": [
+            {"S": {"Text": 1}},
+            {"S": {"And": {"S": [{"Not": {"S": {"Text": 2}}}, {"Text": [3, 4]}]}}},
+        ], "Text": 5});
+
+        let mut value = value;
+        change_at(&mut value, "R.**.Text", &mut |v| *v = json!("x"));
+        let wanted = json!({"R": [
+            {"S": {"Text": "x"}},
+            {"S": {"And": {"S": [{"Not": {"S": {"Text": "x"}}}, {"Text": ["x", "x"]}]}}},
+        ], "Text": 5});
+        assert_eq!(value, wanted);
+    }
+
+    /// What is hidden must not depend on a field inside another one of the same name.
+    #[test]
+    fn two_stars_change_a_field_inside_one_of_the_same_name() {
+        let mut value = json!({"R": {"Text": {"Text": "a", "Other": {"Text": "b"}}}});
+        change_at(&mut value, "R.**.Text", &mut |v| {
+            if v.is_string() {
+                *v = json!("x");
+            }
+        });
+        assert_eq!(
+            value,
+            json!({"R": {"Text": {"Text": "x", "Other": {"Text": "x"}}}})
+        );
     }
 
     #[test]

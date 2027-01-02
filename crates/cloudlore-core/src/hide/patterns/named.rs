@@ -27,7 +27,11 @@ pub(super) const NAMED: &[(&str, &str)] = &[
         "${start}[hidden]",
     ),
     (
-        r#"(?i)(\bset\s+password\s+for\s+\S+\s*(?:=|\bto\b)\s*(?:password\s*\(\s*)?\\*["'])[^"'\\]+"#,
+        concat!(
+            r"(?i)(\bset\s+password\s+for\s+\S+\s*(?:=|\bto\b)\s*(?:password\s*\(\s*)?",
+            open_quote!(),
+            r#")[^"'\\]+"#
+        ),
         "${1}[hidden]",
     ),
     // getenv("DB_PASSWORD", "x"), setHeader("x-api-key", "x")
@@ -37,7 +41,9 @@ pub(super) const NAMED: &[(&str, &str)] = &[
             public_key!(),
             r#")\\*["']|(?P<start>(?:env|header|property|\.(?:set|put|add|append)|environ\.get|setdefault|define|option|config|fetch|getordefault|environmentvariable)\(\s*\\*["']"#,
             option_name!(),
-            r#"\\*["']\s*,\s*\\*["'])[^"'\\]+"#
+            r#"\\*["']\s*,\s*"#,
+            open_quote!(),
+            r#")[^"'\\]+"#
         ),
         "${start}[hidden]",
     ),
@@ -67,11 +73,28 @@ pub(super) const NAMED: &[(&str, &str)] = &[
         ),
         "${1}[hidden]",
     ),
+    // <DBPass>x</DBPass>, <ServiceKey>x</ServiceKey>
+    (
+        r"(?i)(?P<start><(?:[a-z0-9_.:-]*[_.:-])?(?:(?:db|user|admin|root|old|new)?(?:pass|pw)|(?-i:[A-Za-z0-9]*[a-z0-9](?:Pass|Pw)))(?:\s[^<>]*)?>\s*)(?P<unsure>[^<\s]+)",
+        "${start}[hidden]",
+    ),
+    (
+        concat!(
+            "(?i)(?P<keep><[a-z0-9_.:-]*",
+            public_key!(),
+            r"(?:\s[^<>]*)?>)|(?P<start><",
+            any_key!(),
+            r"(?:\s[^<>]*)?>\s*)(?P<odd>[^<\s]+)"
+        ),
+        "${start}[hidden]",
+    ),
     (
         concat!(
             "(?i)(<[^<>]*",
             word!(),
-            r#"[^<>]*\svalue\s*=\s*\\*["'])[^"'<>\\]+"#
+            r"[^<>]*\svalue\s*=\s*",
+            open_quote!(),
+            r#")[^"'<>\\]+"#
         ),
         "${1}[hidden]",
     ),
@@ -175,7 +198,9 @@ pub(super) const NAMED: &[(&str, &str)] = &[
     (
         concat!(
             named!(),
-            r#")(?P<tag>(?:string|str)[ \t]*=[ \t]*\\*["'])[^"'\\]+"#
+            r")(?P<tag>(?:string|str)[ \t]*=[ \t]*",
+            open_quote!(),
+            r#")[^"'\\]+"#
         ),
         "${start}${tag}[hidden]",
     ),
@@ -192,19 +217,28 @@ pub(super) const NAMED: &[(&str, &str)] = &[
         "${start}[hidden]\n",
     ),
     // A value in braces. It goes on up to the brace that belongs to the first, see [`replace`].
-    (concat!(named!(), r")(?P<open>\{)[^}]"), "${start}[hidden]"),
+    // `{####}` is the place for a code in a message of Cognito.
+    (
+        concat!(named!(), r")(?P<open>\{)(?:[^}#]|#+[^}#])"),
+        "${start}[hidden]",
+    ),
     // A list, or the output of a command
     (
         concat!(named!(), r")(?:\[[^\]]+\]?|\([^)]+\)?|`[^`]+`?)"),
         "${start}[hidden]",
     ),
     // The value can look like one more name, as in `HASH_KEY=API_KEY: x`. Then the next word is hidden
-    // too.
+    // too. An option can stand between them. A key in base64 can end in a `=` too, see [`replace`].
     (
         concat!(
             named!(),
-            r#")(?:[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+)*[^\s&;,"'\\]+"#
+            r#")(?:(?:(?P<first>[^\s&;,"'\\]*[:=])|[^\s&;,"'\\]*[ \t]+[:=])[ \t]+(?:--?[a-z][a-z0-9_-]*[ \t]+|[^\s&;,"'\\]*(?:[:=]|[ \t]+[:=])[ \t]+){0,5})?[^\s&;,"'\\]+"#
         ),
+        "${start}[hidden]",
+    ),
+    // The value starts with a sign that can also end one.
+    (
+        concat!(named!(), r#")(?P<signs>[&;,\\][^\s"'\\][!-~]{1,100})"#),
         "${start}[hidden]",
     ),
     // --password x

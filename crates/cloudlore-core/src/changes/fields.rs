@@ -12,27 +12,52 @@ use super::items::{
     are_mostly_the_same, common_fields, has_list, identity, is_list_of, items, kept,
 };
 use super::texts::{MAX_VALUE, SHOWN, alone, both, plain};
+use crate::hide::HIDDEN;
 use crate::markdown::{cut, value};
 
 /// How services call the tags in the item that lists a resource.
-const TAG_FIELDS: [&str; 3] = ["tags", "tagset", "taglist"];
+const TAG_FIELDS: [&str; 5] = [
+    "tags",
+    "tagset",
+    "taglist",
+    "userpooltags",
+    "identitypooltags",
+];
 
 /// The path, and the value before and after.
 type Field = (String, Option<String>, Option<String>);
 
 /// Finds the fields of one resource that are different.
 pub(super) struct Fields<'a> {
-    pub(super) live: Option<&'a HashSet<String>>,
+    pub(super) live: Vec<&'a HashSet<String>>,
     pub(super) ordered: &'a HashSet<String>,
-    /// The tags inside the settings would only say the same again.
-    pub(super) skips_tags: bool,
+    /// The tags before and after, if they were compared already. Those inside the settings would only
+    /// say the same again.
+    pub(super) tags: Option<(&'a Value, &'a Value)>,
     pub(super) found: Vec<Field>,
     pub(super) live_count: usize,
     pub(super) live_names: BTreeSet<String>,
+    /// Other rules for secrets hid the values before. What they left of a secret must not
+    /// come back, and is no change.
+    pub(super) skips_hidden: bool,
+    /// The paths of what was left out because of that.
+    pub(super) hidden: Vec<String>,
 }
 
 impl Fields<'_> {
     pub(super) fn add(&mut self, path: &str, before: Option<&Value>, after: Option<&Value>) {
+        let has_hidden = |value: &Value| value.to_string().contains(HIDDEN);
+        // A name can have a rest of a secret too.
+        let is_name = !path.contains(HIDDEN);
+        if self.skips_hidden && (!is_name || before.into_iter().chain(after).any(has_hidden)) {
+            let path = if is_name {
+                value(path)
+            } else {
+                "a field".to_owned()
+            };
+            self.hidden.push(path);
+            return;
+        }
         let short = |value: &Value| cut(&alone(value), MAX_VALUE).into_owned();
         let (old, new) = match (before, after) {
             (Some(old), Some(new)) => {
@@ -45,8 +70,8 @@ impl Fields<'_> {
     }
 
     fn is_live(&self, name: &str) -> bool {
-        self.live
-            .is_some_and(|live| live.contains(&name.to_lowercase()))
+        let name = name.to_lowercase();
+        self.live.iter().any(|live| live.contains(&name))
     }
 
     pub(super) fn walk(&mut self, path: &str, before: &Value, after: &Value) {
@@ -69,7 +94,12 @@ impl Fields<'_> {
                     }
                     let is_top = !path.contains('.');
                     let path = format!("{path}.{name}");
-                    if self.skips_tags && is_top && TAG_FIELDS.contains(&lower.as_str()) {
+                    // Deeper down, they can be those of something else.
+                    let is_same = || self.tags.is_some() && self.tags == old.zip(new);
+                    if self.tags.is_some()
+                        && TAG_FIELDS.contains(&lower.as_str())
+                        && (is_top || is_same())
+                    {
                         self.rest_of_tags(&path, old, new);
                         continue;
                     }
@@ -111,7 +141,9 @@ impl Fields<'_> {
             }
             Value::Array(items) if is_new => self.lists(path, &[], items),
             Value::Array(items) => self.lists(path, items, &[]),
-            Value::Object(fields) if self.skips_tags && !path.contains('.') && has_tags(fields) => {
+            Value::Object(fields)
+                if self.tags.is_some() && !path.contains('.') && has_tags(fields) =>
+            {
                 let mut fields = fields.clone();
                 fields.retain(|name, _| !is_one_of(name, TAG_FIELDS));
                 if !fields.is_empty() {

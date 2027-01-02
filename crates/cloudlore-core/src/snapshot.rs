@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
-use crate::folder::{FINISHED, GITIGNORE, HASHES, IGNORES, Look};
+use crate::folder::{FINISHED, HASHES, Look};
 use crate::names::hash;
 use crate::{Changes, CoverageRow, FoundLink, SafeResource, Status, database, markdown, pages};
 
@@ -23,6 +23,7 @@ pub use error::WriteError;
 use error::at;
 use notes::{gone_note, shrunk_note};
 pub(crate) use notes::{not_found_in, not_found_note, not_read_in, places, strings_in};
+pub(crate) use output::moved_away;
 pub use output::{Output, check_output_folder, is_copy, is_home, is_inside_copy};
 use output::{check, flush, make_file, swap};
 use place::{config_text, connect, make_resource_folder, place, write_links};
@@ -98,7 +99,6 @@ impl Snapshot {
     }
 
     fn fill(&self, root: &Path, compared: Option<&str>) -> Result<(), WriteError> {
-        make_file(&root.join(GITIGNORE), IGNORES)?;
         let mut hashes = String::new();
         let mut write = |path: &str, text: &str| {
             let _ = writeln!(hashes, "{:016x} {path}", hash(text.as_bytes()));
@@ -114,13 +114,13 @@ impl Snapshot {
                 &config_text(placed),
             )?;
         }
-        write_links(root, &links)?;
+        let link_lines = write_links(root, &links)?;
         let synced_at = database::now()?;
         for page in pages::pages(self, &resources, &links, &synced_at) {
             write(&page.path, &page.text)?;
         }
         write("COVERAGE.md", &self.coverage_text(&links, compared))?;
-        make_file(&root.join(HASHES), &hashes)?;
+        make_file(&root.join(HASHES), &(hashes + &link_lines))?;
 
         let db = root.join(DATABASE);
         make_file(&db, "")?;

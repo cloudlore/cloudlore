@@ -84,8 +84,8 @@ about = ["logs/log-group"]
 
 [[skip]]
 call = "DescribeAccountPolicies"
-reason = "Not collected yet. Settings for all log groups at once are not shown. A shared subscription filter can use a function and a role, and rules about personal data can write to a log group or a bucket."
-hides_use = ["lambda/function", "iam/role", "logs/log-group", "s3/bucket"]
+reason = "Not collected yet. Settings for all log groups at once are not shown. A shared subscription filter can use a function, a Kinesis or Firehose stream and a role, and rules about personal data can write to a log group, a bucket or a Firehose stream."
+hides_use = ["lambda/function", "kinesis/stream", "firehose/delivery-stream", "iam/role", "logs/log-group", "s3/bucket"]
 
 [[skip]]
 call = "DescribeConfigurationTemplates"
@@ -93,23 +93,23 @@ reason = "Describes what AWS offers, not what is in the account."
 
 [[skip]]
 call = "DescribeDeliveries"
-reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution", "firehose/delivery-stream"]
 
 [[skip]]
 call = "DescribeDeliveryDestinations"
-reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution", "firehose/delivery-stream"]
 
 [[skip]]
 call = "DescribeDeliverySources"
-reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution", "firehose/delivery-stream"]
 
 [[skip]]
 call = "DescribeDestinations"
-reason = "Not collected yet. Destinations that receive logs from other accounts are not shown. They have a role, and a policy that can name roles and users."
-hides_use = ["iam/role", "iam/user"]
+reason = "Not collected yet. Destinations that receive logs from other accounts are not shown. They lead to a Kinesis or Firehose stream, and have a role, and a policy that can name roles and users."
+hides_use = ["iam/role", "iam/user", "kinesis/stream", "firehose/delivery-stream"]
 
 [[skip]]
 call = "DescribeExportTasks"
@@ -155,19 +155,19 @@ reason = "Blocked. It returns log messages."
 
 [[skip]]
 call = "GetDataProtectionPolicy"
-reason = "Not collected yet. Rules that mask personal data in a log group are not shown. They can write what they find to another log group or a bucket. DescribeLogGroups says whether there are any."
-hides_use = ["logs/log-group", "s3/bucket"]
+reason = "Not collected yet. Rules that mask personal data in a log group are not shown. They can write what they find to another log group, a bucket or a Firehose stream. DescribeLogGroups says whether there are any."
+hides_use = ["logs/log-group", "s3/bucket", "firehose/delivery-stream"]
 about = ["logs/log-group"]
 
 [[skip]]
 call = "GetDelivery"
-reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution", "firehose/delivery-stream"]
 
 [[skip]]
 call = "GetDeliveryDestination"
-reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution", "firehose/delivery-stream"]
 
 [[skip]]
 call = "GetDeliveryDestinationPolicy"
@@ -176,8 +176,8 @@ hides_use = ["iam/role", "iam/user"]
 
 [[skip]]
 call = "GetDeliverySource"
-reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution"]
+reason = "Not collected yet. Logs that other AWS services deliver directly are not shown. They can come from a distribution, and go to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "cloudfront/distribution", "firehose/delivery-stream"]
 
 [[skip]]
 call = "GetIntegration"

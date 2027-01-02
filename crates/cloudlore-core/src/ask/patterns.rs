@@ -45,7 +45,8 @@ pub(super) fn forms(pattern: &str) -> Vec<String> {
     };
     let is = |name: &str| glob(service.as_bytes(), name.as_bytes());
     // With a slash, these name other resources of the same type.
-    let has_paths = ["iam", "logs", "secretsmanager", "ssm"].into_iter().any(is);
+    let with_paths = ["cloudwatch", "iam", "logs", "secretsmanager", "ssm"];
+    let has_paths = with_paths.into_iter().any(is);
     let mut inside = rest;
     while let Some(start) = inside
         .strip_suffix(":*")
@@ -124,6 +125,15 @@ pub(super) fn forms(pattern: &str) -> Vec<String> {
             ["", "restapis" | "apis", _, "stages", ..] => {}
             ["", kind @ ("restapis" | "apis"), id, _, ..] => {
                 add("apigateway", region, account, &format!("/{kind}/{id}"));
+            }
+            // The paths of a custom domain lead to APIs.
+            ["", "domainnames", name, _, ..] => {
+                add(
+                    "apigateway",
+                    region,
+                    account,
+                    &format!("/domainnames/{name}"),
+                );
             }
             _ => {}
         }
@@ -362,6 +372,20 @@ mod tests {
             ),
         ] {
             assert_eq!(covers(pattern, arn), expected, "{pattern} {arn}");
+        }
+    }
+
+    /// The ARN of a subscription is the one of its topic and an ID.
+    #[test]
+    fn a_policy_about_a_subscription_is_about_its_topic() {
+        let topic = "arn:aws:sns:r:1:orders";
+        for (pattern, expected) in [
+            ("arn:aws:sns:r:1:orders:0a1b2c3d-*", true),
+            ("arn:aws:sns:*:*:ord*:0a1b2c3d-1111", true),
+            ("arn:aws:sns:r:1:orders-old:0a1b2c3d-*", false),
+            ("arn:aws:sqs:r:1:orders:0a1b2c3d-*", false),
+        ] {
+            assert_eq!(covers(pattern, topic), expected, "{pattern}");
         }
     }
 

@@ -135,12 +135,4 @@ seed_cluster() {
   run eks create-pod-identity-association --cluster-name tools --namespace jobs --service-account runner --role-arn "$TOOLS_ROLE"
 }
 
-# None of these needs another one, so they run at the same time. An error in any of them counts.
-seeding=()
-for part in secrets parameters logs registry servers caches stack cluster; do
-  "seed_$part" & seeding+=($!)
-done
-for part in "${seeding[@]}"; do
-  # Without this, the others would go on after an error, maybe in the next emulator.
-  wait "$part" || { kill "${seeding[@]}" 2>/dev/null; exit 1; }
-done
+seed_all secrets parameters logs registry servers caches stack cluster

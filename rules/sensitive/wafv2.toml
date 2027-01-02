@@ -1,0 +1,40 @@
+note = "Checked against the WAF model on 2026-12-29. AWS marks no field of these answers as sensitive, but rules often compare a header with a secret, for example to only let in CloudFront, or add one to a request. Names, descriptions, the pages that WAF shows to visitors and tags are free text and are scanned."
+
+# The text or pattern that a rule looks for in a request. Rules can be inside other rules, so `**` hides it at any
+# depth. Which header or part of the request it is stays visible.
+[[hide]]
+type = "web-acl"
+field = "GetWebACL.WebACL.**.SearchString"
+
+[[hide]]
+type = "web-acl"
+field = "GetWebACL.WebACL.**.RegexString"
+
+[[hide]]
+type = "rule-group"
+field = "GetRuleGroup.RuleGroup.**.SearchString"
+
+[[hide]]
+type = "rule-group"
+field = "GetRuleGroup.RuleGroup.**.RegexString"
+
+[[hide]]
+type = "regex-pattern-set"
+field = "GetRegexPatternSet.RegexPatternSet.RegularExpressionList.RegexString"
+
+# The values of headers that WAF adds to a request or an answer. The names stay visible.
+[[hide]]
+type = "web-acl"
+field = "GetWebACL.WebACL.**.InsertHeaders.Value"
+
+[[hide]]
+type = "web-acl"
+field = "GetWebACL.WebACL.**.ResponseHeaders.Value"
+
+[[hide]]
+type = "rule-group"
+field = "GetRuleGroup.RuleGroup.**.InsertHeaders.Value"
+
+[[hide]]
+type = "rule-group"
+field = "GetRuleGroup.RuleGroup.**.ResponseHeaders.Value"

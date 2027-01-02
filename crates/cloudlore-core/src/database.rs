@@ -7,10 +7,12 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::ask::Copy;
 use crate::hide::{SafeResource, SafeText};
+use crate::markdown::value;
+use crate::on_its_own::PARTS_OF_CLUSTER;
 use crate::snapshot::{PlacedLink, PlacedResource, is_refused};
 use crate::{CoverageRow, NOTHING_TO_ASK, Reach, Snapshot, Status};
 
@@ -103,9 +105,18 @@ FROM not_used n JOIN resources r ON r.id = n.id;
 /// Which resources `r` nothing uses. An answer always asks this, also in a copy of an earlier
 /// version, which can have stored something else.
 const NOT_USED: &str = "
--- Settings of the whole account, and parts of a listener. They are not there to be used.
+-- Settings of the whole account, and of a listener, a user pool or something that AWS scales. They are
+-- not there to be used, and neither is a stream of metrics or a part of a cluster.
 r.service || '/' || r.type NOT IN ('apigateway/account', 's3control/public-access-block',
-    'logs/resource-policy', 'elbv2/listener-rule')
+    'logs/resource-policy', 'elbv2/listener-rule', 'application-autoscaling/scaling-policy',
+    'application-autoscaling/scheduled-action', 'cloudwatch/metric-stream',
+    'cognito-idp/identity-provider', PARTS_OF_CLUSTER)
+-- Nothing uses an alarm. One that watches only what is gone is still worth a line.
+AND NOT (r.service = 'cloudwatch' AND r.type GLOB '*alarm' AND NOT EXISTS (
+    SELECT 1 FROM links l WHERE l.from_id = r.id AND l.kind = 'watches'))
+-- AWS makes these in every region, and nobody can delete them.
+AND NOT (r.name = 'default'
+    AND r.service || '/' || r.type IN ('scheduler/schedule-group', 'events/event-bus'))
 -- Keys that AWS manages. Nobody can delete them.
 AND NOT (r.service = 'kms' AND r.name GLOB 'aws/*')
 -- Roles that AWS made for itself.
@@ -130,22 +141,29 @@ AND NOT (r.service || '/' || r.type IN (WHOLES) AND EXISTS (
         WHERE t.service || '/' || t.type || ' ' || l.kind || ' ' || f.service || '/' || f.type
             IN (OWN_PARTS)
     )
-    SELECT 1 FROM part p JOIN links l ON l.to_id = p.id JOIN resources f ON f.id = l.from_id
-    WHERE p.id != r.id AND IS_USE AND l.from_id NOT IN (SELECT id FROM part)
+    SELECT l.from_id FROM part p JOIN links l ON l.to_id = p.id JOIN resources f ON f.id = l.from_id
+    WHERE p.id != r.id AND IS_USE
+    -- `NOT IN` would work out all parts again for every link.
+    EXCEPT SELECT id FROM part
 )) AND NOT EXISTS (
-    SELECT 1 FROM links l WHERE l.from_id = r.id AND l.kind IN ('attached_to', 'used_by')
+    SELECT 1 FROM links l WHERE l.from_id = r.id AND l.kind IN FROM_USED
     -- What is not in this copy may be deleted. A wildcard may fit something that is here.
     AND (l.to_id IS NOT NULL OR l.is_pattern)
 )";
 
+/// Links that start at what is used, or at what makes no sense without the other end. An alarm
+/// does not use the queue that it watches.
+pub(crate) const FROM_USED: &str = "('attached_to', 'used_by', 'scales', 'watches')";
+
 /// Which links `l` from `f` are a use. A wildcard that covers something is not, and neither is a
-/// stack that made it, or a key that names what it encrypts in the grant for that.
+/// stack that made it, a setting that scales it, an alarm about it, a key that names what it encrypts
+/// in the grant for that, or a role that names what has it, such as its own instance profile.
 const IS_USE: &str = "NOT l.is_pattern AND l.kind NOT IN ('grants_access_to_all_except',
-    'denies_access_to', 'denies_access_to_all_except')
+    'denies_access_to', 'denies_access_to_all_except', 'scales', 'watches')
     AND NOT (l.kind = 'contains' AND f.type = 'stack')
-    AND NOT (l.kind = 'mentions' AND f.service = 'kms' AND f.type = 'key' AND EXISTS (
-        SELECT 1 FROM links b
-        WHERE b.from_id = l.to_id AND b.to_id = l.from_id AND b.kind = 'encrypted_by'))";
+    AND NOT (l.kind = 'mentions' AND f.service || '/' || f.type IN ('kms/key', 'iam/role')
+        AND EXISTS (SELECT 1 FROM links b WHERE b.from_id = l.to_id AND b.to_id = l.from_id
+            AND b.kind = iif(f.service = 'kms', 'encrypted_by', 'assumes_role')))";
 
 /// What is only a part of something, with the link that says so: the whole, the link and the part. A
 /// part goes away with the whole, or says nothing without it, so it is no use of the whole. What
@@ -177,6 +195,23 @@ const OWN_PARTS: &[(&str, &str, &str)] = &[
     ("eks/cluster", "runs_on", "eks/addon"),
     ("eks/cluster", "runs_on", "eks/pod-identity"),
     ("eks/cluster", "grants_access_to", "eks/access-entry"),
+    // It only hands the role to servers, and does nothing without one.
+    ("iam/role", "assumes_role", "iam/instance-profile"),
+    // Where a file system can be reached, and a folder of it.
+    ("efs/file-system", "attached_to", "efs/mount-target"),
+    ("efs/file-system", "member_of", "efs/access-point"),
+    ("efs/mount-target", "attached_to", "ec2/network-interface"),
+    // They exist only inside a user pool.
+    (
+        "cognito-idp/user-pool",
+        "member_of",
+        "cognito-idp/user-pool-client",
+    ),
+    (
+        "cognito-idp/user-pool",
+        "member_of",
+        "cognito-idp/identity-provider",
+    ),
 ];
 
 pub(crate) fn is_own_part(whole: &str, link: &str, part: &str) -> bool {
@@ -193,47 +228,13 @@ pub(crate) fn not_used() -> String {
     let wholes = OWN_PARTS.iter().map(|(whole, ..)| (*whole).to_owned());
     NOT_USED
         .replace("IS_USE", IS_USE)
+        .replace(
+            "PARTS_OF_CLUSTER",
+            &list(PARTS_OF_CLUSTER.map(str::to_owned).to_vec()),
+        )
+        .replace("FROM_USED", FROM_USED)
         .replace("OWN_PARTS", &list(parts.collect()))
         .replace("WHOLES", &list(wholes.collect()))
-}
-
-/// Programs and people connect to these by an address that they often get from outside AWS, or from
-/// a secret. So no link says nothing about use.
-pub(crate) const BY_ADDRESS: [&str; 15] = [
-    "apigateway/rest-api",
-    "apigateway/stage",
-    "apigatewayv2/api",
-    "apigatewayv2/domain-name",
-    "apigatewayv2/stage",
-    "cloudfront/distribution",
-    "ec2/vpc-endpoint",
-    "eks/cluster",
-    "elasticache/cluster",
-    "elasticache/replication-group",
-    "elasticache/serverless-cache",
-    "elbv2/load-balancer",
-    "rds/db-cluster",
-    "rds/db-instance",
-    "route53/hosted-zone",
-];
-
-/// Someone logs in as a user from outside AWS, and cloudlore does not read when that was last.
-pub(crate) const USER: &str = "iam/user";
-
-/// Why no link to these is not the same as no use.
-pub(crate) const MAY_KNOW: &str = "programs may know its address";
-pub(crate) const MAY_LOG_IN: &str = "someone may log in as this user";
-
-pub(crate) const STARTS: &str = "events or its schedule start it";
-
-/// Whether this is a rule of `EventBridge` that events or a schedule start. No link leads to one.
-pub(crate) fn is_rule_on(kind: &str, config: &Map<String, Value>) -> bool {
-    let rule = config.get("ListRules").filter(|_| kind == "events/rule");
-    rule.is_some_and(|rule| {
-        let is_off = rule.get("State").is_some_and(|state| state == "DISABLED");
-        let starts = ["EventPattern", "ScheduleExpression"];
-        !is_off && starts.iter().any(|name| rule.get(name).is_some())
-    })
 }
 
 /// Entries in `meta`: the services that `--only` left out, and what stands out next to the copy
@@ -243,6 +244,9 @@ pub(crate) const COMPARED: &str = "compared";
 /// The time of the copy that `changes` compares with, and what to know about it.
 pub(crate) const CHANGES_SINCE: &str = "changes_since";
 pub(crate) const CHANGES_NOTES: &str = "changes_notes";
+/// Names from AWS inside the notes and reasons of this copy are in code spans. An earlier version wrote
+/// them as they are.
+pub(crate) const MARKED: &str = "names_are_marked";
 
 /// Fills an empty file. `file` must already exist, so that its permissions are already private.
 pub(crate) fn write(
@@ -329,8 +333,8 @@ pub(crate) fn write(
         tx.execute("INSERT INTO meta VALUES (?1, ?2)", params![key, value])?;
     }
     tx.execute(
-        "INSERT INTO meta VALUES ('synced_at', ?1), ('complete', ?2)",
-        params![synced_at, snapshot.is_complete().to_string()],
+        "INSERT INTO meta VALUES ('synced_at', ?1), ('complete', ?2), (?3, 'true')",
+        params![synced_at, snapshot.is_complete().to_string(), MARKED],
     )?;
     tx.commit()?;
     // The same code that answers the command, so that both say the same.
@@ -420,9 +424,10 @@ pub(crate) fn shrunk(file: &Path, snapshot: &Snapshot) -> rusqlite::Result<Vec<S
             let place = if region.is_empty() {
                 String::new()
             } else {
-                format!(" in {region}")
+                format!(" in {}", value(&region))
             };
-            all.push(format!("{service}/{kind}{place} from {before} to {now}"));
+            let kind = value(&format!("{service}/{kind}"));
+            all.push(format!("{kind}{place} from {before} to {now}"));
         }
     }
     Ok(all)
@@ -501,12 +506,14 @@ pub(crate) fn lost(
     };
     let places = coverage.iter().map(|row| row.region.as_str());
     let places: HashSet<&str> = places.filter(|place| *place != "global").collect();
+    // There can be one failed call for each of many resources, and all ask for the same few services.
+    let mut asked_before: HashMap<&str, HashSet<String>> = HashMap::new();
     for row in failed {
         let service = row.service.as_str();
-        let mut query =
-            db.prepare_cached("SELECT DISTINCT region FROM coverage WHERE service = ?1")?;
-        let before = query.query_map([service], |row| row.get(0))?;
-        let before: HashSet<String> = before.collect::<rusqlite::Result<_>>()?;
+        let before = match asked_before.entry(service) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => entry.insert(regions_of(&db, service)?),
+        };
         let mut asked = coverage.iter().filter(|other| other.service == service);
         let region = if before.contains(&row.region) {
             Some(row.region.as_str())
@@ -556,6 +563,13 @@ pub(crate) fn lost(
         lost.calls.extend(most);
     }
     Ok(lost)
+}
+
+/// The regions where an earlier copy asked a service.
+fn regions_of(db: &Connection, service: &str) -> rusqlite::Result<HashSet<String>> {
+    let mut query = db.prepare("SELECT DISTINCT region FROM coverage WHERE service = ?1")?;
+    let regions = query.query_map([service], |row| row.get(0))?;
+    regions.collect()
 }
 
 /// What an earlier copy has of one service, and what it says about its calls. Of one region, or of

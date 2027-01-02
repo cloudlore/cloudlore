@@ -1,0 +1,74 @@
+note = "Checked against the Firehose model on 2026-12-29. AWS never returns the password, private key or access key of a destination, but does return the token of a Splunk server and does not mark it. Names, prefixes and tags are free text and are scanned."
+
+# The token that lets anybody send events to the Splunk server. It is not marked by AWS.
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.HECToken"
+
+# Addresses can have a login or a key in them.
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.HECEndpoint"
+keep_host = true
+
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.EndpointConfiguration.Url"
+keep_host = true
+
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.ClusterJDBCURL"
+keep_host = true
+
+# Sent with every request to a web address, often as a login.
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.CommonAttributes"
+
+# The command that loads data into Redshift, which can hold a key.
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.CopyOptions"
+
+# AWS marks the rest as sensitive. The first is the user of a Redshift cluster, the others are about Snowflake.
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.Username"
+
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.**.AccountUrl"
+keep_host = true
+
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.Destinations.SnowflakeDestinationDescription.User"
+
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.Destinations.SnowflakeDestinationDescription.Database"
+
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.Destinations.SnowflakeDestinationDescription.Schema"
+
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.Destinations.SnowflakeDestinationDescription.Table"
+
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.Destinations.SnowflakeDestinationDescription.SnowflakeRoleConfiguration.SnowflakeRole"
+
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.Destinations.SnowflakeDestinationDescription.MetaDataColumnName"
+
+[[hide]]
+type = "delivery-stream"
+field = "DescribeDeliveryStream.DeliveryStreamDescription.Destinations.SnowflakeDestinationDescription.ContentColumnName"
+
+[[keep]]
+field = "DescribeDeliveryStream.DeliveryStreamDescription.Destinations.SnowflakeDestinationDescription.SnowflakeVpcConfiguration.PrivateLinkVpceId"
+reason = "The name of an endpoint service, which says where the data go and lets nobody in."

@@ -2,8 +2,14 @@
 //!
 //! Logging in is separate: `aws-config` may contact AWS's login services on its own.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+#![expect(
+    clippy::disallowed_types,
+    reason = "the one file that may hold a network client"
+)]
+
+mod pace;
+
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
 use aws_credential_types::Credentials;
@@ -18,20 +24,23 @@ use thiserror::Error;
 use tokio::sync::Semaphore;
 use url::{Host, Url};
 
+use self::pace::Paces;
+
 use crate::allowlist::{Allowlist, ApprovedCall, Refused};
 use crate::format;
-use crate::login::proxy_in_variables;
+use crate::login::{Caller, Keys, Need, end_soon, have_ended, proxy_in_variables};
 use crate::rules::{Call, Protocol, Service};
 
 const ATTEMPTS: u32 = 5;
-/// More, because this says that the account is busy and not that something is broken. All requests
-/// wait together, so this does not add to the load.
+/// More, because this says that the account is busy and not that something is broken. All requests to
+/// the service wait together, so this does not add to the load.
 const THROTTLED_ATTEMPTS: u32 = 8;
-/// How much of a quota of AWS cloudlore takes at most, in percent. The systems of the account share
-/// it. The owner chose this on 2026-12-28.
-const QUOTA_SHARE: u32 = 50;
 const LONGEST_WAIT: Duration = Duration::from_secs(10);
-const TIMEOUT: Duration = Duration::from_secs(30);
+const LIMITS: Limits = Limits {
+    silence: Duration::from_secs(30),
+    total: Duration::from_secs(120),
+    bytes: 64 * 1024 * 1024,
+};
 /// How many requests are on their way at the same time, in all regions together. macOS lets a
 /// program open 256 files and connections.
 const IN_FLIGHT: usize = 60;
@@ -41,6 +50,16 @@ const IDLE_PER_HOST: usize = 2;
 const IDLE_TIME: Duration = Duration::from_secs(2);
 /// Shorter, so that a lost network is noticed sooner.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// What an answer may cost. A long one on a slow line is fine, as long as more of it comes.
+#[derive(Clone, Copy)]
+struct Limits {
+    /// How long nothing may come.
+    silence: Duration,
+    /// Until the whole answer is there.
+    total: Duration,
+    bytes: usize,
+}
 
 /// Where requests go. Anything but AWS itself must be on this machine.
 #[derive(Clone, Debug)]
@@ -70,7 +89,9 @@ pub enum EndpointError {
     #[error("{0} is not a valid address. It has to look like http://127.0.0.1:9297")]
     Invalid(String),
     /// The host that was refused.
-    #[error("cloudlore only talks to AWS or to this machine, not to {0}")]
+    #[error(
+        "cloudlore only talks to AWS, or to this machine as 127.0.0.1 or localhost, not to {0}"
+    )]
     NotLocal(String),
     /// The file is missing, has none, or has one that does not work.
     #[error("the certificates in AWS_CA_BUNDLE cannot be read")]
@@ -112,8 +133,10 @@ impl Endpoint {
         certificates: Certificates,
     ) -> Result<Self, EndpointError> {
         let invalid = || EndpointError::Invalid(setting.to_owned());
-        let url = Url::parse(address).map_err(|_| invalid())?;
-        if !matches!(url.scheme(), "http" | "https") {
+        let url = plain_url(address).ok_or_else(invalid)?;
+        // The login would use a path, and the calls would not.
+        let is_bare = url.path() == "/" && url.query().is_none() && url.fragment().is_none();
+        if !matches!(url.scheme(), "http" | "https") || !is_bare {
             return Err(invalid());
         }
         let local = match url.host() {
@@ -127,6 +150,21 @@ impl Endpoint {
         }
         Ok(Self::Local { url, certificates })
     }
+}
+
+/// Reads an address, but only if nobody can read its host in another way. The AWS library gets the text
+/// and not what was read here, and for macOS 0177.0.0.1 is 177.0.0.1, somewhere in the internet. So
+/// the scheme and the host must be written as they were read, without a user or a password, and only
+/// a port may come behind them.
+pub(crate) fn plain_url(address: &str) -> Option<Url> {
+    let url = Url::parse(address).ok()?;
+    let start = format!("{}://{}", url.scheme(), url.host_str()?);
+    let (found, rest) = address.split_at_checked(start.len())?;
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let port = rest.get(..end)?;
+    let is_port = |text: &str| text.bytes().all(|b| b.is_ascii_digit());
+    let is_plain = port.is_empty() || port.strip_prefix(':').is_some_and(is_port);
+    (is_plain && found.eq_ignore_ascii_case(&start)).then_some(url)
 }
 
 /// Why a call did not give an answer. Never holds response data.
@@ -155,6 +193,9 @@ pub enum CallError {
     /// AWS said yes, but the answer is not in the form that the plan expects.
     #[error("the answer could not be read")]
     Unreadable,
+    /// The rest of the answer was not read. Holds the limit in megabytes.
+    #[error("the answer has more than {0} MB, which is more than cloudlore reads")]
+    TooLarge(usize),
     /// Nothing was sent.
     #[error("the request could not be signed")]
     Signing,
@@ -167,6 +208,13 @@ pub enum CallError {
     /// Those regions have other addresses and other ARNs. Nothing was sent.
     #[error("AWS China and GovCloud are not supported yet")]
     Partition,
+    /// The keys ended, and the new ones are of another account, role or user.
+    #[error("the new keys of the login are not of the same account and role as the old ones")]
+    OtherLogin,
+    /// The keys ended, and AWS answered with this when asked whose the new ones are. So nobody knows
+    /// whether the sync can go on.
+    #[error("{0}")]
+    UnknownLogin(Box<Self>),
 }
 
 /// What some of AWS's error codes mean. It refuses requests that are more than a few minutes old, and
@@ -203,15 +251,22 @@ impl CallError {
 
     /// The login stopped working, so every later call would fail too.
     pub fn is_login_problem(&self) -> bool {
+        self.says_ended()
+            || matches!(self, Self::OtherLogin | Self::UnknownLogin(_))
+            || matches!(self, Self::Aws { code, .. } if matches!(
+                code.as_str(),
+                "InvalidClientTokenId"
+                    | "UnrecognizedClientException"
+                    | "InvalidAccessKeyId"
+                    | "AuthFailure"
+            ))
+    }
+
+    /// The time of the keys is over. EC2 says `RequestExpired`, which can also mean a wrong clock.
+    fn says_ended(&self) -> bool {
         matches!(self, Self::Aws { code, .. } if matches!(
             code.as_str(),
-            "ExpiredToken"
-                | "ExpiredTokenException"
-                | "RequestExpired"
-                | "InvalidClientTokenId"
-                | "UnrecognizedClientException"
-                | "InvalidAccessKeyId"
-                | "AuthFailure"
+            "ExpiredToken" | "ExpiredTokenException" | "RequestExpired"
         ))
     }
 
@@ -223,7 +278,16 @@ impl CallError {
                     || code.contains("Throttl")
                     || matches!(
                         code.as_str(),
-                        "RequestLimitExceeded" | "TooManyRequestsException" | "SlowDown"
+                        "RequestLimitExceeded"
+                            | "TooManyRequestsException"
+                            | "SlowDown"
+                            | "BandwidthLimitExceeded"
+                            | "PriorRequestNotComplete"
+                            | "TransactionInProgressException"
+                            | "ProvisionedThroughputExceededException"
+                            // What Kinesis and Firehose say. It can also be about how many of
+                            // something an account may have, but no call that only reads runs into that.
+                            | "LimitExceededException"
                     )
             }
             Self::Status(status) => *status == 429,
@@ -233,8 +297,16 @@ impl CallError {
 
     /// The resource that was asked about does not exist. Between two calls, someone can delete it.
     pub fn is_gone(&self) -> bool {
+        // The last one is how WAF writes it.
+        const GONE: [&str; 5] = [
+            "NotFound",
+            "NoSuch",
+            "DoesNotExist",
+            "NonExistent",
+            "Nonexistent",
+        ];
         matches!(self, Self::Aws { code, status } if *status < 500
-            && ["NotFound", "NoSuch", "DoesNotExist", "NonExistent"]
+            && GONE
                 .iter()
                 .any(|part| code.contains(part)))
     }
@@ -243,7 +315,7 @@ impl CallError {
     pub fn is_about_the_input(&self) -> bool {
         matches!(self, Self::Aws { status, .. } if *status < 500)
             && !self.is_denied()
-            && !self.is_throttling()
+            && !self.is_temporary()
             && !self.is_login_problem()
     }
 
@@ -262,10 +334,16 @@ impl CallError {
         matches!(self, Self::Aws { .. } | Self::Status(_)) && !self.is_temporary()
     }
 
-    fn is_temporary(&self) -> bool {
+    /// Another try can work.
+    pub(crate) fn is_temporary(&self) -> bool {
         self.is_throttling()
             || match self {
-                Self::Aws { status, .. } | Self::Status(status) => *status >= 500,
+                // Some services say with status 400 that they were too slow.
+                Self::Aws { code, status } => {
+                    *status >= 500
+                        || matches!(code.as_str(), "RequestTimeout" | "RequestTimeoutException")
+                }
+                Self::Status(status) => *status >= 500,
                 Self::Network(_) => true,
                 _ => false,
             }
@@ -301,13 +379,13 @@ pub struct Client {
     http: reqwest::Client,
     allowlist: Arc<Allowlist>,
     endpoint: Endpoint,
-    credentials: Credentials,
+    /// Shared by all regions.
+    keys: Arc<Keys>,
     region: String,
-    /// No request starts before this moment. Set when AWS says that we are too fast, because the
-    /// account's own systems share its limits.
-    not_before: Mutex<Instant>,
-    /// When the next call of a group with a quota can start, by service and group.
-    next: Mutex<HashMap<(String, usize), Instant>>,
+    /// Where the login is known to work.
+    start_region: String,
+    paces: Paces,
+    limits: Limits,
     /// Shared by all regions.
     in_flight: Arc<Semaphore>,
 }
@@ -324,15 +402,26 @@ impl Client {
     pub fn new(
         allowlist: Allowlist,
         endpoint: Endpoint,
-        credentials: Credentials,
+        keys: impl Into<Keys>,
         region: &str,
+    ) -> Result<Self, CallError> {
+        Self::with_limits(allowlist, endpoint, keys.into(), region, LIMITS)
+    }
+
+    fn with_limits(
+        allowlist: Allowlist,
+        endpoint: Endpoint,
+        keys: Keys,
+        region: &str,
+        limits: Limits,
     ) -> Result<Self, CallError> {
         if allowlist.is_local_only() && !matches!(endpoint, Endpoint::Local { .. }) {
             return Err(CallError::TestAllowlist);
         }
         check_region(region)?;
         let mut http = client_builder()
-            .timeout(TIMEOUT)
+            .read_timeout(limits.silence)
+            .timeout(limits.total)
             .connect_timeout(CONNECT_TIMEOUT)
             .pool_max_idle_per_host(IDLE_PER_HOST)
             .pool_idle_timeout(IDLE_TIME)
@@ -356,10 +445,11 @@ impl Client {
             allowlist: Arc::new(allowlist),
             in_flight: Arc::new(Semaphore::new(IN_FLIGHT)),
             endpoint,
-            credentials,
+            keys: Arc::new(keys),
             region: region.to_owned(),
-            not_before: Mutex::new(Instant::now()),
-            next: Mutex::new(HashMap::new()),
+            start_region: region.to_owned(),
+            paces: Paces::default(),
+            limits,
         })
     }
 
@@ -372,10 +462,11 @@ impl Client {
             allowlist: Arc::clone(&self.allowlist),
             in_flight: Arc::clone(&self.in_flight),
             endpoint: self.endpoint.clone(),
-            credentials: self.credentials.clone(),
+            keys: Arc::clone(&self.keys),
             region: region.to_owned(),
-            not_before: Mutex::new(Instant::now()),
-            next: Mutex::new(HashMap::new()),
+            start_region: self.start_region.clone(),
+            paces: Paces::default(),
+            limits: self.limits,
         })
     }
 
@@ -384,6 +475,17 @@ impl Client {
     pub fn watched(mut self, watch: impl Fn(&Sent<'_>) + Send + Sync + 'static) -> Self {
         self.watch = Some(Arc::new(watch));
         self
+    }
+
+    /// Whether the source of the login is asked for new keys right now. It can ask a person, and all
+    /// requests wait for it.
+    pub fn is_waiting_for_keys(&self) -> bool {
+        self.keys.is_waiting()
+    }
+
+    /// New keys must be of this caller.
+    pub(crate) fn belongs_to(&self, caller: &Caller) {
+        self.keys.belong_to(caller);
     }
 
     /// The region that the user chose, or the one given to `in_region`.
@@ -407,7 +509,8 @@ impl Client {
         self.call_from(1, service, call, place, input).await
     }
 
-    /// For a request that got no answer in all its tries. If it gets none now, that is final.
+    /// For a request that got no answer in all its tries, or if another one to the same region did not.
+    /// If it gets none now, that is final.
     pub(crate) async fn call_once_more(
         &self,
         service: &Service,
@@ -419,8 +522,56 @@ impl Client {
             .await
     }
 
+    /// With new keys if the old ones end. Then it starts again.
     async fn call_from(
         &self,
+        first: u32,
+        service: &Service,
+        call: &Call,
+        place: Place<'_>,
+        input: &Map<String, Value>,
+    ) -> Result<Value, CallError> {
+        let mut keys = self.keys.current().await;
+        if end_soon(&keys)
+            && let Some(new) = self.new_keys(&keys, Need::Soon).await?
+        {
+            keys = new;
+        }
+        let answer = self.call_with(&keys, first, service, call, place, input);
+        let answer = answer.await;
+        let is_end =
+            |error: &CallError| error.says_ended() || error.is_login_problem() && have_ended(&keys);
+        if answer.as_ref().is_err_and(is_end)
+            && let Some(new) = self.new_keys(&keys, Need::Now).await?
+        {
+            let again = self.call_with(&new, first, service, call, place, input);
+            return again.await;
+        }
+        answer
+    }
+
+    /// Nothing if there are none, and then the answer to the old ones counts.
+    async fn new_keys(
+        &self,
+        old: &Arc<Credentials>,
+        need: Need,
+    ) -> Result<Option<Arc<Credentials>>, CallError> {
+        let caller_of = async |new: &Credentials| {
+            let sts = Service::sts().map_err(|_| CallError::BadInput)?;
+            let place = Place {
+                account: "",
+                region: &self.start_region,
+            };
+            let (call, input) = (caller_call(), Map::new());
+            let answer = self.call_with(new, 1, &sts, &call, place, &input);
+            Caller::of(&answer.await?).ok_or(CallError::Unreadable)
+        };
+        self.keys.instead_of(old, need, caller_of).await
+    }
+
+    async fn call_with(
+        &self,
+        keys: &Credentials,
         first: u32,
         service: &Service,
         call: &Call,
@@ -433,98 +584,48 @@ impl Client {
         let mut attempt = first;
         loop {
             let ready = Instant::now();
-            // Many requests can wait here. After the pause they must not all start at once.
-            let permit = loop {
-                self.wait_for_turn().await;
-                self.wait_for_quota(service, call).await;
-                // Last, so that a request that waits does not keep others from going.
-                let permit = self.in_flight.acquire().await;
-                if self.pause_left().is_zero() {
-                    break permit;
-                }
-            };
+            let start = self.paces.start(service, call, &self.in_flight).await;
             let http = call.http.as_deref();
             let approved = self.allowlist.check(&service.name, &call.name, http)?;
-            let start = Instant::now();
-            let result = self.send(service, approved, call, place, input).await;
-            drop(permit);
+            let result = self.send(keys, service, approved, call, place, input).await;
+            let took = start.at.elapsed();
             let error = result.as_ref().err();
-            let is_tried_again =
-                error.is_some_and(|error| error.is_temporary() && attempt < attempts(error));
+            let wait = Duration::from_millis(200 * 2_u64.pow(attempt)).min(LONGEST_WAIT);
+            let is_too_fast = error.is_some_and(CallError::is_throttling);
+            let can_work = if is_too_fast {
+                start.was_too_fast(wait)
+            } else {
+                start.was_slow_enough();
+                error.is_some_and(CallError::is_temporary)
+            };
+            let is_tried_again = can_work && error.is_some_and(|error| attempt < attempts(error));
             if let Some(watch) = &self.watch {
                 watch(&Sent {
                     service: &service.name,
                     call: &call.name,
                     region: shown_region(service.global, place.region, &self.region),
                     attempt,
-                    held: start - ready,
-                    took: start.elapsed(),
+                    held: start.at - ready,
+                    took,
                     error,
                     is_tried_again,
                 });
             }
-            match result {
-                Err(error) if is_tried_again => {
-                    let wait = Duration::from_millis(200 * 2_u64.pow(attempt)).min(LONGEST_WAIT);
-                    if error.is_throttling() {
-                        self.slow_down(wait);
-                    } else {
-                        tokio::time::sleep(wait).await;
-                    }
-                    attempt += 1;
-                }
-                result => return result,
+            // Others can go while this one waits.
+            drop(start);
+            if !is_tried_again {
+                return result;
             }
-        }
-    }
-
-    /// Spreads out calls whose quota is known, so that we stay below our share of it.
-    async fn wait_for_quota(&self, service: &Service, call: &Call) {
-        let mut groups = service.rate.iter().enumerate();
-        let Some((group, rate)) = groups.find(|(_, rate)| rate.calls.contains(&call.name)) else {
-            return;
-        };
-        let gap = Duration::from_secs(100) / QUOTA_SHARE / rate.per_second.get();
-        let start = {
-            let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
-            let now = Instant::now();
-            let slot = next.entry((service.name.clone(), group)).or_insert(now);
-            let start = (*slot).max(now);
-            *slot = start + gap;
-            start
-        };
-        tokio::time::sleep(start.saturating_duration_since(Instant::now())).await;
-    }
-
-    async fn wait_for_turn(&self) {
-        loop {
-            let left = self.pause_left();
-            if left.is_zero() {
-                return;
+            if !is_too_fast {
+                tokio::time::sleep(wait).await;
             }
-            tokio::time::sleep(left).await;
+            attempt += 1;
         }
-    }
-
-    fn pause_left(&self) -> Duration {
-        let until = *self
-            .not_before
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        until.saturating_duration_since(Instant::now())
-    }
-
-    /// Holds back every request, not only the one that was refused.
-    fn slow_down(&self, wait: Duration) {
-        let mut until = self
-            .not_before
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        *until = (*until).max(Instant::now() + wait);
     }
 
     async fn send(
         &self,
+        keys: &Credentials,
         service: &Service,
         approved: ApprovedCall<'_>,
         call: &Call,
@@ -545,7 +646,7 @@ impl Client {
         };
         let url =
             Url::parse(&format!("{origin}{}", request.path)).map_err(|_| CallError::BadInput)?;
-        let signature = self.sign(service, place, &url, &request)?;
+        let signature = Self::sign(keys, service, place, &url, &request)?;
 
         let method = if request.method == "GET" {
             Method::GET
@@ -570,10 +671,7 @@ impl Client {
             .get("x-amzn-errortype")
             .and_then(|value| value.to_str().ok())
             .map(str::to_owned);
-        let body = response
-            .bytes()
-            .await
-            .map_err(|error| CallError::Network(describe(&error)))?;
+        let body = self.body(response).await?;
         if status == StatusCode::OK {
             return format::response(&service.protocol, call, &body)
                 .map_err(|_| CallError::Unreadable);
@@ -589,8 +687,24 @@ impl Client {
         )
     }
 
+    /// Reads no more than the limit, so that no answer can fill the memory.
+    async fn body(&self, mut response: reqwest::Response) -> Result<Vec<u8>, CallError> {
+        let mut body = Vec::new();
+        while let Some(part) = response
+            .chunk()
+            .await
+            .map_err(|error| CallError::Network(describe(&error)))?
+        {
+            if body.len() + part.len() > self.limits.bytes {
+                return Err(CallError::TooLarge(self.limits.bytes / (1024 * 1024)));
+            }
+            body.extend_from_slice(&part);
+        }
+        Ok(body)
+    }
+
     fn sign(
-        &self,
+        keys: &Credentials,
         service: &Service,
         place: Place<'_>,
         url: &Url,
@@ -608,7 +722,7 @@ impl Client {
         } else {
             place.region
         };
-        let identity = self.credentials.clone().into();
+        let identity = keys.clone().into();
         let params = v4::SigningParams::builder()
             .identity(&identity)
             .region(region)
@@ -636,6 +750,14 @@ impl Client {
             .headers()
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect())
+    }
+}
+
+/// Says whose login it is. Every login may ask this.
+pub(crate) fn caller_call() -> Call {
+    Call {
+        name: "GetCallerIdentity".to_owned(),
+        ..Call::default()
     }
 }
 

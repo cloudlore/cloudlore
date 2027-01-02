@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
-use std::process::Output;
+use std::process::{Command, Output};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
@@ -62,12 +62,16 @@ fn account(all: &'static [(&'static str, &'static [&'static str])]) -> FakeAws {
 }
 
 fn sync(home: &Path, aws: &FakeAws, options: &[&str]) -> Output {
-    cloudlore(home, &aws.url)
+    sync_command(home, aws, options).output().unwrap()
+}
+
+fn sync_command(home: &Path, aws: &FakeAws, options: &[&str]) -> Command {
+    let mut command = cloudlore(home, &aws.url);
+    command
         .args(["sync", "--only", "sqs", "--out", "out", "--test-allowlist"])
         .arg(workspace("testdata/allowlist.toml"))
-        .args(options)
-        .output()
-        .unwrap()
+        .args(options);
+    command
 }
 
 fn rows(home: &Path, sql: &str) -> Vec<String> {
@@ -149,6 +153,20 @@ fn without_a_terminal_all_regions_in_use_are_read_and_remembered() {
     };
     let both = show("queue/jobs");
     assert!(both.contains(ids[0]) && both.contains(ids[2]), "{both}");
+
+    // The plan has the calls that look, because it cannot know the account of the next sync.
+    let plan = |out: &str| {
+        let output = sync(home.path(), &aws, &["--dry-run"]);
+        assert!(output.status.success(), "{out}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let known = "\nThe copy in out knows its regions. A sync of the same account reads those, and \
+        does not send the calls that find the regions.\n";
+    assert!(plan("with a copy").contains(known));
+    let moved = home.path().join("moved");
+    fs::rename(home.path().join("out"), &moved).unwrap();
+    assert!(!plan("without one").contains("knows its regions"));
+    fs::rename(&moved, home.path().join("out")).unwrap();
 
     // Another region is in use now, but nobody looks again.
     let aws = account(&[("ap-south-1", &["new"]), ("us-east-1", &["jobs"])]);
@@ -254,6 +272,81 @@ fn a_region_that_was_switched_off_is_left_out_with_a_note() {
     assert_eq!(rows(home.path(), REGION), ["eu-west-1"]);
 }
 
+/// In a private network, or behind a firewall, often only the own region can be reached. Each question to
+/// the others takes a minute to fail.
+#[test]
+fn a_region_that_gives_no_answer_is_left_out_and_named() {
+    let is_open = Arc::new(AtomicBool::new(false));
+    let switch = Arc::clone(&is_open);
+    let aws = FakeAws::start_in_regions(move |region, call, _| {
+        let is_lost = region != "eu-west-1" && !switch.load(Ordering::SeqCst);
+        match (region, call) {
+            (_, "DescribeRegions") => Some(switched_on(&["ap-south-1", "eu-west-1", "us-east-1"])),
+            _ if is_lost => Some((HANGS_UP, String::new())),
+            ("us-east-1", _) => region_with(region, &[], call),
+            _ => region_with(region, &["jobs"], call),
+        }
+    });
+    let home = TempDir::new();
+    let run = |region: &str| {
+        cloudlore(home.path(), &aws.url)
+            .env("AWS_REGION", region)
+            .args(["sync", "--only", "sqs", "--out", "out", "--test-allowlist"])
+            .arg(workspace("testdata/allowlist.toml"))
+            .output()
+            .unwrap()
+    };
+    let output = run("eu-west-1");
+    assert!(output.status.success(), "{output:?}");
+    let note = "No answer from ap-south-1, us-east-1, so nothing there is read.";
+    assert!(contains(&output.stdout, note), "{output:?}");
+    let jobs = ["arn:aws:sqs:eu-west-1:111122223333:jobs"];
+    assert_eq!(rows(home.path(), IDS), jobs);
+    // The five tries of one question, and one of each other.
+    let calls = aws.calls().into_iter().zip(aws.scopes());
+    let lost = calls.filter(|(_, scope)| scope.starts_with("us-east-1/"));
+    assert_eq!(lost.count(), 5 + 6);
+    // The copy says what it does not have.
+    let gaps = "SELECT region || ' ' || call || ': ' || reason FROM coverage
+         WHERE status = 'failed' ORDER BY region";
+    let why = "ListQueues: AWS did not answer in this region, so nothing was asked there";
+    assert_eq!(
+        rows(home.path(), gaps),
+        [format!("ap-south-1 {why}"), format!("us-east-1 {why}")]
+    );
+    assert_eq!(rows(home.path(), REGION), ["eu-west-1"]);
+
+    // Nobody chose that, so the next sync looks again.
+    is_open.store(true, Ordering::SeqCst);
+    let output = run("eu-west-1");
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(rows(home.path(), REGION), ["ap-south-1,eu-west-1"]);
+    assert_eq!(rows(home.path(), IDS).len(), 2);
+    // Now the copy has it, and a copy without it must not replace that one.
+    is_open.store(false, Ordering::SeqCst);
+    let output = sync(home.path(), &aws, &["--choose"]);
+    assert!(!output.status.success(), "{output:?}");
+    assert_eq!(rows(home.path(), IDS).len(), 2);
+}
+
+/// In a private network each service has an address of its own, and some are missing.
+#[test]
+fn a_region_where_one_service_gives_no_answer_is_still_read() {
+    for silent in ["DescribeInstances", "GetResources"] {
+        let aws = FakeAws::start_in_regions(move |region, call, _| match (region, call) {
+            (_, "DescribeRegions") => Some(switched_on(&["eu-west-1", "us-east-1"])),
+            ("eu-west-1", call) if call == silent => Some((HANGS_UP, String::new())),
+            ("eu-west-1", _) => region_with(region, &["jobs"], call),
+            _ => region_with(region, &[], call),
+        });
+        let home = TempDir::new();
+        let output = sync(home.path(), &aws, &[]);
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(rows(home.path(), REGION), ["eu-west-1"], "{silent}");
+        assert_eq!(rows(home.path(), IDS).len(), 1, "{silent}");
+    }
+}
+
 /// `--choose` looks again, and must not forget what the copy has if one region does not answer.
 #[test]
 fn looking_again_never_drops_a_region_of_the_copy_silently() {
@@ -277,6 +370,25 @@ fn looking_again_never_drops_a_region_of_the_copy_silently() {
 }
 
 /// Without a service that has regions, nobody looked. A later sync must not take that for a choice.
+/// Somebody else can have made the copy, and their text would end up in the terminal.
+#[test]
+fn what_is_no_region_in_the_copy_is_passed_over() {
+    let aws = account(&[("us-east-1", &["jobs"])]);
+    let home = TempDir::new();
+    let first = sync(home.path(), &aws, &["--region", "us-east-1"]);
+    assert!(first.status.success(), "{first:?}");
+    let db = Connection::open(home.path().join("out/cloudlore.db")).unwrap();
+    let odd = "UPDATE meta SET value = 'CANARY\u{1b}[2J,us-east-1' WHERE key = 'region'";
+    assert_eq!(db.execute(odd, []).unwrap(), 1);
+    let second = sync(home.path(), &aws, &[]);
+    assert!(second.status.success(), "{second:?}");
+    for said in [&second.stdout, &second.stderr] {
+        assert!(!contains(said, "CANARY"), "{second:?}");
+    }
+    let regions = "SELECT value FROM meta WHERE key = 'region'";
+    assert_eq!(rows(home.path(), regions), ["us-east-1"]);
+}
+
 #[test]
 fn a_region_that_nobody_chose_is_not_remembered() {
     let home = TempDir::new();
@@ -566,4 +678,26 @@ fn a_dry_run_shows_how_regions_are_found() {
         "{output:?}"
     );
     assert!(aws.calls().is_empty());
+}
+
+/// As with `| head -1`, where the reader is gone before cloudlore is done.
+#[test]
+fn a_sync_goes_on_if_nobody_reads_what_it_prints() {
+    let (home, aws) = (
+        TempDir::new(),
+        account(&[("us-east-1", &["a"]), ("eu-west-1", &["b"])]),
+    );
+    let run = |options: &[&str]| {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let output = sync_command(home.path(), &aws, options)
+            .stdout(writer)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{options:?}: {output:?}");
+    };
+    run(&["--dry-run"]);
+    assert!(aws.calls().is_empty());
+    run(&[]);
+    assert_eq!(rows(home.path(), IDS).len(), 2);
 }

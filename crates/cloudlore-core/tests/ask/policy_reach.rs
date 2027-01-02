@@ -137,7 +137,7 @@ fn an_exception_for_a_parameter_does_not_stop_a_right_to_its_path() {
 }
 
 /// The ARN of the whole, what a policy names, and an action.
-const PARTS: [(&str, &str, &str); 28] = [
+const PARTS: [(&str, &str, &str); 31] = [
     (
         "states:r:1:stateMachine:orders",
         "states:r:1:execution:orders:*",
@@ -224,6 +224,21 @@ const PARTS: [(&str, &str, &str); 28] = [
         "apigateway:r::/restapis/abc",
         "apigateway:r::/restapis/abc/resources/*",
         "apigateway:PUT",
+    ),
+    (
+        "apigateway:r::/restapis/abc",
+        "apigateway:r::/restapis/abc/*",
+        "apigateway:PUT",
+    ),
+    (
+        "apigateway:r::/domainnames/abc.example.com",
+        "apigateway:r::/domainnames/abc.example.com/apimappings/*",
+        "apigateway:*",
+    ),
+    (
+        "apigateway:r::/domainnames/abc.example.com",
+        "apigateway:*::/domainnames/abc*/basepathmappings/a",
+        "apigateway:PATCH",
     ),
     (
         "apigateway:r::/restapis/abc",

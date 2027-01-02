@@ -77,7 +77,9 @@ fn shared_by_their_settings(ours: &str) -> Vec<RawResource> {
             "i-open",
             policy(json!([{"Effect": "Allow", "Principal": "*", "Condition": {}}])),
         ),
+        // Everyone in the account may use it, and needs no other policy.
         queue("i-own-key", policy(only("kms:CallerAccount", ours))),
+        queue("i-own-user", policy(only("aws:PrincipalAccount", ours))),
         queue(
             "j-deny",
             policy(json!([{"Effect": "Deny", "Principal": "*"}])),
@@ -127,7 +129,8 @@ fn what_its_own_settings_share_is_not_called_unused() {
             "- iam/role: l-partner, m-github",
             "- kms/key: granted",
             "- s3/bucket: listed",
-            "- sqs/queue: a-partner, b-role, c-everyone, d-service, e-one, i-open, i-other",
+            "- sqs/queue: a-partner, b-role, c-everyone, d-service, e-one, i-open, i-other, i-own-key, \
+             i-own-user",
         ]
     );
     assert_eq!(
@@ -135,7 +138,7 @@ fn what_its_own_settings_share_is_not_called_unused() {
         [
             "- iam/role: k-service",
             "- kms/key: own-grant",
-            "- sqs/queue: f-own, g-own, h-own, i-own-key, j-deny"
+            "- sqs/queue: f-own, g-own, h-own, j-deny"
         ]
     );
     let view = "SELECT name, maybe_used_by FROM unused WHERE type = 'queue' ORDER BY name";
@@ -154,6 +157,10 @@ fn what_its_own_settings_share_is_not_called_unused() {
     );
     assert!(
         view.contains("c-everyone | `anyone by its own settings`"),
+        "{view}"
+    );
+    assert!(
+        view.contains("i-own-user | `anyone in this account by its own settings`"),
         "{view}"
     );
     assert!(view.contains("\nf-own | null"), "{view}");
@@ -202,7 +209,7 @@ fn unused_leaves_out_what_is_not_there_to_be_used() {
         text.starts_with(
             "Nothing in this copy uses these:\n- kms/key: mine\n- rds/subnet-group: old\nNothing \
              here says who uses these, but programs connect to them by address, so do not call them \
-             unused:\n- elasticache/serverless-cache: fast\n- rds/db-instance: main\nThings"
+             unused:\n- elasticache/serverless-cache: fast\n- rds/db-instance: main\nUse from outside"
         ),
         "{text}"
     );
@@ -252,7 +259,7 @@ fn unused_says_when_roles_were_last_used() {
     let expected = format!(
         "Nothing in this copy uses these:\n- iam/role: free (no use recorded)\nRoles that \
          something here names, but that nobody used in the 90 days before this copy:\n\
-         - iam/role/never: no use recorded\n- iam/role/old: last used {}\nThings",
+         - iam/role/never: no use recorded\n- iam/role/old: last used {}\nUse from outside",
         old_day.unwrap()
     );
     let text = open(&copy).unused(Some("role")).unwrap();
@@ -364,7 +371,7 @@ fn unused_tells_resources_with_the_same_name_apart() {
     let view = "SELECT id FROM unused WHERE type = 'internet-gateway'";
     let view = sql(&copy, view).unwrap();
     assert!(
-        view.starts_with("id\narn:aws:ec2:us-east-1:1:internet-gateway/igw-2\n1 rows"),
+        view.starts_with("id\narn:aws:ec2:us-east-1:1:internet-gateway/igw-2\n1 row"),
         "{view}"
     );
 }
@@ -404,7 +411,7 @@ fn unused_shows_what_is_attached_only_to_missing_things() {
     assert!(
         new.starts_with(
             "name | maybe_used_by\ngone | `vpc x y (not in this copy),vpc-gone (not in this \
-             copy),vpc-old (not in this copy),role a`\n1 rows"
+             copy),vpc-old (not in this copy),role a`\n1 row"
         ),
         "{new}"
     );
@@ -419,7 +426,7 @@ fn unused_shows_what_is_attached_only_to_missing_things() {
     let line = "- route53/hosted-zone/gone (policies with a wildcard or an exception cover it too): `vpc x y`, \
          vpc-gone, vpc-old";
     assert!(
-        text.starts_with(&format!("{GONE}\n{line}\nThings")),
+        text.starts_with(&format!("{GONE}\n{line}\nUse from outside")),
         "{text}"
     );
 }
@@ -456,6 +463,26 @@ fn unused_in_a_large_account() {
     let view = start.elapsed();
     println!("`sql` on the view `unused`, same copy: {view:?}");
     assert!(command.as_secs() < 5 && view.as_secs() < 5);
+    // Groups that name each other in their rules, in one network.
+    let group = |n: u32| format!("arn:aws:ec2:::security-group/g{}", n % 3_000);
+    let mut all: Vec<RawResource> = (0..3_000)
+        .map(|n| {
+            let mut one = resource("ec2", "security-group", &format!("g{n}"));
+            link(&mut one, "in_network", "arn:aws:ec2:::vpc/main");
+            for other in 1..4 {
+                link(&mut one, "allows_from", &group(n + other));
+            }
+            one
+        })
+        .collect();
+    all.push(resource("ec2", "vpc", "main"));
+    let copy = Copy::write("ask-large-network", all, Status::Ok);
+    let start = std::time::Instant::now();
+    let text = used_by(&copy, "vpc/main");
+    let network = start.elapsed();
+    println!("`used-by` of a network with 3,000 security groups: {network:?}");
+    assert!(text.contains("None of these is a use."), "{text}");
+    assert!(network.as_secs() < 5);
 }
 
 /// A policy for all policies says nothing about whether someone uses it.
@@ -496,7 +523,10 @@ fn a_bracket_in_an_exception_is_only_a_bracket() {
     let copy = Copy::write("ask-bracket", all, Status::Ok);
     let view = "SELECT name FROM unused WHERE type = 'queue' AND maybe_used_by IS NULL";
     let text = sql(&copy, view).unwrap();
-    assert!(text.contains("q[1]") && text.contains("1 rows"), "{text}");
+    assert!(
+        text.contains("q[1]") && text.contains("\n1 row\n"),
+        "{text}"
+    );
     let text = open(&copy).unused(Some("queue")).unwrap();
     assert_eq!(section(&text, MAYBE), ["- sqs/queue: q1"]);
 }
@@ -646,4 +676,218 @@ fn rules_that_are_on_are_not_called_unused() {
     let rows =
         "\nnightly | `events or its schedule`\noff | null\npaid | `events or its schedule`\n";
     assert!(view.contains(rows), "{view}");
+}
+
+fn with_config(mut resource: RawResource, config: &serde_json::Value) -> RawResource {
+    resource.config = config.as_object().unwrap().clone();
+    resource
+}
+
+/// A schedule that is on starts by itself, and so does a Firehose stream that fetches its data.
+#[test]
+fn what_starts_by_itself_is_not_called_unused() {
+    let schedule = |name: &str, state: &str| {
+        let answer = json!({"ListSchedules": {"State": state}});
+        with_config(resource("scheduler", "schedule", name), &answer)
+    };
+    let stream = |name: &str, from: &str| {
+        let answer = json!({"DeliveryStreamDescription": {"DeliveryStreamType": from}});
+        let stream = resource("firehose", "delivery-stream", name);
+        with_config(stream, &json!({"DescribeDeliveryStream": answer}))
+    };
+    let all = vec![
+        schedule("nightly", "ENABLED"),
+        schedule("paused", "DISABLED"),
+        stream("from-kinesis", "KinesisStreamAsSource"),
+        stream("from-programs", "DirectPut"),
+        // The call that says it did not work.
+        resource("firehose", "delivery-stream", "unknown"),
+        resource("scheduler", "schedule-group", "default"),
+        resource("scheduler", "schedule-group", "empty"),
+    ];
+    let copy = Copy::write("ask-self-started", all, Status::Ok);
+    let text = open(&copy).unused(None).unwrap();
+    let title = "Events or a schedule start these, so do not call them unused:";
+    assert_eq!(
+        section(&text, title),
+        [
+            "- firehose/delivery-stream: from-kinesis",
+            "- scheduler/schedule: nightly"
+        ]
+    );
+    assert_eq!(
+        section(&text, "Nothing in this copy uses these:"),
+        [
+            "- firehose/delivery-stream: from-programs, unknown",
+            "- scheduler/schedule: paused",
+            "- scheduler/schedule-group: empty"
+        ]
+    );
+    for (name, is_on) in [("nightly", true), ("paused", false), ("from-kinesis", true)] {
+        let doubt = ", but events or its schedule start it";
+        assert_eq!(used_by(&copy, name).contains(doubt), is_on, "{name}");
+    }
+}
+
+/// An alarm about a queue says nothing about whether anybody uses the queue. The same is true for what
+/// scales a table.
+#[test]
+fn alarms_and_scaling_are_no_use() {
+    let about = |mut from: RawResource, kind: &str, to: &str| {
+        link(&mut from, kind, to);
+        from
+    };
+    let alarm = |name: &str| resource("cloudwatch", "alarm", name);
+    let scaling = |kind: &str, name: &str| resource("application-autoscaling", kind, name);
+    let table = "arn:aws:dynamodb:::table/orders";
+    let mut slow = about(alarm("slow"), "watches", "arn:aws:sqs:::queue/jobs");
+    link(&mut slow, "invokes", "arn:aws:sns:::topic/on-call");
+    let all = vec![
+        slow,
+        about(alarm("old"), "watches", "gone-queue"),
+        // It watches something that cloudlore has no rule for.
+        alarm("own-metric"),
+        about(
+            resource("cloudwatch", "composite-alarm", "all"),
+            "watches",
+            "arn:aws:cloudwatch:::alarm/slow",
+        ),
+        resource("cloudwatch", "metric-stream", "metrics"),
+        about(scaling("scalable-target", "table/orders"), "scales", table),
+        about(scaling("scalable-target", "table/gone"), "scales", "gone"),
+        about(scaling("scaling-policy", "busy"), "scales", table),
+        scaling("scaling-policy", "of-something-else"),
+        scaling("scheduled-action", "at-night"),
+        resource("sqs", "queue", "jobs"),
+        resource("sns", "topic", "on-call"),
+        resource("dynamodb", "table", "orders"),
+        about(alarm("cpu"), "watches", "arn:aws:rds:::db-cluster/main"),
+        resource("rds", "db-cluster", "main"),
+        about(alarm("cpu-2"), "watches", "arn:aws:rds:::db-cluster/in-use"),
+        about(
+            resource("lambda", "function", "app"),
+            "mentions",
+            "arn:aws:rds:::db-cluster/in-use",
+        ),
+        resource("rds", "db-cluster", "in-use"),
+    ];
+    let copy = Copy::write("ask-alarms", all, Status::Ok);
+    let text = open(&copy).unused(None).unwrap();
+    assert_eq!(
+        section(&text, "Nothing in this copy uses these:"),
+        [
+            "- dynamodb/table: orders",
+            "- lambda/function: app",
+            "- sqs/queue: jobs"
+        ]
+    );
+    assert_eq!(
+        section(&text, GONE),
+        [
+            "- application-autoscaling/scalable-target/table/gone: gone",
+            "- cloudwatch/alarm/old: gone-queue"
+        ]
+    );
+    assert!(!text.contains("own-metric"), "{text}");
+    // They are still shown, because they make no sense without it.
+    let text = used_by(&copy, "dynamodb/table/orders");
+    assert_eq!(
+        section(&text, "Used by:"),
+        [
+            "- scales: application-autoscaling/scalable-target/table/orders, \
+          application-autoscaling/scaling-policy/busy"
+        ]
+    );
+    // So they do not take away the doubt.
+    for (name, doubt) in [
+        ("dynamodb/table/orders", "nothing found"),
+        (
+            "rds/db-cluster/main",
+            "nothing found, but programs may know its address",
+        ),
+    ] {
+        let line = format!("None of these is a use. Other than that: {doubt}\n");
+        let text = used_by(&copy, name);
+        assert!(text.contains(&line), "{text}");
+        assert!(show(&copy, name).contains(&line), "{name}");
+    }
+    assert!(!used_by(&copy, "topic/on-call").contains("None of these"));
+    assert!(!used_by(&copy, "rds/db-cluster/in-use").contains("None of these"));
+    let text = used_by(&copy, "alarm/slow");
+    let all = "- watches: cloudwatch/composite-alarm/all, sqs/queue/jobs";
+    assert_eq!(section(&text, "Used by:"), [all]);
+    // A composite alarm needs it, and nobody asks whether an alarm or a policy is used.
+    for name in ["alarm/slow", "scaling-policy/busy"] {
+        assert!(!used_by(&copy, name).contains("None of these"), "{name}");
+    }
+}
+
+/// `used-by` and `unused` have to say the same.
+#[test]
+fn own_nodes_and_parts_are_no_use_for_used_by_either() {
+    let about = |mut from: RawResource, kind: &str, to: &str| {
+        link(&mut from, kind, to);
+        from
+    };
+    let vpc = "arn:aws:ec2:::vpc/main";
+    let mut routes = about(resource("ec2", "route-table", "public"), "in_network", vpc);
+    link(
+        &mut routes,
+        "routes_to",
+        "arn:aws:ec2:::internet-gateway/out",
+    );
+    let all = vec![
+        resource("rds", "db-cluster", "orders"),
+        about(
+            resource("rds", "db-instance", "orders-1"),
+            "member_of",
+            "arn:aws:rds:::db-cluster/orders",
+        ),
+        resource("ec2", "vpc", "main"),
+        routes,
+        about(
+            resource("ec2", "internet-gateway", "out"),
+            "attached_to",
+            vpc,
+        ),
+    ];
+    let copy = Copy::write("ask-own-nodes", all, Status::Ok);
+    let unused = open(&copy).unused(None).unwrap();
+    for (name, shown) in [("db-cluster/orders", "orders"), ("vpc/main", "main")] {
+        assert!(unused.contains(shown), "{unused}");
+        let text = used_by(&copy, name);
+        assert!(text.contains("None of these is a use."), "{text}");
+    }
+    let text = used_by(&copy, "db-cluster/orders");
+    assert!(text.contains("programs may know its address"), "{text}");
+}
+
+/// Two APIs can have one name. Neither is gone.
+#[test]
+fn a_shared_name_is_not_shown_as_gone() {
+    let mut alarm = resource("cloudwatch", "alarm", "errors");
+    link(&mut alarm, "watches", "shop-api");
+    alarm.links.last_mut().unwrap().by_wildcard = true;
+    let mut old = resource("cloudwatch", "alarm", "old");
+    link(&mut old, "watches", "gone-api");
+    let copy = Copy::write("ask-shared-name", vec![alarm, old], Status::Ok);
+    let text = show(&copy, "alarm/errors");
+    assert!(text.contains("- watches: shop-api\n"), "{text}");
+    let text = show(&copy, "alarm/old");
+    assert!(
+        text.contains("- watches: gone-api (not in this copy)\n"),
+        "{text}"
+    );
+    let text = copy.read("COVERAGE.md");
+    let (gone, open) = text
+        .split("## Links to things that were not collected")
+        .nth(1)
+        .unwrap()
+        .split_once("## Links with a wildcard")
+        .unwrap();
+    assert!(
+        gone.contains("gone-api") && !gone.contains("shop-api"),
+        "{text}"
+    );
+    assert!(open.contains("shop-api"), "{text}");
 }

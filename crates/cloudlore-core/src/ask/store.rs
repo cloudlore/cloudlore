@@ -7,9 +7,9 @@ use rusqlite::params;
 use super::maybe_users::MaybeUsers;
 use super::permissions::IS_PART;
 use super::statement::Statement;
-use super::unused::is_by_address;
+use super::unused::is_gone;
 use super::{Copy, POLICY_KINDS, is_aws_own};
-use crate::database::{USER, not_used};
+use crate::database::not_used;
 
 /// Names in one cell of the view `unused`.
 const MAX_STORED_NAMES: usize = 20;
@@ -79,17 +79,12 @@ impl Copy {
         let mut users_of = MaybeUsers::new(&statements, self.by_wildcard()?);
         let missing = self.attached_to_missing()?;
         let shared = self.shared()?;
-        let rules_on = self.rules_on()?;
         let mut insert = self.db.prepare("INSERT INTO not_used VALUES (?1, ?2)")?;
         for resource in self.resources(&format!("?1 = '' AND {}", not_used()), "")? {
             let kind = resource.full_kind();
-            let who = if is_by_address(&kind, missing.contains_key(&resource.id)) {
-                Some("programs that know its address".to_owned())
-            } else if rules_on.contains(&resource.id) {
-                Some("events or its schedule".to_owned())
-            } else if kind == USER {
-                Some("whoever logs in as this user".to_owned())
-            } else {
+            let mut reasons = self.on_its_own(&resource)?;
+            reasons.retain(|one| !is_gone(one, &kind, missing.contains_key(&resource.id)));
+            let who = if reasons.is_empty() {
                 let missing = missing.get(&resource.id).into_iter().flatten();
                 let mut who: Vec<String> = missing
                     .map(|to| format!("{to} (not in this copy)"))
@@ -105,6 +100,9 @@ impl Copy {
                     who.push(format!("and {more} more"));
                 }
                 (!who.is_empty()).then(|| who.join(","))
+            } else {
+                let who = reasons.iter().map(|reason| reason.user(str::to_owned));
+                Some(who.collect::<Vec<_>>().join(","))
             };
             insert.execute(params![resource.id, who])?;
         }

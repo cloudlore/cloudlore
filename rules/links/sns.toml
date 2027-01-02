@@ -54,3 +54,74 @@ kind = "assumes_role"
 type = "topic"
 field = "GetTopicAttributes.Attributes.SQSFailureFeedbackRoleArn"
 kind = "assumes_role"
+
+# With such a role, SNS writes what became of each message. AWS names the log groups.
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.ApplicationSuccessFeedbackRoleArn"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:sns/{region}/{account}/{name}"
+if_found = true
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.ApplicationFailureFeedbackRoleArn"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:sns/{region}/{account}/{name}/Failure"
+if_found = true
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.FirehoseSuccessFeedbackRoleArn"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:sns/{region}/{account}/{name}"
+if_found = true
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.FirehoseFailureFeedbackRoleArn"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:sns/{region}/{account}/{name}/Failure"
+if_found = true
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.HTTPSuccessFeedbackRoleArn"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:sns/{region}/{account}/{name}"
+if_found = true
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.HTTPFailureFeedbackRoleArn"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:sns/{region}/{account}/{name}/Failure"
+if_found = true
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.LambdaSuccessFeedbackRoleArn"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:sns/{region}/{account}/{name}"
+if_found = true
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.LambdaFailureFeedbackRoleArn"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:sns/{region}/{account}/{name}/Failure"
+if_found = true
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.SQSSuccessFeedbackRoleArn"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:sns/{region}/{account}/{name}"
+if_found = true
+
+[[link]]
+type = "topic"
+field = "GetTopicAttributes.Attributes.SQSFailureFeedbackRoleArn"
+kind = "logs_to"
+arn = "arn:aws:logs:{region}:{account}:log-group:sns/{region}/{account}/{name}/Failure"
+if_found = true

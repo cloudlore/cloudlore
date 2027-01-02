@@ -234,7 +234,7 @@ pub(crate) fn response(protocol: &Protocol, call: &Call, body: &[u8]) -> Result<
             Ok(Value::Object(Map::new()))
         }
         Protocol::AwsJson { .. } | Protocol::RestJson => match serde_json::from_slice(body) {
-            Ok(value @ Value::Object(_)) => Ok(value),
+            Ok(value @ Value::Object(_)) if !is_error(&value) => Ok(value),
             _ => Err(Unreadable),
         },
         Protocol::AwsQuery { .. } => xml(body, protocol)?
@@ -252,6 +252,8 @@ pub(crate) fn response(protocol: &Protocol, call: &Call, body: &[u8]) -> Result<
             Value::Object(root) if root.len() == 1 => match root.into_iter().next() {
                 // S3 can say that it worked, and then find a problem.
                 Some((name, _)) if name == "Error" => Err(Unreadable),
+                // The page of a proxy, such as one to sign in.
+                Some((name, _)) if name.eq_ignore_ascii_case("html") => Err(Unreadable),
                 Some((_, value @ Value::Object(_))) => Ok(value),
                 // Nothing is set.
                 Some((_, Value::String(text))) if text.trim().is_empty() => {
@@ -265,17 +267,15 @@ pub(crate) fn response(protocol: &Protocol, call: &Call, body: &[u8]) -> Result<
 }
 
 /// The error code, such as `AccessDenied`. Never the message, which can quote user data.
-/// `error_type` is the `x-amzn-errortype` response header, which only REST JSON uses.
+/// `error_type` is the `x-amzn-errortype` response header, which only the JSON formats use.
 pub(crate) fn error_code(
     protocol: &Protocol,
     error_type: Option<&str>,
     body: &[u8],
 ) -> Option<String> {
     match protocol {
-        Protocol::AwsJson { .. } => {
-            let value: Value = serde_json::from_slice(body).ok()?;
-            json_code(value.get("__type")?.as_str()?)
-        }
+        // AWS's protocol allows all three places.
+        Protocol::AwsJson { .. } => body_code(body).or_else(|| error_type.and_then(json_code)),
         Protocol::AwsQuery { .. } | Protocol::Ec2Query { .. } | Protocol::RestXml { .. } => {
             let value = xml(body, protocol).ok()?;
             [
@@ -286,14 +286,24 @@ pub(crate) fn error_code(
             .iter()
             .find_map(|path| valid_code(value.pointer(path)?.as_str()?))
         }
-        Protocol::RestJson => error_type.and_then(json_code).or_else(|| {
-            let value: Value = serde_json::from_slice(body).ok()?;
-            // Not `Type`: Lambda uses it to say whose fault it was, such as "User".
-            ["__type", "code"]
-                .iter()
-                .find_map(|field| json_code(value.get(field)?.as_str()?))
-        }),
+        Protocol::RestJson => error_type.and_then(json_code).or_else(|| body_code(body)),
     }
+}
+
+fn body_code(body: &[u8]) -> Option<String> {
+    let value: Value = serde_json::from_slice(body).ok()?;
+    // Not `Type`: Lambda uses it to say whose fault it was, such as "User".
+    ["__type", "code"]
+        .iter()
+        .find_map(|field| json_code(value.get(field)?.as_str()?))
+}
+
+/// An error that came with a status that says that all is well. `__type` alone is no sign of one,
+/// because AWS may also write the name of a structure there.
+fn is_error(answer: &Value) -> bool {
+    let name = answer.get("__type").and_then(Value::as_str);
+    name.and_then(json_code)
+        .is_some_and(|name| name.ends_with("Exception") || name.ends_with("Error"))
 }
 
 /// `com.amazonaws.sqs#QueueDoesNotExist:http://...` becomes `QueueDoesNotExist`.
@@ -828,6 +838,46 @@ mod tests {
             error_code(&s3, None, body).as_deref(),
             Some("NoSuchBucketPolicy")
         );
+    }
+
+    /// A proxy or a broken service can say that all is well, and then send something else.
+    #[test]
+    fn what_is_no_answer_is_not_taken_for_settings() {
+        let s3 = Protocol::RestXml {
+            lists: BTreeMap::new(),
+            repeated: Vec::new(),
+        };
+        for page in [
+            "<html><head><title>Sign in</title></head><body>CANARY</body></html>",
+            "<!DOCTYPE html><HTML><BODY>CANARY</BODY></HTML>",
+            "<Error><Code>InternalError</Code></Error>",
+        ] {
+            assert!(response(&s3, &get_x(), page.as_bytes()).is_err(), "{page}");
+        }
+        for protocol in [json_format(), Protocol::RestJson] {
+            let read = |body: &str| response(&protocol, &get_x(), body.as_bytes());
+            assert!(read(r#"{"__type": "ThrottlingException"}"#).is_err());
+            assert!(read(r#"{"__type": "com.x#InternalServerError", "message": ""}"#).is_err());
+            assert!(read(r#"{"__type": "com.x#Settings", "A": 1}"#).is_ok());
+        }
+    }
+
+    /// The protocol allows all three.
+    #[test]
+    fn json_errors_are_read_from_each_place() {
+        let code = |header, body: &str| error_code(&json_format(), header, body.as_bytes());
+        let wanted = Some("ThrottlingException");
+        assert_eq!(
+            code(None, r#"{"code": "ThrottlingException"}"#).as_deref(),
+            wanted
+        );
+        for body in ["{}", "", r#"{"code": 400}"#] {
+            let header = Some("ThrottlingException:http://internal.amazon.com/");
+            assert_eq!(code(header, body).as_deref(), wanted, "{body}");
+        }
+        let body = r#"{"__type": "com.x#ThrottlingException", "code": "Other"}"#;
+        assert_eq!(code(Some("Third"), body).as_deref(), wanted);
+        assert_eq!(code(Some("not a code CANARY"), "{}"), None);
     }
 
     #[test]

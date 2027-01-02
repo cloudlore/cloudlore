@@ -19,6 +19,10 @@ fn a_secret_in_base64_is_found_in_the_middle_of_a_text() {
         base64(&[
             0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 75, 76, 74, 6, 0, 1, 2, 3,
         ]),
+        // Made on a Mac
+        base64(&[
+            0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 19, 75, 76, 74, 6, 0, 1, 2, 3,
+        ]),
         folded,
     ] {
         let text = format!("echo {code} | base64 -d > /c");
@@ -34,6 +38,34 @@ fn a_secret_in_base64_is_found_in_the_middle_of_a_text() {
         "SELECT 1 FROM orders",
     ] {
         let text = format!("echo {} | base64 -d", base64(plain.as_bytes()));
+        assert_eq!(hider.text(&text).as_str(), text);
+    }
+}
+
+/// PowerShell takes a command in UTF-16, and a program can write a few bytes that are no text.
+#[test]
+fn a_secret_in_base64_is_found_in_other_encodings() {
+    let hider = Hider::new(Vec::new()).unwrap();
+    let utf16 =
+        |text: &str| -> Vec<u8> { text.encode_utf16().flat_map(u16::to_le_bytes).collect() };
+    let text = format!("$env:DB_PASSWORD='{SECRET}'; ./run.ps1");
+    let latin = [b"caf\xe9 password=", SECRET.as_bytes()].concat();
+    for bytes in [
+        utf16(&text),
+        latin,
+        format!("user=ann password={SECRET}\0").into_bytes(),
+        format!("\u{1}user=ann\u{2}password={SECRET}").into_bytes(),
+    ] {
+        let code = base64(&bytes);
+        let text = format!("powershell -EncodedCommand {code}");
+        let wanted = "powershell -EncodedCommand [hidden]";
+        assert_eq!(hider.text(&text).as_str(), wanted, "{code}");
+    }
+    // What has no secret stays, and so does what is no text.
+    let mut picture = format!("password={SECRET}").into_bytes();
+    picture.extend((128..=255).chain(0..32));
+    for bytes in [utf16("Get-ChildItem -Path C:\\logs"), picture] {
+        let text = format!("powershell -EncodedCommand {}", base64(&bytes));
         assert_eq!(hider.text(&text).as_str(), text);
     }
 }

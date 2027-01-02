@@ -2,6 +2,8 @@
 
 mod addresses;
 mod hints;
+mod renewal;
+mod sources;
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -36,7 +38,7 @@ fn run(config: &str, variables: &[(&str, &str)], arguments: &[&str]) -> Output {
 }
 
 fn command(home: &Path, config: &str, variables: &[(&str, &str)]) -> Command {
-    fs::create_dir(home.join(".aws")).unwrap();
+    fs::create_dir_all(home.join(".aws")).unwrap();
     fs::write(home.join(".aws/config"), config).unwrap();
     let mut command = cloudlore(home, "");
     // Only the profile may log in.

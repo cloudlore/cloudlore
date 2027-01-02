@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use serde_json::Value;
 
-use super::links::Direction;
+use super::links::{Direction, NoLinks};
 use super::own_access::{about_part, own_access};
 use super::text::json;
 use super::{AskError, Copy, Resource};
@@ -84,11 +84,15 @@ impl Copy {
         } else {
             "nothing found"
         };
+        let none = NoLinks {
+            none: none.to_owned(),
+            ..NoLinks::default()
+        };
         text.push_str(&self.last_use(resource)?);
-        self.links(&mut text, resource, Direction::Uses, none)?;
+        self.links(&mut text, resource, Direction::Uses, &none)?;
         self.allowed(&mut text, resource)?;
         let network = self.network(resource)?;
-        let none = network.hint(&self.doubts(resource, &network)?, "ask `used-by`");
+        let none = self.no_links(resource, &network, "ask `used-by`")?;
         self.links(&mut text, resource, Direction::UsedBy, &none)?;
         text.push_str("Whose policies allow access to it: ask `used-by`.\n");
         Ok(text)
@@ -97,7 +101,7 @@ impl Copy {
     pub(super) fn used_by_one(&self, resource: &Resource) -> Result<String, AskError> {
         let mut text = self.header(resource)?;
         let network = self.network(resource)?;
-        let none = network.hint(&self.doubts(resource, &network)?, "see below");
+        let none = self.no_links(resource, &network, "see below")?;
         self.links(&mut text, resource, Direction::UsedBy, &none)?;
         text.push_str(&self.last_use(resource)?);
         text.push_str(&network.text);
@@ -156,6 +160,10 @@ impl Copy {
 
     fn cut_note(&self, text: &mut String, resource: &Resource) {
         let file = self.folder.join(&resource.path).join("config.json");
-        let _ = writeln!(text, "CUT HERE, the rest is in {}", file.display());
+        let _ = writeln!(
+            text,
+            "CUT HERE, the rest is in {}",
+            value(&file.to_string_lossy())
+        );
     }
 }

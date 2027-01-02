@@ -49,12 +49,12 @@ pub(super) const FORMATS: &[(&str, &str)] = &[
     ),
     // GitLab, npm, PyPI, Docker, Hugging Face, DigitalOcean, Shopify, Grafana, SendGrid, Vault
     (
-        r"\bgl(?:pat|dt|rt|cbt|ptt|ft|soat)-[A-Za-z0-9_-]{16,}",
+        r"\bgl(?:pat|dt|rt|cbt|ptt|ft|soat|agent|imt|ffct|oas)-[A-Za-z0-9_-]{16,}",
         HIDDEN,
     ),
     (r"\bnpm_[A-Za-z0-9]{30,}", HIDDEN),
     (r"\bpypi-[A-Za-z0-9_-]{40,}", HIDDEN),
-    (r"\bdckr_pat_[A-Za-z0-9_-]{16,}", HIDDEN),
+    (r"\bdckr_[op]at_[A-Za-z0-9_-]{16,}", HIDDEN),
     (r"\bhf_[A-Za-z0-9]{30,}", HIDDEN),
     (r"\bdo[opr]_v1_[a-f0-9]{32,}", HIDDEN),
     (r"\bshp(?:at|ca|pa|ss)_[A-Fa-f0-9]{32,}", HIDDEN),
@@ -124,12 +124,18 @@ pub(super) const FORMATS: &[(&str, &str)] = &[
     (r"\br8_[A-Za-z0-9]{37}\b", HIDDEN),
     (r"\b(?:xai|pplx)-[A-Za-z0-9]{40,}", HIDDEN),
     (r"\bnvapi-[A-Za-z0-9_-]{40,}", HIDDEN),
-    (r"\bCCIPAT_[A-Za-z0-9_]{30,}", HIDDEN),
+    (r"\bCCI(?:PAT|PRJ)_[A-Za-z0-9_]{30,}", HIDDEN),
     (r"\bdt0[a-z][0-9]{2}\.[A-Z0-9]{24}\.[A-Z0-9]{64}", HIDDEN),
     (r"\brubygems_[a-f0-9]{48}", HIDDEN),
     (r"\boy2[a-z0-9]{43}\b", HIDDEN),
     (r"\bAKC[A-Za-z0-9]{60,}", HIDDEN),
     (r"\bpat-(?:na|eu|ap)[0-9]-[a-f0-9-]{36}", HIDDEN),
+    // Sonar, 1Password, Pinecone, Mapbox and Buildkite
+    (r"\bsq[upa]_[a-f0-9]{40}\b", HIDDEN),
+    (r"\bops_eyJ[A-Za-z0-9_=+/-]{100,}", HIDDEN),
+    (r"\bpcsk_[A-Za-z0-9]{4,}_[A-Za-z0-9]{40,}", HIDDEN),
+    (r"\bsk\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{16,}", HIDDEN),
+    (r"\bbk[a-z]{2}_[a-f0-9]{40,}", HIDDEN),
     // Square, Mailchimp, Mailgun, Heroku, Artifactory, Azure, PostHog, Airtable, Render, Netlify, Fly
     // and LangSmith
     (r"\bEAAA[A-Za-z0-9_-]{60}", HIDDEN),

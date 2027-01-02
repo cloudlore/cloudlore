@@ -1,0 +1,22 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-29.
+
+[[call]]
+name = "cloudwatch:DescribeAlarms"
+approved = true
+returns = "All alarms: what each one watches, its threshold, and what it starts or tells. Also why it is in its present state, with the last values of the metric, which cloudlore hides before saving. Descriptions and queries are free text, scanned before saving."
+
+[[call]]
+name = "cloudwatch:ListMetricStreams"
+approved = true
+returns = "The names of all metric streams."
+
+[[call]]
+name = "cloudwatch:GetMetricStream"
+approved = true
+returns = "The settings of a metric stream: which metrics it sends, where to and with which role. No metrics."
+
+[[call]]
+name = "cloudwatch:ListTagsForResource"
+approved = true
+returns = "The tags of an alarm or a metric stream. Free text, scanned before saving."

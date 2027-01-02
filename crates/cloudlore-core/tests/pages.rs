@@ -487,7 +487,7 @@ fn what_a_wildcard_allows_may_be_used() {
             "third",
             "app",
             "mail",
-            "main"
+            "main unknown, because deleting it also deletes what it made"
         ]
     );
     let sql = "SELECT count(*) FROM access WHERE to_ref GLOB 'arn:*'";
@@ -698,7 +698,15 @@ fn the_guide_explains_every_kind_in_the_link_rules() {
             .flatten()
         {
             let kind = rule["kind"].as_str().unwrap();
-            assert!(guide.contains(&format!("- `{kind}`: ")), "{kind}");
+            let has_kind = |line: &str| {
+                let names = line
+                    .strip_prefix("- ")
+                    .and_then(|line| line.split_once(": "));
+                names.is_some_and(|(names, _)| {
+                    names.split(", ").any(|name| name == format!("`{kind}`"))
+                })
+            };
+            assert!(guide.lines().any(has_kind), "{kind}");
             checked += 1;
         }
     }
@@ -793,4 +801,96 @@ fn a_list_of_links_says_that_more_can_be_missing() {
     assert!(!used_by(&copy).contains("There can be more"));
     let index = copy.read("aws/000000000000/us-east-1/iam/index.md");
     assert!(!index.contains("--only"), "{index}");
+}
+
+/// As in `used-by`. Each network has a route table of its own, whether or not anything runs there.
+#[test]
+fn own_parts_do_not_count_as_a_use_on_the_page() {
+    let vpc = "arn:aws:ec2:::vpc/net";
+    let page = |name: &str, other: Option<&str>| {
+        let mut all = vec![resource("ec2", "vpc", "net")];
+        let mut table = resource("ec2", "route-table", "main");
+        link(&mut table, "in_network", vpc);
+        all.push(table);
+        if let Some(other) = other {
+            let mut server = resource("ec2", "instance", other);
+            link(&mut server, "in_network", vpc);
+            all.push(server);
+        }
+        let copy = Copy::write(name, all, Status::Ok);
+        copy.read("aws/000000000000/us-east-1/ec2/vpc/net/summary.md")
+    };
+    let alone = page("pages-own-part", None);
+    assert!(
+        alone.contains("\n## Used by (0)\n\nNothing found"),
+        "{alone}"
+    );
+    assert!(
+        alone.contains("None of these is a use.\n\n- in_network: route-table [main]"),
+        "{alone}"
+    );
+    let used = page("pages-own-part-used", Some("web"));
+    assert!(
+        used.contains("\n## Used by (1)\n\n- in_network: instance [web]"),
+        "{used}"
+    );
+}
+
+/// Application Auto Scaling makes alarms by itself, so a table that nothing uses can have several.
+#[test]
+fn an_alarm_or_a_stack_does_not_count_as_a_use() {
+    let table = "arn:aws:dynamodb:::table/visits";
+    let about = |service: &str, kind: &str, name: &str, how: &str| {
+        let mut one = resource(service, kind, name);
+        link(&mut one, how, table);
+        one
+    };
+    let all = |more: Vec<RawResource>| {
+        let mut all = vec![
+            resource("dynamodb", "table", "visits"),
+            about("cloudwatch", "alarm", "high", "watches"),
+            about("application-autoscaling", "scalable-target", "t", "scales"),
+            about("cloudformation", "stack", "app", "contains"),
+        ];
+        all.extend(more);
+        all
+    };
+    let users = |copy: &Copy| {
+        let guide = copy.read("AGENTS.md");
+        let title = "-- What uses it, directly or through something else\n";
+        let (_, query) = guide.split_once(title).unwrap();
+        let (query, _) = query.split_once("\n-- ").unwrap();
+        let query = query.replace("TYPE", "table").replace("NAME", "visits");
+        let query = query.replace("r.type, r.name", "r.type || '/' || r.name AS one");
+        let mut users = rows(&copy.db(), &query);
+        users.retain(|user| user != "table/visits");
+        users
+    };
+    let folder = "aws/000000000000/us-east-1/dynamodb";
+    let copy = Copy::write("pages-no-use", all(Vec::new()), Status::Ok);
+    let unused = rows(&copy.db(), "SELECT name FROM unused WHERE type = 'table'");
+    assert_eq!(unused, ["visits"]);
+    assert_eq!(users(&copy), [""; 0]);
+    let page = copy.read(&format!("{folder}/table/visits/summary.md"));
+    let text = "\n## Used by (0)\n\nNothing found.\n\n## Own parts, and what made, scales or watches it (3)\n\n\
+        None of these is a use.\n\n- contains: stack [";
+    assert!(page.contains(text), "{page}");
+    assert!(page.contains("\n- watches: alarm [high]"), "{page}");
+    let index = copy.read(&format!("{folder}/index.md"));
+    assert!(index.contains("| 0 | 0 |\n"), "{index}");
+
+    // What a stack uses itself, and what a group of servers holds, still counts.
+    let more = vec![
+        about("lambda", "function", "f", "reads_from"),
+        about("autoscaling", "group", "g", "contains"),
+        about("cloudformation", "stack", "other", "assumes_role"),
+    ];
+    let copy = Copy::write("pages-use", all(more), Status::Ok);
+    let mut users = users(&copy);
+    users.sort();
+    assert_eq!(users, ["function/f", "group/g", "stack/other"]);
+    let page = copy.read(&format!("{folder}/table/visits/summary.md"));
+    assert!(page.contains("\n## Used by (3)\n"), "{page}");
+    let index = copy.read(&format!("{folder}/index.md"));
+    assert!(index.contains("| 0 | 3 |\n"), "{index}");
 }

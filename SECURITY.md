@@ -15,7 +15,7 @@ You get an answer within 7 days. Only the newest version gets fixes.
 - A question to the copy changes it, or reads another file
 - A sync deletes or changes a file that you made
 
-A password in a plain sentence, such as the description "the password is hunter2", is hidden if it stands next to a word such as "password" and does not look like a word or a name. "The password is sunshine" stays visible, and that is a known limit. Behind "token" or "secret", the name of one is more likely, so there the value has to look like a program made it. If cloudlore misses a common format, that is a bug worth reporting.
+A password in a plain sentence, such as the description "the password is hunter2", is hidden if it stands next to a word such as "password" and does not look like a word or a name. "The password is sunshine" stays visible, and that is a known limit. Behind "token" or "secret", the name of one is more likely, so there the value has to look like a program made it. On a line that only has a name such as `password:` and a value, all of the value is hidden, also with spaces, quotes and commas in it. A password that has one more name and a value in it, as in `x;port=80`, is cut there, and that is a known limit. If cloudlore misses a common format, that is a bug worth reporting.
 
 cloudlore does not look for secrets in the name, ID or ARN of a resource. A resource named `password=example` keeps that name in the copy, because links and lookups need the real one. That is a known limit too.
 
@@ -28,10 +28,10 @@ Every release must pass a test for each of these. If one fails, we do not ship.
 | Guarantee | How we enforce it | How we test it |
 |---|---|---|
 | It only sends reviewed read calls | The allowlist is built into the binary and checked at the one place that sends requests. Strict mode adds a read-only role. | Run it with credentials that can write, and confirm it never sends a call that is not on the list |
-| It never requests secret values | Calls that return secrets, credentials or stored data are blocked in the code. Strict mode also denies them in the policy we provide. `check-plan.sh` fails if that policy allows a call that cloudlore does not use and that returns a field AWS marks as sensitive. | Confirm that no such call is ever sent |
+| It never makes a call whose purpose is to return a secret, a login or stored data | Such calls are blocked in the code. Strict mode also denies them in the policy we provide. Some calls for settings have a secret among the other fields, and AWS offers no way to leave it out. Examples are the environment variables of a function, the secret of an app in Cognito (`DescribeUserPoolClient`, `DescribeIdentityProvider`, `DescribeIdentityPool`) and the token of a Firehose destination (`DescribeDeliveryStream`). Those fields are removed in memory, see the next row. `check-plan.sh` fails if that policy allows a call that cloudlore does not use and that returns a field AWS marks as sensitive. | Confirm that no such call is ever sent |
 | Known secret locations are never written to disk | Values are removed in memory, before anything is saved | Plant fake secrets in every known location, then search the whole output for them |
 | It only talks to AWS | No telemetry, no automatic updates, no other servers. Logging in uses AWS's own `aws-config` crate, which may contact AWS's login services by itself. Those login calls are not on our allowlist. A profile or variable that sets another address is refused before anything is sent. So is one that takes the login from an address that is neither on this machine nor the fixed one of EC2 or a container. If the user has set a proxy, requests go through it, still encrypted. The login from a metadata service is not encrypted, so it never goes through a proxy. | Record all network traffic during a sync |
-| It never saves AWS credentials | It uses the user's existing AWS login and keeps credentials in memory only. AWS's `aws-config` crate can renew the login of `aws sso login` or `aws login`, and then updates the file in `~/.aws` where the AWS CLI keeps it. cloudlore itself writes nothing there. | Search output, logs and error messages for test credentials |
+| It never saves AWS credentials | It uses the user's existing AWS login and keeps credentials in memory only. If the login ends during a sync, cloudlore asks the same source for new keys. It only goes on if `sts:GetCallerIdentity` says that they are of the same account and the same role or user. AWS's `aws-config` crate can renew the login of `aws sso login` or `aws login`, and then updates the file where the AWS CLI keeps it, in `~/.aws` or in the folder that `AWS_LOGIN_CACHE_DIRECTORY` names. cloudlore itself writes nothing there. | Search output, logs and error messages for test credentials |
 | AWS data cannot write outside the output folder | Resource names are treated as hostile and cleaned before they become file names | Automated tests with malicious names, such as `../../.ssh/config` |
 
 ## What cloudlore protects against, and what not
@@ -71,7 +71,8 @@ It expects that people who can name or tag things in your account may be hostile
 Each release has `SHA256SUMS`, and GitHub signs a statement about which commit and workflow built each file:
 
 ```bash
-gh attestation verify cloudlore-0.1.0-aarch64-apple-darwin.tar.gz --repo cloudlore/cloudlore
+gh attestation verify cloudlore-0.1.0-aarch64-apple-darwin.tar.gz --repo cloudlore/cloudlore \
+  --signer-workflow cloudlore/cloudlore/.github/workflows/release.yml --source-ref refs/tags/v0.1.0
 ```
 
 That proves where the file comes from, not that the code is good. `THIRD-PARTY.txt` in each download lists every library in it.

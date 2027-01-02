@@ -412,3 +412,96 @@ type = "stack"
 field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Events::Rule].PhysicalResourceId"
 kind = "contains"
 arn = "arn:aws:events:{region}:{account}:rule/{}"
+
+# These are identified by an ID or an ARN again. The ID of a scalable target and of everything in WAF has
+# parts in another order than the ARN, so these only appear in config.json.
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::ApplicationAutoScaling::ScalingPolicy].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Cognito::IdentityPool].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Cognito::UserPool].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Cognito::UserPoolClient].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EFS::AccessPoint].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EFS::FileSystem].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::EFS::MountTarget].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Kinesis::StreamConsumer].PhysicalResourceId"
+kind = "contains"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::CloudWatch::Alarm].PhysicalResourceId"
+kind = "contains"
+names = "cloudwatch/alarm"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::CloudWatch::CompositeAlarm].PhysicalResourceId"
+kind = "contains"
+names = "cloudwatch/composite-alarm"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::CloudWatch::MetricStream].PhysicalResourceId"
+kind = "contains"
+names = "cloudwatch/metric-stream"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Kinesis::Stream].PhysicalResourceId"
+kind = "contains"
+names = "kinesis/stream"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::KinesisFirehose::DeliveryStream].PhysicalResourceId"
+kind = "contains"
+names = "firehose/delivery-stream"
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Scheduler::ScheduleGroup].PhysicalResourceId"
+kind = "contains"
+names = "scheduler/schedule-group"
+
+# Two groups can have a schedule with one name, and two user pools a provider. Then this says nothing.
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Scheduler::Schedule].PhysicalResourceId"
+kind = "contains"
+names = "scheduler/schedule"
+if_found = true
+
+[[link]]
+type = "stack"
+field = "ListStackResources.StackResourceSummaries[ResourceType=AWS::Cognito::UserPoolIdentityProvider].PhysicalResourceId"
+kind = "contains"
+names = "cognito-idp/identity-provider"
+if_found = true

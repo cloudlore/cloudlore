@@ -79,10 +79,15 @@ fn refused(home: &Path, query: &str) -> String {
 }
 
 fn fails(home: &Path, args: &[&str]) -> String {
+    String::from_utf8(failed(home, args, Stdio::piped())).unwrap()
+}
+
+/// What it wrote to `stderr`, if that is a pipe of its own.
+fn failed(home: &Path, args: &[&str], stderr: Stdio) -> Vec<u8> {
     let mut child = cloudlore(home, "http://127.0.0.1:9")
         .args(args)
         .stdout(Stdio::null())
-        .stderr(Stdio::piped())
+        .stderr(stderr)
         .spawn()
         .unwrap();
     // On a slow computer it can take longer than cloudlore allows, but never this long.
@@ -96,7 +101,7 @@ fn fails(home: &Path, args: &[&str]) -> String {
     }
     let output = child.wait_with_output().unwrap();
     assert_eq!(output.status.code(), Some(1), "{args:?}");
-    String::from_utf8(output.stderr).unwrap()
+    output.stderr
 }
 
 #[test]
@@ -110,17 +115,33 @@ fn a_query_that_never_ends_is_stopped() {
 }
 
 /// SQLite can only stop between two steps, and this is one. It would need many minutes.
+const ENDLESS_STEP: &str = "WITH t(x) AS (SELECT hex(zeroblob(4000000)))
+    SELECT instr(x, substr(x, 1, 4000000) || '1') FROM t";
+
 #[test]
 fn a_single_function_that_never_ends_is_stopped() {
     let (home, aws) = (TempDir::new(), account());
     text(&sync(home.path(), &aws.url));
-    let query = "WITH t(x) AS (SELECT hex(zeroblob(4000000)))
-        SELECT instr(x, substr(x, 1, 4000000) || '1') FROM t";
-    let error = refused(home.path(), query);
+    let error = refused(home.path(), ENDLESS_STEP);
     assert!(
         error.starts_with("Error: the query took longer than 20 seconds"),
         "{error}"
     );
+}
+
+/// As after an agent is gone. Then nobody is left to stop the query.
+#[test]
+fn an_error_that_nobody_reads_still_ends_the_program() {
+    let (home, aws) = (TempDir::new(), account());
+    text(&sync(home.path(), &aws.url));
+    for args in [
+        ["show", "jobs", "--from", "nowhere"],
+        ["sql", ENDLESS_STEP, "--from", "out"],
+    ] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        failed(home.path(), &args, writer.into());
+    }
 }
 
 /// Somebody can hand over a copy that keeps every command busy.
@@ -158,9 +179,45 @@ fn a_query_that_needs_too_much_memory_is_stopped() {
             values.join(", ")
         )
     };
-    let error = refused(home.path(), &query(90_000));
-    assert!(error.contains("out of memory"), "{error}");
+    let values = vec!["hex(zeroblob(4500000))"; 60].join(", ");
+    let numbers = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)";
+    for large in [
+        query(90_000),
+        format!("SELECT {values}"),
+        // SQLite would else put a large sort into a file, and nothing limits that one.
+        format!(
+            "{numbers} SELECT length(x) FROM (SELECT randomblob(1000000) AS x FROM n ORDER BY x)
+            LIMIT 1"
+        ),
+        format!(
+            "{numbers} SELECT length(group_concat(x))
+            FROM (SELECT zeroblob(9000000) || i AS x FROM n ORDER BY x)"
+        ),
+    ] {
+        let error = refused(home.path(), &large);
+        assert!(error.contains("out of memory"), "{large}: {error}");
+    }
     text(&run(home.path(), &["sql", &query(90), "--from", "out"]));
+}
+
+/// The examples in `AGENTS.md` start with a comment.
+#[test]
+fn a_query_may_start_with_a_comment() {
+    let (home, aws) = (TempDir::new(), account());
+    text(&sync(home.path(), &aws.url));
+    let query = "-- All names\nSELECT name FROM resources";
+    for args in [
+        ["sql", query, "--from", "out"],
+        ["sql", "--from", "out", query],
+    ] {
+        let answer = text(&run(home.path(), &args));
+        assert!(answer.starts_with("name\n"), "{args:?}: {answer}");
+    }
+    for args in [&["sql", "--help"][..], &["sql", "--from", "out"]] {
+        let answer = text(&run(home.path(), args));
+        assert!(!answer.starts_with("name\n"), "{args:?}: {answer}");
+    }
+    assert!(text(&run(home.path(), &["sql", "--help"])).contains("Usage: cloudlore sql"));
 }
 
 #[test]
@@ -219,6 +276,17 @@ fn commands_work_in_every_folder_of_the_copy() {
     let mut command = cloudlore(home.path(), "http://127.0.0.1:9");
     let output = command.current_dir(home.path()).arg("find").output();
     assert!(!output.unwrap().status.success());
+}
+
+/// With a file for the sort, this query has enough memory, and fills the disk with 600 MB.
+#[test]
+fn a_sort_that_needs_a_file_is_refused() {
+    let (home, aws) = (TempDir::new(), account());
+    text(&sync(home.path(), &aws.url));
+    let query = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600)
+        SELECT sum(length(x)) FROM (SELECT randomblob(1000000) AS x FROM n ORDER BY x LIMIT 600)";
+    let error = refused(home.path(), query);
+    assert!(error.contains("out of memory"), "{error}");
 }
 
 #[test]

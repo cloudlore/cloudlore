@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use futures_util::{StreamExt, stream};
+use futures_util::future::join_all;
 use serde_json::{Map, Value};
 
 use crate::client::{CallError, Client, Place, is_region};
@@ -22,8 +22,6 @@ const PROBES: [(&str, &str, &str); 6] = [
 const TAGGED: &str = "things with tags";
 /// AWS can return empty pages before one that has something.
 const MAX_EMPTY_PAGES: usize = 5;
-/// How many requests wait for an answer at the same time. Each region has limits of its own.
-const PARALLEL: usize = 40;
 
 /// What a look into every region says.
 #[derive(Debug, Default)]
@@ -34,6 +32,8 @@ pub struct Regions {
     pub nothing_found: BTreeSet<String>,
     /// Where nothing was found, but not every call worked.
     pub unclear: BTreeSet<String>,
+    /// Where no call got an answer, such as behind a firewall.
+    pub no_answer: BTreeSet<String>,
 }
 
 struct Probe {
@@ -66,12 +66,7 @@ fn regions_call() -> Call {
 }
 
 fn probes() -> Result<Vec<Probe>, RuleError> {
-    let mut all = vec![Probe {
-        service: Service::tag()?,
-        call: tag_call(),
-        items: "ResourceTagMappingList".to_owned(),
-        what: TAGGED,
-    }];
+    let mut all = Vec::new();
     for (name, call, what) in PROBES {
         let plans = Plan::load(name)?;
         let found = plans.into_iter().find_map(|plan| {
@@ -88,6 +83,12 @@ fn probes() -> Result<Vec<Probe>, RuleError> {
             what,
         });
     }
+    all.push(Probe {
+        service: Service::tag()?,
+        call: tag_call(),
+        items: "ResourceTagMappingList".to_owned(),
+        what: TAGGED,
+    });
     Ok(all)
 }
 
@@ -113,57 +114,69 @@ pub(crate) async fn look(client: &Client, account: &str) -> Result<Regions, Look
     }
     let clients = names.into_iter().map(|name| client.in_region(name));
     let clients = clients.collect::<Result<Vec<Client>, _>>()?;
-    let asks: Vec<(&Client, &Probe)> = clients
-        .iter()
-        .flat_map(|client| probes.iter().map(move |probe| (client, probe)))
-        .collect();
-    let answers: Vec<Result<bool, CallError>> = stream::iter(&asks)
-        .map(|(client, probe)| has_any(client, account, probe))
-        .buffered(PARALLEL)
-        .collect()
-        .await;
+    // All at once. The client limits how many requests are on their way, and each region has limits
+    // of its own.
+    let looks = clients.iter().map(|client| ask(client, account, &probes));
     let mut regions = Regions::default();
-    let mut unclear = BTreeSet::new();
-    for ((client, probe), answer) in asks.into_iter().zip(answers) {
-        let name = client.region();
-        match answer {
-            Ok(true) => regions
-                .used
-                .entry(name.to_owned())
-                .or_default()
-                .push(probe.what),
-            Ok(false) => {
-                regions.nothing_found.insert(name.to_owned());
-            }
-            Err(_) => {
-                unclear.insert(name.to_owned());
-            }
-        }
-    }
-    unclear.retain(|name| !regions.used.contains_key(name));
-    let used = &regions.used;
-    regions
-        .nothing_found
-        .retain(|name| !used.contains_key(name) && !unclear.contains(name));
-    regions.unclear = unclear;
-    for what in regions.used.values_mut() {
+    for (client, answers) in clients.iter().zip(join_all(looks).await) {
+        let found = probes.iter().zip(&answers);
+        let found = found.filter(|(_, answer)| matches!(answer, Ok(true)));
+        let mut what: Vec<&str> = found.map(|(probe, _)| probe.what).collect();
         // Tags add nothing if the things themselves were found.
         if what.len() > 1 {
             what.retain(|what| *what != TAGGED);
+        }
+        let is_silent = |answer: &Result<_, CallError>| {
+            let error = answer.as_ref().err();
+            error.is_some_and(CallError::is_no_answer)
+        };
+        let name = client.region().to_owned();
+        if !what.is_empty() {
+            regions.used.insert(name, what);
+        } else if answers.iter().all(Result::is_ok) {
+            regions.nothing_found.insert(name);
+        } else if answers.iter().all(is_silent) {
+            regions.no_answer.insert(name);
+        } else {
+            regions.unclear.insert(name);
         }
     }
     Ok(regions)
 }
 
+/// The answers of one region, in the order of `probes`. If the first question gets no answer in all its
+/// tries, the others get one try. Otherwise a region that cannot be reached takes minutes.
+async fn ask(client: &Client, account: &str, probes: &[Probe]) -> Vec<Result<bool, CallError>> {
+    let Some((first, rest)) = probes.split_first() else {
+        return Vec::new();
+    };
+    let first = has_any(client, account, first, false).await;
+    let is_lost = first.as_ref().is_err_and(CallError::is_no_answer);
+    let rest = rest.iter();
+    let rest = rest.map(|probe| has_any(client, account, probe, is_lost));
+    let mut answers = vec![first];
+    answers.extend(join_all(rest).await);
+    answers
+}
+
 /// Whether this region has something of its own. Stops at the first page that says so.
-async fn has_any(client: &Client, account: &str, probe: &Probe) -> Result<bool, CallError> {
+/// With `is_lost`, each question gets one try.
+async fn has_any(
+    client: &Client,
+    account: &str,
+    probe: &Probe,
+    is_lost: bool,
+) -> Result<bool, CallError> {
     let region = client.region();
     let place = Place { account, region };
     let mut input = probe.call.input.clone();
     for _ in 0..MAX_EMPTY_PAGES {
-        let mut answer = client
-            .call(&probe.service, &probe.call, place, &input)
-            .await?;
+        let (service, call) = (&probe.service, &probe.call);
+        let mut answer = if is_lost {
+            client.call_once_more(service, call, place, &input).await?
+        } else {
+            client.call(service, call, place, &input).await?
+        };
         // An answer with something else in it is not an empty one.
         if no_list(&probe.call, &answer).is_some() {
             return Err(CallError::Unreadable);

@@ -11,13 +11,18 @@ use crate::{Error, answer, names};
 /// Model files whose name differs from the name cloudlore uses.
 const OTHER_NAMES: &[(&str, &str)] = &[
     ("api-gateway", "apigateway"),
+    ("application-auto-scaling", "application-autoscaling"),
     ("auto-scaling", "autoscaling"),
     ("cloudwatch-logs", "logs"),
+    ("cognito-identity-provider", "cognito-idp"),
     ("elastic-load-balancing-v2", "elbv2"),
     ("eventbridge", "events"),
     ("route-53", "route53"),
     ("secrets-manager", "secretsmanager"),
 ];
+
+/// Services whose permissions and ARNs start with another name than their model says.
+const OTHER_PREFIXES: &[(&str, &str)] = &[("cloudwatch", "cloudwatch")];
 
 const REQUIRED: &str = "smithy.api#required";
 pub const SENSITIVE: &str = "smithy.api#sensitive";
@@ -283,10 +288,11 @@ fn build(service: &str, file: File) -> Result<Model, Error> {
     Ok(Model {
         service: service.to_string(),
         format: reader.format,
-        iam_prefix: root
-            .traits
-            .get("aws.api#service")
-            .and_then(|info| text(info, "arnNamespace"))
+        iam_prefix: OTHER_PREFIXES
+            .iter()
+            .find(|(name, _)| *name == service)
+            .map(|(_, prefix)| (*prefix).to_owned())
+            .or_else(|| text(root.traits.get("aws.api#service")?, "arnNamespace"))
             .unwrap_or_else(|| service.to_string()),
         calls,
         root: Root::of(id, root),
@@ -541,7 +547,7 @@ fn text(value: &Value, key: &str) -> Option<String> {
     value.get(key)?.as_str().map(str::to_string)
 }
 
-fn documentation(traits: &BTreeMap<String, Value>) -> String {
+pub fn documentation(traits: &BTreeMap<String, Value>) -> String {
     traits
         .get("smithy.api#documentation")
         .and_then(Value::as_str)

@@ -6,7 +6,7 @@ use toml::Value;
 
 use super::call_of;
 use super::files::Rules;
-use crate::model::{Call, JSON_NAME, Model, Shape, Target, short};
+use crate::model::{Call, JSON_NAME, Model, Shape, Target, documentation, short};
 
 pub fn problems(model: &Model, rules: &Rules) -> Vec<String> {
     let mut found = Vec::new();
@@ -85,6 +85,14 @@ fn check(model: &Model, target: &Target, value: &Value, path: &str, found: &mut 
     match (kind(&target.target, shape), value) {
         ("integer" | "long" | "short" | "byte", Value::Integer(number)) => {
             in_range("the number", *number, limit("smithy.api#range"));
+            if limit("smithy.api#range").is_none()
+                && let Some((least, most)) = limits(&documentation(&target.traits))
+                && !(least..=most).contains(number)
+            {
+                found.push(format!(
+                    "input {path}: the number {number} is not between {least} and {most}"
+                ));
+            }
         }
         ("boolean", Value::Boolean(_)) => {}
         ("string", Value::String(text)) => {
@@ -143,6 +151,44 @@ fn most(model: &Model, call: &Call, name: &str) -> Option<i64> {
         .and_then(|limits| limits.get("max")?.as_i64())
         .or_else(|| up_to(&input.documentation))
         .or_else(|| up_to(&call.documentation))
+}
+
+/// What a sentence says about a number, such as "between 1 and 10" or "the maximum value is 100".
+pub fn limits(text: &str) -> Option<(i64, i64)> {
+    // The text has HTML in it, and breaks lines anywhere.
+    let mut plain = String::new();
+    for part in text.split('<') {
+        plain.push_str(part.split_once('>').map_or(part, |(_, rest)| rest));
+    }
+    let words: Vec<&str> = plain.split_whitespace().collect();
+    let plain = words.join(" ").to_lowercase();
+    let after = |start: &str| {
+        let mut places = plain.split(start).skip(1);
+        places.find_map(number)
+    };
+    let both = plain.split("between ").skip(1).find_map(|rest| {
+        let (least, rest) = rest.split_once(" and ")?;
+        Some((number(least)?, number(rest)?))
+    });
+    let most = || {
+        let starts = [
+            "maximum and default values are both ",
+            "maximum value is ",
+            "maximum is ",
+            "maximum of ",
+            "maximum: ",
+            "maximum ",
+        ];
+        starts.into_iter().find_map(after)
+    };
+    both.or_else(|| Some((after("minimum ").unwrap_or(0), most()?)))
+}
+
+/// The number at the start, such as `1,000`.
+fn number(text: &str) -> Option<i64> {
+    let end = text.find(|c: char| !c.is_ascii_digit() && c != ',');
+    let digits = text[..end.unwrap_or(text.len())].replace(',', "");
+    digits.parse().ok()
 }
 
 /// The smallest number after "up to".

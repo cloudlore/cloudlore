@@ -14,6 +14,25 @@ const REDRAW: Duration = Duration::from_millis(100);
 /// Shorter waits say nothing.
 const WORTH_SHOWING: Duration = Duration::from_millis(100);
 
+/// After this long, people start to wonder whether anything happens.
+const LONG: Duration = Duration::from_secs(5);
+
+/// Shown if a login, or a new one during a sync, takes long.
+pub const LOGIN_NOTE: &str = "\
+    Still waiting for the AWS login. If it comes from a program, that may be waiting for you.";
+
+/// Waits for `work`, and says `note` on stderr if that takes long.
+pub async fn with_note<T>(note: &str, work: impl Future<Output = T>) -> T {
+    let mut work = std::pin::pin!(work);
+    tokio::select! {
+        result = &mut work => return result,
+        () = tokio::time::sleep(LONG) => {}
+    }
+    // A note is not worth an error.
+    let _ = writeln!(io::stderr(), "{note}");
+    work.await
+}
+
 /// Written to stderr, and only if a person is looking. A log or a script gets nothing.
 pub struct Bar {
     start: Instant,
@@ -47,17 +66,33 @@ impl Bar {
     }
 
     /// Shows the bar until `work` is done. Whatever comes next starts on a clean line, also after
-    /// an error.
-    pub async fn during<T>(&self, work: impl Future<Output = T>) -> T {
+    /// an error. While `is_asking`, a program may ask the user for the login, so the line is theirs.
+    pub async fn during<T>(
+        &self,
+        is_asking: impl Fn() -> bool,
+        work: impl Future<Output = T>,
+    ) -> T {
         if !self.is_on {
             return work.await;
         }
         let mut work = std::pin::pin!(work);
         let mut clock = tokio::time::interval(REDRAW);
+        let (mut asking_since, mut is_noted) = (None, false);
         let result = loop {
             tokio::select! {
                 result = &mut work => break result,
-                _ = clock.tick() => self.draw(),
+                _ = clock.tick() => {
+                    if !is_asking() {
+                        (asking_since, is_noted) = (None, false);
+                        self.draw();
+                    } else if asking_since.is_none() {
+                        asking_since = Some(Instant::now());
+                        let _ = write!(io::stderr(), "\r\x1b[K");
+                    } else if !is_noted && asking_since.is_some_and(|since| since.elapsed() > LONG) {
+                        is_noted = true;
+                        let _ = writeln!(io::stderr(), "{LOGIN_NOTE}");
+                    }
+                }
             }
         };
         // A bar is not worth an error.

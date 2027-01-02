@@ -69,8 +69,8 @@ bulk_tags = "sns"
 
 [[skip]]
 call = "GetDataProtectionPolicy"
-reason = "Not collected yet. Rules that find or mask personal data in messages are not shown. They can name roles and users, and write what they find to a log group or a bucket."
-hides_use = ["logs/log-group", "s3/bucket", "iam/role", "iam/user"]
+reason = "Not collected yet. Rules that find or mask personal data in messages are not shown. They can name roles and users, and write what they find to a log group, a bucket or a Firehose stream."
+hides_use = ["logs/log-group", "s3/bucket", "firehose/delivery-stream", "iam/role", "iam/user"]
 about = ["sns/topic"]
 
 [[skip]]
@@ -121,5 +121,5 @@ reason = "Returns the phone numbers of people, which are data and not configurat
 
 [[skip]]
 call = "ListSubscriptions"
-reason = "Not collected yet. Subscriptions to topics of other accounts are not shown. They can send messages to queues and functions. Those to our own topics come from ListSubscriptionsByTopic."
-hides_use = ["sqs/queue", "lambda/function"]
+reason = "Not collected yet. Subscriptions to topics of other accounts are not shown. They can send messages to queues, functions and Firehose streams. Those to our own topics come from ListSubscriptionsByTopic."
+hides_use = ["sqs/queue", "lambda/function", "firehose/delivery-stream"]

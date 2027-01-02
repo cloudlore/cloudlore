@@ -159,7 +159,7 @@ impl Copy {
                  this copy, {UNKNOWN}"
             )
         } else if self.gaps.types().is_some() {
-            writeln!(text, "cloudlore reads no type called {name}, {UNKNOWN}")
+            writeln!(text, "There is no type called {name} here, {UNKNOWN}")
         } else {
             writeln!(
                 text,

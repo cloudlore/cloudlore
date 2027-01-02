@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use cloudlore_core::FieldRules;
+use cloudlore_core::{FieldRules, LiveIfNamed};
 use serde::Deserialize;
 
 use super::{Plan, RuleError, parse};
@@ -40,7 +40,16 @@ struct ChangeRules {
     ordered: Vec<String>,
     versions: HashSet<String>,
     only_in_use: Vec<String>,
+    live_if_named: Vec<NamedRule>,
     live: HashMap<String, Vec<String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NamedRule {
+    service: String,
+    start: String,
+    fields: Vec<String>,
 }
 
 /// What needs care when two copies are compared.
@@ -51,6 +60,15 @@ pub(crate) fn field_rules(plans: &[Plan]) -> Result<FieldRules, RuleError> {
     Ok(FieldRules {
         live: live
             .map(|(service, names)| (service, lower(names)))
+            .collect(),
+        live_if_named: rules
+            .live_if_named
+            .into_iter()
+            .map(|rule| LiveIfNamed {
+                service: rule.service,
+                start: rule.start,
+                fields: lower(rule.fields),
+            })
             .collect(),
         ordered: lower(rules.ordered),
         versions: rules.versions,

@@ -1,0 +1,22 @@
+# Only the owner changes `approved` to true. See CONTRIBUTING.md.
+# The owner approved these calls on 2026-12-29.
+
+[[call]]
+name = "application-autoscaling:DescribeScalableTargets"
+approved = true
+returns = "What AWS scales by itself outside of EC2, such as services of ECS and tables of DynamoDB, with the lowest and highest size and the role."
+
+[[call]]
+name = "application-autoscaling:DescribeScalingPolicies"
+approved = true
+returns = "The rules for that: which metric to follow, and the alarms that go with it."
+
+[[call]]
+name = "application-autoscaling:DescribeScheduledActions"
+approved = true
+returns = "The times at which the lowest and highest size change."
+
+[[call]]
+name = "application-autoscaling:ListTagsForResource"
+approved = true
+returns = "The tags of one of these. Free text, scanned before saving."

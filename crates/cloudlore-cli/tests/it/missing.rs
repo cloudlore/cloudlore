@@ -88,8 +88,8 @@ fn unread_types_and_missing_resources_are_reported() {
             // The list of topics was refused, which is already a gap.
             other("sns", "topic"),
             other("ec2", "key-pair/key-1"),
-            other("cloudwatch", "alarm:a"),
-            other("cloudwatch", "alarm:b"),
+            other("redshift", "cluster:a"),
+            other("redshift", "cluster:b"),
             other("rds", "snapshot:s"),
             other("elasticloadbalancing", "loadbalancer/old"),
         ]),
@@ -102,7 +102,7 @@ fn unread_types_and_missing_resources_are_reported() {
     assert_eq!(
         meta(home, "not_read"),
         json!({
-            "cloudwatch/alarm": 2, "ec2/key-pair": 1,
+            "ec2/key-pair": 1, "redshift/cluster": 2,
             "elbv2/classic-load-balancer": 1, "rds/snapshot": 1,
         })
     );

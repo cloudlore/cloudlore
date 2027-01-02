@@ -33,7 +33,10 @@ fn service(protocol: &str) -> Model {
                 }},
             "x#ListIn": {"type": "structure", "members": {
                 "Next": text(json!({"smithy.api#httpQuery": "next"})),
-                "Size": text(json!({"smithy.api#httpQuery": "size"}))
+                "Size": text(json!({"smithy.api#httpQuery": "size"})),
+                "MaxResults": {"target": "smithy.api#Integer", "traits": {
+                    "smithy.api#httpQuery": "most",
+                    "smithy.api#documentation": "This value can be between 1 and <code>1,000</code>."}}
             }},
             "x#ListOut": {"type": "structure", "members": {
                 "Things": {"target": "x#Things"},
@@ -57,12 +60,17 @@ fn service(protocol: &str) -> Model {
                 "Doc": {"target": "x#Text"},
                 "Extra": {"target": "x#Extra"},
                 "Env": {"target": "x#Env"},
+                "Test": {"target": "x#Test"},
                 "Rules": {"target": "x#Rules",
                     "traits": {"smithy.api#xmlName": "Rule", "smithy.api#xmlFlattened": {}}}
             }},
             "x#Env": {"type": "structure", "traits": {"smithy.api#sensitive": {}}, "members": {
                 "Name": {"target": "x#Text"}, "Value": {"target": "x#Text"}
             }},
+            "x#Test": {"type": "structure", "members": {
+                "Text": {"target": "x#Text"}, "Not": {"target": "x#Test"}, "All": {"target": "x#Tests"}
+            }},
+            "x#Tests": {"type": "list", "member": {"target": "x#Test"}},
             "x#Rules": {"type": "list", "member": {"target": "x#Text"}},
             "x#Extra": {"type": "map", "key": {"target": "x#Text"}, "value": {"target": "x#Text"}},
             "x#Gone": {"type": "structure"},
