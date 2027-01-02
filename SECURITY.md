@@ -71,8 +71,8 @@ It expects that people who can name or tag things in your account may be hostile
 Each release has `SHA256SUMS`, and GitHub signs a statement about which commit and workflow built each file:
 
 ```bash
-gh attestation verify cloudlore-0.1.0-aarch64-apple-darwin.tar.gz --repo cloudlore/cloudlore \
-  --signer-workflow cloudlore/cloudlore/.github/workflows/release.yml --source-ref refs/tags/v0.1.0
+gh attestation verify cloudlore-0.2.0-aarch64-apple-darwin.tar.gz --repo cloudlore/cloudlore \
+  --signer-workflow cloudlore/cloudlore/.github/workflows/release.yml --source-ref refs/tags/v0.2.0
 ```
 
 That proves where the file comes from, not that the code is good. `THIRD-PARTY.txt` in each download lists every library in it.
