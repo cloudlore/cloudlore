@@ -201,4 +201,32 @@ if on_main; then fail "it trusts a tag called origin/main"; fi
 in_repo update-ref refs/remotes/origin/main HEAD
 in_repo checkout --detach HEAD~1
 on_main || fail "it refuses an older commit of main: $(cat "$work/said")"
+
+# Which version still has to be released.
+to_release() { ./scripts/release-version.sh "$repo" 2> "$work/said"; }
+version_is() { printf '[workspace.package]\nversion = "%s"\n\n[dependencies]\na = { version = "3.0" }\n' "$1" > "$repo/Cargo.toml"; }
+changes_are() { printf '# Changes\n\n## %s\n\n- new\n\n## 0.1.0 (2027-01-01)\n\n- old\n' "$1" > "$repo/CHANGELOG.md"; }
+docs_are() { for file in README SECURITY; do echo "verify cloudlore-$1-x.tar.gz --source-ref $2" > "$repo/$file.md"; done; }
+in_repo tag v0.1.0
+in_repo tag v0.2.0-rc1
+docs_are 0.1.0 refs/tags/v0.1.0
+version_is 0.1.0; changes_are Unreleased
+released=$(to_release) || fail "it stops a merge after a release: $(cat "$work/said")"
+[ -z "$released" ] || fail "it releases 0.1.0 again"
+version_is 0.2.0
+if to_release > /dev/null; then fail "it releases changes that the notes leave out"; fi
+grep -q "starts with: Unreleased" "$work/said" || fail "it does not say what is wrong: $(cat "$work/said")"
+changes_are "0.2.0 (2027-01-02)"
+in_repo branch v0.2.0
+for wrong in "0.1.0 refs/heads/main" "0.2.0 refs/tags/v0.2.0"; do
+  # shellcheck disable=SC2086
+  docs_are $wrong
+  if to_release > /dev/null; then fail "it releases 0.2.0 with the command for $wrong"; fi
+done
+docs_are 0.2.0 refs/heads/main
+[ "$(to_release)" = 0.2.0 ] || fail "it does not release 0.2.0: $(cat "$work/said")"
+in_repo tag v0.2.0
+[ -z "$(to_release)" ] || fail "it releases 0.2.0 again"
+echo 'version = "0.3.0"' >> "$repo/Cargo.toml"
+if to_release > /dev/null; then fail "it accepts two versions"; fi
 echo "The installer, the release notes, the formula and the checks of a release work"

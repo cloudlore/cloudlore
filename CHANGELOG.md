@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- To check a download of a version after 0.2.0, `gh attestation verify` needs `--source-ref refs/heads/main` in place of the tag.
+
 ## 0.2.0 (2027-01-02)
 
 - Eight more services: EventBridge Scheduler, Application Auto Scaling, CloudWatch alarms and metric streams, EFS, Kinesis Data Streams, Data Firehose, WAF and Cognito.

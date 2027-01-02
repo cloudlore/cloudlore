@@ -21,6 +21,8 @@ Before a larger change, open an issue first. A few rules are fixed:
 
 GitHub also runs `check-supply.sh`, `check-speed.sh`, `check-plan-mistakes.py` and `check-plant-secrets.py`. A release waits for all of them.
 
+To release, merge a new version in `Cargo.toml` with its part of `CHANGELOG.md` and the commands in `README.md` and `SECURITY.md` into `main`. GitHub then builds it and makes a draft. Publishing the draft makes the tag.
+
 ## How it works
 
 ```
